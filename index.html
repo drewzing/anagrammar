@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>anagrammar</title>
+<meta name="description" content="Find words, or multi-word combos that use every letter, from a pool of letters.">
+<link rel="stylesheet" href="web/style.css">
+<script type="module" src="web/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <h1 class="wordmark"><span class="sr-only">anagrammar</span><span class="wordmark-tiles" aria-hidden="true"><span>a</span><span>n</span><span>a</span><span>g</span><span>r</span><span>a</span><span>m</span><span>m</span><span>a</span><span>r</span></span></h1>
+  <p class="lede">Find words in a pool of letters, or split the whole pool into words that use every letter once.</p>
+</header>
+
+<main>
+  <form id="form" class="panel" novalidate>
+    <div class="field letters-field">
+      <label for="letters">Your letters</label>
+      <input id="letters" name="letters" type="text" autocomplete="off" autocapitalize="none"
+             spellcheck="false" inputmode="text" placeholder="e.g. aelrstnodcipmughb" aria-describedby="letters-help">
+      <p id="letters-help" class="help">Type a letter twice to use it twice. Anything that isn't a-z is ignored.</p>
+      <div id="tiles" class="tiles" aria-hidden="true"></div>
+    </div>
+
+    <fieldset class="mode">
+      <legend>Search</legend>
+      <label class="choice"><input type="radio" name="mode" value="multi" checked> Use every letter (multi-word)</label>
+      <label class="choice"><input type="radio" name="mode" value="single"> Single words</label>
+    </fieldset>
+
+    <details id="more" class="more-options">
+      <summary><svg class="chev" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>More options <small id="changed"></small></summary>
+    <div class="options">
+      <div class="field">
+        <label for="min">Shortest word</label>
+        <input id="min" type="number" min="1" max="15" value="3">
+      </div>
+
+      <div class="field single-only">
+        <label for="blanks">Blank tiles</label>
+        <input id="blanks" type="number" min="0" max="5" value="0">
+      </div>
+      <div class="field single-only">
+        <label for="req">Must contain letters</label>
+        <input id="req" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. qz">
+      </div>
+
+      <div class="field multi-only">
+        <label for="maxWords">Most words per combo</label>
+        <input id="maxWords" type="number" min="1" max="8" value="3">
+      </div>
+      <div class="field multi-only">
+        <label for="include">Must include word</label>
+        <input id="include" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. trouble">
+      </div>
+      <div class="field multi-only">
+        <label for="starts">Some word starts with</label>
+        <input id="starts" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. p, or pb" maxlength="8">
+      </div>
+      <div class="field multi-only">
+        <label for="near">Letters allowed left over</label>
+        <select id="near">
+          <option value="0">None</option>
+          <option value="1">Up to 1</option>
+          <option value="2">Up to 2</option>
+          <option value="3">Up to 3</option>
+        </select>
+      </div>
+      <div class="field multi-only">
+        <label for="top">Combos per section</label>
+        <select id="top">
+          <option>10</option>
+          <option selected>25</option>
+          <option>50</option>
+          <option>100</option>
+          <option>250</option>
+        </select>
+      </div>
+    </div>
+    </details>
+
+    <div class="actions">
+      <button id="go" type="submit" class="primary">Find words</button>
+      <button id="all" type="button" class="secondary multi-only">Download all combos</button>
+      <button id="stop" type="button" class="secondary" hidden>Stop</button>
+    </div>
+  </form>
+
+  <section id="results" class="results" aria-label="Results" aria-busy="false">
+    <p id="status" class="status" role="status">Loading the word list…</p>
+    <div id="out"></div>
+  </section>
+
+  <section class="about" aria-labelledby="about-h">
+    <h2 id="about-h">About</h2>
+    <p>Made for personal use while playing <cite>Towers of Babble</cite>. Functionally it is a more complex word engine than the usual Scrabble unscramblers: besides listing single words, it splits the whole pool into multi-word combos that use every letter, ranks them (fewest words first, then longest words), and shows near misses that leave a few letters unused.</p>
+    <p>Everything runs in your browser. The word list is ENABLE (172,823 words), so some words the game accepts may be missing, and the other way round.</p>
+    <p><a href="https://github.com/drewzing/anagrammar">Source and command-line version on GitHub</a></p>
+  </section>
+</main>
+</body>
+</html>
