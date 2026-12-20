@@ -1,11 +1,7 @@
 # anagrammar
-
-Find words in a pool of letters, or split the whole pool into multi-word combos that use every letter once.
-
 **Use it in the browser:** https://drewzing.github.io/anagrammar/
 
-Made for personal use while playing *Towers of Babble*. Functionally it is a more complex word engine than the Scrabble unscramblers I found. Those list the single words a rack can make. anagrammar also:
-
+Find words in a pool of letters, or split the whole pool into multi-word combos that use every letter once. Scrabble engine alternative; more powerful than most sites. 
 - splits the whole pool into combos of two or more words that use each letter once
 - ranks combos by fewest words, then longest words
 - shows near misses that leave 1 to 3 letters unused, each in its own section
@@ -15,11 +11,9 @@ Made for personal use while playing *Towers of Babble*. Functionally it is a mor
 - run on your own computer, reads *Towers of Babble*'s own word list and each word's game stats
 
 ## Use the game's word list (local only)
-
-Requirements: Python 3 and a web browser for everything here. For the game's word list you also need an installed copy of *Towers of Babble* and its folder.
+Requirements: Python 3 + web browser. To tie to *Towers of Babble*'s word list you need the path handy.
 
 The public page and the default command line use ENABLE. A copy on your own computer can read the word list, the cursed and blocked words and each word's kind, budget and effects straight from your installed copy of the game:
-
 1. Download this repository: **Code → Download ZIP** on GitHub and unzip it, or `git clone https://github.com/drewzing/anagrammar`.
 2. Find the game folder: in Steam, right-click *Towers of Babble* → **Manage** → **Browse local files**. It is usually `<Steam library>\steamapps\common\Towers of Babble`.
 3. In the anagrammar folder, run:
@@ -32,29 +26,15 @@ The public page and the default command line use ENABLE. A copy on your own comp
 
 To skip `--game` every time, set the `ANAGRAMMAR_GAME` environment variable to the game folder.
 
-anagrammar reads the game's files and changes nothing. Nothing from the game is copied into this repository or sent anywhere: `serve.py` listens on your computer only. The game's word data belongs to Everybody House Games, and Steam's terms allow personal use only, so keep it that way.
+anagrammar is read only; Nothing from the game is copied into this repository or sent anywhere. `serve.py` listens on your computer only. The game's word data belongs to Everybody House Games, and Steam's terms allow personal use only.
 
 With game data loaded:
-
 - normal results use the game's words; cursed words and blocked words are left out of them and listed in their own sections at the end
 - `--attrs` shows each word's kind (tower, harvester, action, quality), budget, Scrabble score and effect
 - `--order-by` takes any attribute, such as `armor`, `slow` or `burn aura`; words without it sort last
 - `--has` and `--where` filter by attribute
 
-## Web version
-
-The page shows the top combos per section (up to 250) and has no download. To save every combo to a file, use the command line's `--out FILE`.
-
-`index.html` and `web/` are a static page. The search runs in a Web Worker in your browser. The page fetches `words.txt` and sends nothing back. To run it locally, serve the folder (browsers block workers on `file://`):
-
-```
-python serve.py
-```
-
-then open http://127.0.0.1:8000 (leave the window open; Ctrl+C or closing it stops the server). Add `--game "<game folder>"` to use the game's word list (see above). On localhost the page first asks `serve.py` for game data at `/local/game.txt` and falls back to `words.txt`; on any other host it loads `words.txt` only.
-
 ## Command line
-
 Needs Python 3.8 or later and no packages.
 
 ```
@@ -136,17 +116,14 @@ Showing top 5. Use --top N to show more, or --out FILE to save them all.
 ```
 
 ## How the search works
-
 Each letter maps to a prime, and a word's signature is the product of its letters' primes. Anagrams share a signature, and a word fits in a pool when the pool's product divides by the word's with no remainder. The search groups the word list by signature, orders groups longest first, and builds combos depth-first, so each combo is found once and results come out already ranked. Near misses try every way of leaving out N letters before matching the last word.
 
 `web/engine.js` is a port of the same search (BigInt signatures, since a long pool overflows a JavaScript number).
 
 ## Word list
-
 `words.txt` is the ENABLE word list (172,823 words), which is in the public domain. Words the game accepts may be missing from it, and the other way round: the game's own list has about 27,000 words ENABLE lacks, such as `qi` and `za`. Use the game's list with `--game` (see above), swap in any list with `--words`, or replace `words.txt` to change the web version too.
 
 ## Tests
-
 `tests/cases.json` holds the CLI's output for 63 cases. Both versions must reproduce it byte for byte. The game cases use `tests/fixtures/fake_game`, a made-up folder in the game's file layout; it holds no data from the game.
 
 ```
@@ -157,5 +134,4 @@ node tests/test_engine.mjs
 After an intended change to the CLI's output, re-record with `python tests/make_cases.py`. With `ANAGRAMMAR_GAME` set, `tests/test_real_game.py` also checks that your installed copy loads.
 
 ## Licence
-
-MIT, for the code in this repository. See [LICENSE](LICENSE). The game's data is not part of it.
+MIT, for the code in this repository. See [LICENSE](LICENSE). Game data excluded.
