@@ -81,7 +81,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path.startswith("/local"):
             self.send_error(404)
             return
-        super().do_GET()
+        if self.command == "HEAD":
+            super().do_HEAD()
+        else:
+            super().do_GET()
 
     do_HEAD = do_GET
 
