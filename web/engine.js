@@ -113,8 +113,8 @@ export function multiSearch(words, opts) {
   let maxWords = o.maxWords;
   let done = null;
 
-  if (o.include) {
-    const inc = cleanLetters(o.include);
+  const inc = cleanLetters(o.include);
+  if (inc) {
     const incSig = sig(inc);
     if (poolSig % incSig) throw new UsageError("include-unbuildable", `"${inc}" can't be built from ${letters}.`);
     prefix = [inc];

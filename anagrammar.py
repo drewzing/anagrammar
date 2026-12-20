@@ -43,6 +43,11 @@ from pathlib import Path
 A = ord("a")
 
 
+def letters_only(s):
+    """Keep a-z only, lowercased. Accented and other non-ASCII letters are dropped."""
+    return "".join(c for c in s.lower() if "a" <= c <= "z")
+
+
 def can_build(word_counts, pool, blanks):
     short = 0
     for ch, n in word_counts.items():
@@ -71,7 +76,9 @@ def sig(word):
 def load_words(path):
     try:
         with open(path, encoding="utf-8", errors="ignore") as f:
-            return {w.strip().lower() for w in f}
+            words = {w.strip().lower() for w in f}
+            # Entries with anything outside a-z can't be built from a-z letters.
+            return {w for w in words if w and letters_only(w) == w}
     except FileNotFoundError:
         sys.exit(f"Word list not found: {path}\n"
                  "Download one (see top of this script) and save it as words.txt.")
@@ -104,8 +111,8 @@ def multi_mode(args, letters, pool, words):
     # Handle --include: take that word out of the pool up front.
     prefix = []
     max_words = args.max_words
-    if args.include:
-        inc = "".join(c for c in args.include.lower() if c.isalpha())
+    inc = letters_only(args.include)
+    if inc:
         inc_sig = sig(inc)
         if pool_sig % inc_sig:
             sys.exit(f'"{inc}" can\'t be built from {letters}.')
@@ -207,7 +214,7 @@ def multi_mode(args, letters, pool, words):
             return
         yield from rec(pool_sig, total, list(range(len(sigs))), k, [])
 
-    starts = [c for c in args.starts.lower() if c.isalpha()]
+    starts = list(letters_only(args.starts))
 
     def expand(combo, out):
         tail = f"   [left: {out}]" if out else ""
@@ -321,9 +328,9 @@ def main():
                    help="multi mode: save every combo to this file")
     args = p.parse_args()
 
-    letters = "".join(c for c in args.letters.lower() if c.isalpha())
+    letters = letters_only(args.letters)
     pool = Counter(letters)
-    must = Counter(c for c in args.req.lower() if c.isalpha())
+    must = Counter(letters_only(args.req))
     # If a required letter isn't in the pool, add it so it can be used.
     for ch, n in must.items():
         if pool[ch] < n:

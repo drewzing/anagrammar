@@ -185,6 +185,10 @@ details.len summary small { font-weight: 400; color: var(--text-2); }
   .actions button { flex: 1 1 100%; }
 }
 
+@media (max-width: 360px) {
+  .wordmark-tiles span { font-size: 19px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }

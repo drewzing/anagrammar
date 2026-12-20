@@ -14,6 +14,8 @@ Made for personal use while playing *Towers of Babble*. Functionally it is a mor
 
 ## Web version
 
+The page shows the top combos per section (up to 250) and has no download. To save every combo to a file, use the command line's `--out FILE`.
+
 `index.html` and `web/` are a static page. The search runs in a Web Worker in your browser. The page fetches `words.txt` and sends nothing back. To run it locally, serve the folder (browsers block workers on `file://`):
 
 ```

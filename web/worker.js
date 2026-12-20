@@ -1,7 +1,7 @@
 // Runs searches off the main thread. Loads words.txt once per worker.
 
 import {
-  parseWords, singleWords, multiSearch, multiTop, multiAll, UsageError,
+  parseWords, singleWords, multiSearch, multiTop, UsageError,
 } from "./engine.js";
 
 let words = null;
@@ -38,14 +38,6 @@ onmessage = async ({ data }) => {
       const view = multiTop(s);
       for (const sec of view.sections) for (const g of sec.groups) g.combos = g.combos.map(plain);
       postMessage({ type: "multi", id, letters: s.letters, near: s.near, view });
-    } else if (kind === "all") {
-      const s = multiSearch(words, opts);
-      const lines = [];
-      const n = multiAll(s, (line) => {
-        lines.push(line);
-        if (lines.length % 200000 === 0) postMessage({ type: "progress", id, lines: lines.length });
-      });
-      postMessage({ type: "all", id, count: n, text: lines.join("\n") + "\n" });
     }
   } catch (e) {
     if (e instanceof UsageError) postMessage({ type: "usage", id, code: e.code });

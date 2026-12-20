@@ -28,13 +28,18 @@ function num(id, fallback) {
   return Number.isFinite(v) ? v : fallback;
 }
 
+function clamp(v, low, high) {
+  return Math.min(high, Math.max(low, v));
+}
+
 function readOpts() {
   return {
     letters: $("letters").value,
-    min: Math.max(1, num("min", 3)),
-    blanks: Math.max(0, num("blanks", 0)),
-    req: $("req").value,
-    maxWords: Math.max(1, num("maxWords", 3)),
+    min: clamp(num("min", 3), 1, 15),
+    blanks: clamp(num("blanks", 0), 0, 5),
+    // Must contain letters is a single-words option; it is hidden in multi mode.
+    req: mode() === "single" ? $("req").value : "",
+    maxWords: clamp(num("maxWords", 3), 1, 8),
     include: $("include").value,
     starts: $("starts").value,
     near: num("near", 0),
@@ -93,7 +98,6 @@ function setBusy(on) {
   results.setAttribute("aria-busy", String(on));
   $("stop").hidden = !on;
   $("go").disabled = on || !wordCount;
-  $("all").disabled = on || !wordCount;
 }
 
 function el(tag, cls, text) {
@@ -128,13 +132,14 @@ function run(kind) {
   if (!cleanLetters(opts.letters)) {
     fieldError("letters", "Type some letters first.");
     setStatus("");
+    out.textContent = "";
     return;
   }
   if (pending) restart();
   pending = { id: nextId++, kind, opts };
   setBusy(true);
-  setStatus(kind === "all" ? "Collecting every combo…" : "Searching…");
-  if (kind !== "all") out.textContent = "";
+  setStatus("Searching…");
+  out.textContent = "";
   worker.postMessage(pending);
 }
 
@@ -146,22 +151,19 @@ function restart() {
 
 function onMessage({ data }) {
   if (data.type === "ready") {
+    // A worker restarted by Stop also sends "ready": keep the status and busy state then.
+    const first = !wordCount;
     wordCount = data.count;
-    setStatus(`${wordCount.toLocaleString()} words loaded. Type your letters to start.`);
-    setBusy(false);
+    if (first) setStatus(`${wordCount.toLocaleString()} words loaded. Type your letters to start.`);
+    setBusy(Boolean(pending));
     return;
   }
   if (data.type === "load-failed") {
     showError(`Couldn't load the word list (${data.message}). Reload the page to try again.`);
     $("go").disabled = true;
-    $("all").disabled = true;
     return;
   }
   if (!pending || data.id !== pending.id) return;
-  if (data.type === "progress") {
-    setStatus(`Collecting every combo… ${data.lines.toLocaleString()} so far`);
-    return;
-  }
   const job = pending;
   pending = null;
   setBusy(false);
@@ -180,8 +182,7 @@ function onMessage({ data }) {
   }
   if (data.type === "single") renderSingle(data);
   else if (data.type === "multi") renderMulti(data, job.opts);
-  else if (data.type === "all") download(data, job.opts);
-  if (data.type !== "all") revealResults();
+  revealResults();
 }
 
 function renderSingle({ letters, hits }) {
@@ -252,25 +253,16 @@ function renderMulti(data, opts) {
     }
   }
   if (!total) {
-    setStatus("No combinations found. Raise Most words per combo, lower Shortest word, or allow letters left over.");
+    const missing = [...new Set(cleanLetters(opts.starts))].filter((c) => !data.letters.includes(c));
+    setStatus(missing.length
+      ? `No combinations found: ${missing.join(", ")} isn't in your letters, so no word can start with it. Change Some word starts with.`
+      : "No combinations found. Raise Most words per combo, lower Shortest word, or allow letters left over.");
     return;
   }
   const per = showSections ? " per section" : "";
   setStatus(data.view.capped
-    ? `Showing the top ${opts.top}${per}. Choose more combos per section, or download them all.`
+    ? `Showing the top ${opts.top}${per}. Choose more combos per section to see more.`
     : `${total.toLocaleString()} combination${total === 1 ? "" : "s"} found.`);
-}
-
-function download({ count, text }, opts) {
-  const blob = new Blob([text], { type: "text/plain" });
-  const a = el("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `anagrammar-${cleanLetters(opts.letters).slice(0, 24)}.txt`;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-  setStatus(`Downloaded ${count.toLocaleString()} combinations.`);
 }
 
 // Options fold away on narrow screens and are always open on wide ones.
@@ -305,7 +297,6 @@ form.addEventListener("submit", (e) => {
   e.preventDefault();
   run(mode());
 });
-$("all").addEventListener("click", () => run("all"));
 $("stop").addEventListener("click", () => {
   restart();
   setStatus("Stopped.");
