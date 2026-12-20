@@ -1,0 +1,162 @@
+"""
+babble.py - read the word list and word details from an installed copy of
+Towers of Babble, for local use with anagrammar.
+
+Reads the game's files and changes nothing. Nothing from the game is stored
+in this repository: point anagrammar at your own install instead.
+
+    python anagrammar.py LETTERS --game "<game folder>"
+    python serve.py --game "<game folder>"
+    python babble.py "<game folder>" --dump FILE   (write the merged list)
+
+The game folder can be the install folder, its TowersOfBabble_Data folder or
+the StreamingAssets folder inside it.
+"""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+KIND_NAMES = {
+    "TOWER": "tower",
+    "HARVESTER": "harvester",
+    "MODIFIER_ACTION": "action",
+    "MODIFIER_QUALITY": "quality",
+}
+KIND_ORDER = ["tower", "harvester", "action", "quality"]
+
+# Tower stats: (key in units.json, attribute name, display label).
+# The label shows only when a word's value differs from the game's tower default.
+TOWER_STATS = [("damage", "dmg", "dmg {}"), ("range", "range", "range {}"),
+               ("attackInterval", "every", "every {}s"), ("health", "hp", "hp {}"),
+               ("armor", "armor", "armor {}")]
+
+
+def fmt(x):
+    """Shortest form of a number: 66.0 -> "66", 66.2 -> "66.2"."""
+    x = float(x)
+    return str(int(x)) if x.is_integer() else repr(x)
+
+
+def find_assets(path):
+    p = Path(path)
+    for d in (p, p / "StreamingAssets", p / "TowersOfBabble_Data" / "StreamingAssets"):
+        if (d / "units.json").is_file():
+            return d
+    raise FileNotFoundError(
+        f"No units.json found in {path} or its TowersOfBabble_Data/StreamingAssets folder.")
+
+
+def read_list(path):
+    if not path.is_file():
+        return set()
+    with open(path, encoding="utf-8", errors="ignore") as f:
+        return {w.strip().lower() for w in f if w.strip()}
+
+
+def describe(unit, defaults):
+    """A word's game effects as (display line, {attribute: number}).
+    The line is e.g. "hp 188, armor 5.9"; the attributes hold every stat,
+    defaults included, so words can be sorted and filtered by them."""
+    kind = unit.get("kind", "")
+    base = defaults.get(kind, {})
+    parts = []
+    attrs = {}
+    if kind == "TOWER":
+        for key, name, label in TOWER_STATS:
+            v = unit.get(key, base.get(key))
+            if v is None:
+                continue
+            attrs[name] = float(v)
+            if v != base.get(key):
+                parts.append(label.format(fmt(v)))
+    elif kind == "HARVESTER":
+        res = unit.get("harvestResources", base.get("harvestResources", []))
+        amount = unit.get("harvestAmount", base.get("harvestAmount", 0))
+        every = unit.get("harvestInterval", base.get("harvestInterval", 0))
+        parts.append(f"{'+'.join(res) or 'nothing'} {fmt(amount)} every {fmt(every)}s")
+        attrs["harvest"] = float(amount)
+        attrs["every"] = float(every)
+        for r in res:
+            attrs[r] = float(amount)
+        for key, name in (("harvestRange", "range"), ("health", "hp")):
+            v = unit.get(key, base.get(key))
+            if v is None:
+                continue
+            attrs[name] = float(v)
+            if v != base.get(key):
+                parts.append(f"{name} {fmt(v)}")
+    for s in unit.get("specials") or []:
+        name = s["name"].replace("_", " ")
+        attrs[name] = float(s["value"])
+        parts.append(f"{name} {fmt(s['value'])}")
+    for d in unit.get("deltas") or []:
+        stat = d["stat"].replace("_", " ")
+        v = float(d["value"])
+        attrs[stat] = v
+        if d["op"] == "add":
+            parts.append(f"{'-' if v < 0 else '+'}{fmt(abs(v))} {stat}")
+        elif d["op"] == "mult":
+            parts.append(f"x{fmt(v)} {stat}")
+        elif d["op"] == "grant":
+            parts.append(f"grants {stat} {fmt(v)}")
+        else:
+            parts.append(f"{d['op']} {stat} {fmt(v)}")
+    return ", ".join(parts) or "-", attrs
+
+
+def load(path):
+    """Return {word: info} from the game's files. info has kind, cat
+    ("normal", "cursed" or "blocked"), budget (as text), effect (display line)
+    and attrs ({attribute name: number})."""
+    assets = find_assets(path)
+    with open(assets / "units.json", encoding="utf-8") as f:
+        data = json.load(f)
+    defaults = {d["kind"]: d for d in data.get("defaults", [])}
+    cursed = read_list(assets / "cursed_words.txt")
+    blocked = read_list(assets / "blacklist.txt")
+    out = {}
+    for u in data["units"]:
+        w = str(u.get("word", "")).lower()
+        if not w or not all("a" <= c <= "z" for c in w):
+            continue
+        cat = "blocked" if w in blocked else "cursed" if w in cursed else "normal"
+        kind = KIND_NAMES.get(u.get("kind", ""), str(u.get("kind", "")).lower())
+        effect, attrs = describe(u, defaults)
+        out[w] = {"kind": kind, "cat": cat, "budget": fmt(u.get("budget", 0)),
+                  "effect": effect, "attrs": attrs}
+    return out
+
+
+def to_text(entries):
+    """The merged list the local web page reads, sorted by word, one line each:
+    word, kind, category, budget, effect, attributes (name=value;...), tab-separated."""
+    lines = []
+    for w, i in sorted(entries.items()):
+        attrs = ";".join(f"{n}={fmt(v)}" for n, v in i["attrs"].items())
+        lines.append(f"{w}\t{i['kind']}\t{i['cat']}\t{i['budget']}\t{i['effect']}\t{attrs}\n")
+    return "".join(lines)
+
+
+def main():
+    p = argparse.ArgumentParser(description="Read Towers of Babble's word list.")
+    p.add_argument("game", help="the game's install folder")
+    p.add_argument("--dump", default="", help="write the merged list to this file")
+    args = p.parse_args()
+    try:
+        entries = load(args.game)
+    except (FileNotFoundError, json.JSONDecodeError, KeyError) as e:
+        sys.exit(str(e))
+    cats = {}
+    for i in entries.values():
+        cats[i["cat"]] = cats.get(i["cat"], 0) + 1
+    print(f"{len(entries):,} words: " + ", ".join(f"{n:,} {c}" for c, n in sorted(cats.items())))
+    if args.dump:
+        with open(args.dump, "w", encoding="utf-8", newline="\n") as f:
+            f.write(to_text(entries))
+        print(f"Wrote {args.dump}")
+
+
+if __name__ == "__main__":
+    main()

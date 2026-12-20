@@ -28,6 +28,16 @@ Multi-word mode (every letter used exactly once):
   --top applies to each section when --near is used.
   --blanks is ignored in multi mode.
 
+Arrange the output (SQL-style; FIELD:desc sorts high to low):
+    python anagrammar.py aelrstnodcipmughb --group-by first --order-by sc:desc
+    python anagrammar.py aelrstnodcipmughb --multi --order-by longest:desc --group-by none
+
+Towers of Babble data, read from your own install (see README; nothing is copied):
+    python anagrammar.py aelrstnodcipmughb --game "<game folder>" --attrs
+    python anagrammar.py aelrstnodcipmughb --game "<game folder>" --order-by armor:desc
+    python anagrammar.py aelrstnodcipmughb --game "<game folder>" --where kind=tower --has "burn aura"
+  Set ANAGRAMMAR_GAME to the game folder to skip --game.
+
 Word list: any plain text file with one word per line.
 Default: words.txt next to this script. Good free lists on GitHub:
   - dwyl/english-words  -> words_alpha.txt (~370k words, includes obscure ones)
@@ -35,6 +45,8 @@ Default: words.txt next to this script. Good free lists on GitHub:
 """
 
 import argparse
+import os
+import re
 import sys
 from collections import Counter, defaultdict
 from itertools import product
@@ -73,6 +85,134 @@ def sig(word):
     return p
 
 
+# Standard Scrabble tile values, a-z.
+TILES = [1, 3, 3, 2, 1, 4, 2, 4, 1, 8, 5, 1, 3, 1, 1, 3, 10, 1, 1, 1, 1, 4, 4, 8, 4, 10]
+
+
+def sc(word):
+    return sum(TILES[ord(ch) - A] for ch in word)
+
+
+# --group-by and --order-by fields. kind and budget need the game's data.
+SINGLE_GROUPS = ["length", "kind", "first", "none"]
+SINGLE_ORDERS = ["word", "length", "budget", "sc"]
+MULTI_GROUPS = ["words", "left", "none"]
+MULTI_ORDERS = ["rank", "word", "budget", "sc", "longest"]
+GAME_FIELDS = {"kind", "budget"}
+KIND_ORDER = ["tower", "harvester", "action", "quality"]
+
+
+def parse_order(text):
+    """"budget:desc,word" -> [("budget", True), ("word", False)]."""
+    out = []
+    for part in text.split(","):
+        field, _, way = part.strip().partition(":")
+        if way not in ("", "asc", "desc"):
+            sys.exit(f"--order-by: use FIELD, FIELD:asc or FIELD:desc, not {part.strip()}")
+        out.append((field, way == "desc"))
+    return out
+
+
+def arrange(items, order, keys, value=None):
+    """Sort items by each (field, desc) in order; ties keep the incoming order.
+    A field not in keys is a game attribute: value(item, field) gives its
+    number, or None, and items without it sort last either way."""
+    items = list(items)
+    for field, desc in reversed(order):
+        if field in keys:
+            items.sort(key=keys[field], reverse=desc)
+        else:
+            def k(it, field=field, desc=desc):
+                v = value(it, field)
+                return (-1 if desc else 1, 0) if v is None else (0, v)
+            items.sort(key=k, reverse=desc)
+    return items
+
+
+FILTER = re.compile(r"^\s*(.+?)\s*(>=|<=|!=|>|<|=)\s*(.+?)\s*$")
+TEXT_FIELDS = {"kind", "cat"}
+
+
+def word_value(game, w, name):
+    """A word's value for a filter or sort field, or None if it has none."""
+    if name == "length":
+        return len(w)
+    if name == "sc":
+        return sc(w)
+    info = game.get(w)
+    if info is None:
+        return None
+    if name in TEXT_FIELDS:
+        return info[name]
+    if name == "budget":
+        return float(info["budget"])
+    return info["attrs"].get(name)
+
+
+def make_filter(game, has, where):
+    """A test for --has and --where, or None when neither is given."""
+    if not has and not where:
+        return None
+    names = {n for info in game.values() for n in info["attrs"]}
+    known = names | TEXT_FIELDS | {"budget", "length", "sc"}
+    tests = []
+    for name in has:
+        name = name.strip().lower()
+        if name not in names:
+            sys.exit(f"--has: no word has an attribute called {name}.")
+        tests.append(lambda w, name=name: word_value(game, w, name) is not None)
+    for expr in where:
+        m = FILTER.match(expr.lower())
+        if not m:
+            sys.exit(f'--where: use "NAME OP VALUE", e.g. "armor>5", not {expr}')
+        name, op, want = m.groups()
+        if name not in known:
+            sys.exit(f"--where: no word has an attribute called {name}.")
+        if name in TEXT_FIELDS:
+            if op not in ("=", "!="):
+                sys.exit(f"--where: {name} can only use = or !=.")
+        else:
+            try:
+                want = float(want)
+            except ValueError:
+                sys.exit(f"--where: {name} needs a number, not {want}")
+        cmp = {">": lambda a, b: a > b, ">=": lambda a, b: a >= b,
+               "<": lambda a, b: a < b, "<=": lambda a, b: a <= b,
+               "=": lambda a, b: a == b, "!=": lambda a, b: a != b}[op]
+
+        def t(w, name=name, want=want, cmp=cmp):
+            v = word_value(game, w, name)
+            return v is not None and cmp(v, want)
+        tests.append(t)
+    return lambda w: all(t(w) for t in tests)
+
+
+def grouped(items, key, group_sort):
+    """Split items into (group, items) pairs, groups sorted by group_sort."""
+    groups = {}
+    for it in items:
+        groups.setdefault(key(it), []).append(it)
+    return sorted(groups.items(), key=lambda g: group_sort(g[0]))
+
+
+def row(word, info):
+    """One fixed-width details line: word, kind, budget, Scrabble score, effect."""
+    return f"{word:<15} {info['kind']:<9} {info['budget']:>7} {sc(word):>3}  {info['effect']}"
+
+
+def print_extras(game, show, fits):
+    """The game's cursed and blocked words that fit, after the normal results."""
+    if not game:
+        return
+    for cat in ("cursed", "blocked"):
+        ws = sorted((w for w, info in game.items() if info["cat"] == cat and fits(w)),
+                    key=lambda w: (-len(w), w))
+        if ws:
+            print(f"\n--- {cat} words ---")
+            for w in ws:
+                print(show(w))
+
+
 def load_words(path):
     try:
         with open(path, encoding="utf-8", errors="ignore") as f:
@@ -84,29 +224,53 @@ def load_words(path):
                  "Download one (see top of this script) and save it as words.txt.")
 
 
-def single_mode(args, letters, pool, must, words):
+def single_mode(args, letters, pool, must, words, game):
     max_len = len(letters) + args.blanks
-    hits = [w for w in words
-            if w.isalpha() and args.min <= len(w) <= max_len
-            and all(w.count(ch) >= n for ch, n in must.items())
-            and can_build(Counter(w), pool, args.blanks)]
 
-    hits.sort(key=lambda w: (-len(w), w))
-    current = None
-    for w in hits:
-        if len(w) != current:
-            current = len(w)
-            print(f"\n--- {current} letters ---")
-        print(w)
+    def fits(w):
+        return (args.min <= len(w) <= max_len
+                and all(w.count(ch) >= n for ch, n in must.items())
+                and can_build(Counter(w), pool, args.blanks)
+                and (args.match is None or args.match(w)))
+
+    hits = sorted(w for w in words if w.isalpha() and fits(w))
+    show = (lambda w: row(w, game[w])) if args.attrs else (lambda w: w)
+
+    keys = {"word": lambda w: w, "length": len, "sc": sc,
+            "budget": lambda w: float(game[w]["budget"])}
+    hits = arrange(hits, args.order, keys, lambda w, f: game[w]["attrs"].get(f))
+    if args.group == "none":
+        if hits:
+            print()
+        for w in hits:
+            print(show(w))
+    else:
+        key, group_sort, heading = {
+            "length": (len, lambda n: -n, lambda n: f"{n} letters"),
+            "kind": (lambda w: game[w]["kind"],
+                     lambda k: (KIND_ORDER.index(k) if k in KIND_ORDER else len(KIND_ORDER), k),
+                     lambda k: k),
+            "first": (lambda w: w[0], lambda c: c, lambda c: c),
+        }[args.group]
+        for g, ws in grouped(hits, key, group_sort):
+            print(f"\n--- {heading(g)} ---")
+            for w in ws:
+                print(show(w))
     print(f"\n{len(hits)} words from {len(letters)} letters.")
+    print_extras(game, show, fits)
 
 
-def multi_mode(args, letters, pool, words):
+def multi_mode(args, letters, pool, words, game):
     if args.blanks:
         print("Note: --blanks is ignored in multi mode.\n")
 
     pool_sig = sig(letters)
     total = len(letters)
+    show = (lambda w: row(w, game[w])) if args.attrs else (lambda w: w)
+
+    def extra_fits(w):
+        return (args.min <= len(w) <= len(letters) and pool_sig % sig(w) == 0
+                and (args.match is None or args.match(w)))
 
     # Handle --include: take that word out of the pool up front.
     prefix = []
@@ -123,6 +287,10 @@ def multi_mode(args, letters, pool, words):
         if total == 0:
             print(inc)
             print("\n1 combination found.")
+            if args.attrs and inc in game:
+                print("\n--- word details ---")
+                print(show(inc))
+            print_extras(game, show, extra_fits)
             return
         if max_words < 1:
             sys.exit("--include uses up all of --max-words; raise --max-words.")
@@ -223,7 +391,10 @@ def multi_mode(args, letters, pool, words):
             # --starts: each listed letter must begin at least one word.
             if starts and not all(any(w[0] == c for w in ws) for c in starts):
                 continue
-            yield " ".join(ws) + tail
+            # --has / --where: at least one word must match.
+            if args.match and not any(args.match(w) for w in ws):
+                continue
+            yield ws, out, " ".join(ws) + tail
 
     n_letters = len(letters)
 
@@ -248,7 +419,7 @@ def multi_mode(args, letters, pool, words):
                     f.write(section_heading(d).lstrip("\n") + "\n")
                 for k in range(1, max_words + 1):
                     for combo, out in combos_of(k, d):
-                        for line in expand(combo, out):
+                        for _, _, line in expand(combo, out):
                             f.write(line + "\n")
                             count += 1
                             if count % 1000000 == 0:
@@ -257,36 +428,59 @@ def multi_mode(args, letters, pool, words):
                 if show_sections:
                     f.write("\n")
         print(f"Wrote {count:,} combinations to {args.out}")
+        print_extras(game, show, extra_fits)
         return
 
-    # Print the top N per section: search 1 word, then 2, and so on, and
-    # stop each section once N combos are printed. Fewer words rank higher.
+    # Find the top N per section: search 1 word, then 2, and so on, and
+    # stop each section once N combos are found. Fewer words rank higher.
+    keys = {"rank": lambda it: it[0], "word": lambda it: it[3],
+            "budget": lambda it: sum(float(game[w]["budget"]) for w in it[1]),
+            "sc": lambda it: sum(sc(w) for w in it[1]),
+            "longest": lambda it: max(len(w) for w in it[1])}
+    group_by = {
+        "words": (lambda it: len(it[1]), lambda n: n, words_heading),
+        "left": (lambda it: it[2], lambda o: (len(o), o),
+                 lambda o: f"--- left: {o} ---" if o else "--- none left ---"),
+    }
+    def combo_value(it, field):
+        vals = [game[w]["attrs"][field] for w in it[1] if field in game[w]["attrs"]]
+        return sum(vals) if vals else None
+
     grand_total = 0
     any_capped = False
+    shown_words = set()
     for d in range(near + 1):
         if show_sections:
             print(section_heading(d))
-        shown = 0
+        items = []          # (rank, words, left over, line)
         for k in range(1, max_words + 1):
-            printed_heading = False
             for combo, out in combos_of(k, d):
-                for line in expand(combo, out):
-                    if shown >= args.top:
+                for ws, left, line in expand(combo, out):
+                    if len(items) >= args.top:
                         break
-                    if not printed_heading:
-                        print(("" if show_sections else "\n")
-                              + words_heading(k + len(prefix)))
-                        printed_heading = True
-                    print(line)
-                    shown += 1
-                if shown >= args.top:
+                    items.append((len(items), ws, left, line))
+                if len(items) >= args.top:
                     break
-            if shown >= args.top:
+            if len(items) >= args.top:
                 any_capped = True
                 break
-        if show_sections and shown == 0:
+        items = arrange(items, args.order, keys, combo_value)
+        if args.group == "none":
+            if items and not show_sections:
+                print()
+            parts = [(None, items)] if items else []
+        else:
+            key, group_sort, heading = group_by[args.group]
+            parts = [(heading(g), its) for g, its in grouped(items, key, group_sort)]
+        for heading_line, its in parts:
+            if heading_line:
+                print(("" if show_sections else "\n") + heading_line)
+            for it in its:
+                print(it[3])
+                shown_words.update(it[1])
+        if show_sections and not items:
             print("(none)")
-        grand_total += shown
+        grand_total += len(items)
 
     if grand_total == 0:
         print("No combinations found. Try raising --max-words, lowering --min, "
@@ -297,6 +491,11 @@ def multi_mode(args, letters, pool, words):
               "or --out FILE to save them all.")
     else:
         print(f"\n{grand_total} combination{'s' if grand_total != 1 else ''} found.")
+    if args.attrs and shown_words:
+        print("\n--- word details ---")
+        for w in sorted(shown_words):
+            print(show(w))
+    print_extras(game, show, extra_fits)
 
 
 def main():
@@ -306,8 +505,27 @@ def main():
     p.add_argument("--blanks", type=int, default=0, help="number of wildcard letters (default 0)")
     p.add_argument("--req", default="",
                    help="letters every result must contain, e.g. --req q or --req qz")
-    p.add_argument("--words", default=str(Path(__file__).with_name("words.txt")),
+    p.add_argument("--words", default="",
                    help="word list file, one word per line (default: words.txt)")
+    p.add_argument("--game", default="",
+                   help="read the word list from your Towers of Babble install "
+                        "folder (default: the ANAGRAMMAR_GAME environment variable)")
+    p.add_argument("--attrs", action="store_true",
+                   help="with game data: show each word's kind, budget, "
+                        "Scrabble score and effect")
+    p.add_argument("--has", action="append", default=[], metavar="NAME",
+                   help="with game data: keep words that have this attribute, "
+                        'e.g. --has "burn aura" (multi: a combo needs one such word)')
+    p.add_argument("--where", action="append", default=[], metavar="EXPR",
+                   help='with game data: keep words that match, e.g. --where "armor>5" '
+                        "or --where kind=tower (ops > >= < <= = !=)")
+    p.add_argument("--group-by", dest="group", default="",
+                   help="single: length (default), kind, first, none; "
+                        "multi: words (default), left, none")
+    p.add_argument("--order-by", dest="order", default="",
+                   help="FIELD[:desc][,FIELD[:desc]]. single: word (default), "
+                        "length, budget, sc; multi: rank (default), word, "
+                        "budget, sc, longest")
     p.add_argument("--multi", action="store_true",
                    help="find combos of words that use every letter exactly once")
     p.add_argument("--max-words", type=int, default=3,
@@ -337,12 +555,50 @@ def main():
             letters += ch * (n - pool[ch])
             pool[ch] = n
 
-    words = load_words(args.words)
+    groups, orders = ((MULTI_GROUPS, MULTI_ORDERS) if args.multi
+                      else (SINGLE_GROUPS, SINGLE_ORDERS))
+    default_group, default_order = groups[0], orders[0]
+    arranged = bool(args.group or args.order)
+    args.group = args.group or default_group
+    args.order = parse_order(args.order or default_order)
+    if args.group not in groups:
+        sys.exit(f"--group-by must be one of: {', '.join(groups)}")
+
+    if args.words and args.game:
+        sys.exit("Use --words or --game, not both.")
+    game_dir = args.game or ("" if args.words else os.environ.get("ANAGRAMMAR_GAME", ""))
+    game = {}
+    if game_dir:
+        import babble
+        try:
+            game = babble.load(game_dir)
+        except (OSError, ValueError, KeyError) as e:
+            sys.exit(f"Couldn't read the game's word list: {e}")
+        words = {w for w, info in game.items() if info["cat"] == "normal"}
+    else:
+        words = load_words(args.words or str(Path(__file__).with_name("words.txt")))
+
+    attr_names = {n for info in game.values() for n in info["attrs"]}
+    for field, _ in args.order:
+        if field not in orders and field not in attr_names:
+            sys.exit(f"--order-by must use: {', '.join(orders)}"
+                     + (", or an attribute name" if game else ""))
+    if (args.has or args.where) and not game:
+        sys.exit("--has and --where need the game's data (--game).")
+    args.match = make_filter(game, args.has, args.where)
+    needs_game = GAME_FIELDS & ({args.group} | {f for f, _ in args.order})
+    if needs_game and not game:
+        sys.exit(f"--group-by/--order-by {sorted(needs_game)[0]} needs the game's data (--game).")
+    if args.attrs and not game:
+        sys.exit("--attrs needs the game's data (--game).")
+    if args.multi and args.out and (arranged or args.attrs):
+        sys.exit("--out saves every combo in rank order; it can't be used with "
+                 "--group-by, --order-by or --attrs.")
 
     if args.multi:
-        multi_mode(args, letters, pool, words)
+        multi_mode(args, letters, pool, words, game)
     else:
-        single_mode(args, letters, pool, must, words)
+        single_mode(args, letters, pool, must, words, game)
 
 
 if __name__ == "__main__":
