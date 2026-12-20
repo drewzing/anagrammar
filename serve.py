@@ -77,7 +77,8 @@ def main():
     except OSError as e:
         sys.exit(f"Cannot listen on port {args.port}: {e}")
     print(f"http://127.0.0.1:{args.port}/")
-    print(note, flush=True)
+    print(note)
+    print("Leave this window open while you use the page. Press Ctrl+C to stop.", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

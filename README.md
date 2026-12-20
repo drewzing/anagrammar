@@ -16,6 +16,8 @@ Made for personal use while playing *Towers of Babble*. Functionally it is a mor
 
 ## Use the game's word list (local only)
 
+Requirements: Python 3 and a web browser for everything here. For the game's word list you also need an installed copy of *Towers of Babble* and its folder.
+
 The public page and the default command line use ENABLE. A copy on your own computer can read the word list, the cursed and blocked words and each word's kind, budget and effects straight from your installed copy of the game:
 
 1. Download this repository: **Code → Download ZIP** on GitHub and unzip it, or `git clone https://github.com/drewzing/anagrammar`.
@@ -26,7 +28,7 @@ The public page and the default command line use ENABLE. A copy on your own comp
    python serve.py --game "<game folder>"
    ```
 
-   and open the address it prints (http://127.0.0.1:8000). The command line takes the same `--game` option.
+   and open the address it prints (http://127.0.0.1:8000). Leave that window open while you use the page; press Ctrl+C or close the window to stop it. The command line takes the same `--game` option.
 
 To skip `--game` every time, set the `ANAGRAMMAR_GAME` environment variable to the game folder.
 
@@ -49,7 +51,7 @@ The page shows the top combos per section (up to 250) and has no download. To sa
 python serve.py
 ```
 
-then open http://127.0.0.1:8000. Add `--game "<game folder>"` to use the game's word list (see above). On localhost the page first asks `serve.py` for game data at `/local/game.txt` and falls back to `words.txt`; on any other host it loads `words.txt` only.
+then open http://127.0.0.1:8000 (leave the window open; Ctrl+C or closing it stops the server). Add `--game "<game folder>"` to use the game's word list (see above). On localhost the page first asks `serve.py` for game data at `/local/game.txt` and falls back to `words.txt`; on any other host it loads `words.txt` only.
 
 ## Command line
 
