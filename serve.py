@@ -11,12 +11,14 @@ that URL is a 404 and the page uses words.txt (ENABLE).
 
 import argparse
 import functools
+import hashlib
 import http.server
 import json
 import mimetypes
 import os
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 import babble
 
@@ -25,6 +27,8 @@ ROOT = Path(__file__).resolve().parent
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     game_text = None  # bytes, or None
+    game_etag = None
+    _cache_set = False
 
     extensions_map = {
         **http.server.SimpleHTTPRequestHandler.extensions_map,
@@ -33,21 +37,48 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     }
 
     def end_headers(self):
-        self.send_header("Cache-Control", "no-store")
+        if not self._cache_set:
+            self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
+    def allowed(self):
+        """Host and path checks. Sends the error and returns False if refused."""
+        port = self.server.server_address[1]
+        if self.headers.get("Host") not in (f"127.0.0.1:{port}", f"localhost:{port}"):
+            self.send_error(403)  # DNS-rebinding guard
+            return False
+        path = unquote(self.path.split("?", 1)[0].split("#", 1)[0])
+        if any(part.startswith(".") for part in path.replace("\\", "/").split("/")):
+            self.send_error(404)  # .git and other dot-paths
+            return False
+        return True
+
     def do_GET(self):
-        if self.path.split("?", 1)[0] == "/local/game.txt":
+        self._cache_set = False
+        if not self.allowed():
+            return
+        path = unquote(self.path.split("?", 1)[0])
+        if path == "/local/game.txt":
             if Handler.game_text is None:
                 self.send_error(404)
+                return
+            self._cache_set = True
+            if self.headers.get("If-None-Match") == Handler.game_etag:
+                self.send_response(304)
+                self.send_header("ETag", Handler.game_etag)
+                self.send_header("Cache-Control", "no-cache")
+                self.end_headers()
                 return
             self.send_response(200)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
             self.send_header("Content-Length", str(len(Handler.game_text)))
+            self.send_header("ETag", Handler.game_etag)
+            self.send_header("Cache-Control", "no-cache")
             self.end_headers()
-            self.wfile.write(Handler.game_text)
+            if self.command == "GET":
+                self.wfile.write(Handler.game_text)
             return
-        if self.path.split("?", 1)[0].startswith("/local"):
+        if path.startswith("/local"):
             self.send_error(404)
             return
         super().do_GET()
@@ -69,6 +100,7 @@ def main():
         except (FileNotFoundError, json.JSONDecodeError, KeyError) as e:
             sys.exit(str(e))
         Handler.game_text = babble.to_text(entries).encode("utf-8")
+        Handler.game_etag = '"' + hashlib.sha256(Handler.game_text).hexdigest()[:32] + '"'
         note = f"Towers of Babble: {len(entries):,} words"
 
     handler = functools.partial(Handler, directory=str(ROOT))
