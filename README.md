@@ -11,6 +11,33 @@ Made for personal use while playing *Towers of Babble*. Functionally it is a mor
 - shows near misses that leave 1 to 3 letters unused, each in its own section
 - has no letter limit, so a 25-letter pool works the same as a 7-letter rack
 - filters combos by a word that must appear, or by letters that some word must start with
+- groups and sorts results SQL-style (`--group-by`, `--order-by`)
+- run on your own computer, reads *Towers of Babble*'s own word list and each word's game stats
+
+## Use the game's word list (local only)
+
+The public page and the default command line use ENABLE. A copy on your own computer can read the word list, the cursed and blocked words and each word's kind, budget and effects straight from your installed copy of the game:
+
+1. Download this repository: **Code → Download ZIP** on GitHub and unzip it, or `git clone https://github.com/drewzing/anagrammar`.
+2. Find the game folder: in Steam, right-click *Towers of Babble* → **Manage** → **Browse local files**. It is usually `<Steam library>\steamapps\common\Towers of Babble`.
+3. In the anagrammar folder, run:
+
+   ```
+   python serve.py --game "<game folder>"
+   ```
+
+   and open the address it prints (http://127.0.0.1:8000). The command line takes the same `--game` option.
+
+To skip `--game` every time, set the `ANAGRAMMAR_GAME` environment variable to the game folder.
+
+anagrammar reads the game's files and changes nothing. Nothing from the game is copied into this repository or sent anywhere: `serve.py` listens on your computer only. The game's word data belongs to Everybody House Games, and Steam's terms allow personal use only, so keep it that way.
+
+With game data loaded:
+
+- normal results use the game's words; cursed words and blocked words are left out of them and listed in their own sections at the end
+- `--attrs` shows each word's kind (tower, harvester, action, quality), budget, Scrabble score and effect
+- `--order-by` takes any attribute, such as `armor`, `slow` or `burn aura`; words without it sort last
+- `--has` and `--where` filter by attribute
 
 ## Web version
 
@@ -19,10 +46,10 @@ The page shows the top combos per section (up to 250) and has no download. To sa
 `index.html` and `web/` are a static page. The search runs in a Web Worker in your browser. The page fetches `words.txt` and sends nothing back. To run it locally, serve the folder (browsers block workers on `file://`):
 
 ```
-python -m http.server 8000
+python serve.py
 ```
 
-then open http://localhost:8000.
+then open http://127.0.0.1:8000. Add `--game "<game folder>"` to use the game's word list (see above). On localhost the page first asks `serve.py` for game data at `/local/game.txt` and falls back to `words.txt`; on any other host it loads `words.txt` only.
 
 ## Command line
 
@@ -53,6 +80,22 @@ python anagrammar.py aelrstnodcipmughb --multi --near 3 --top 25
 python anagrammar.py aelrstnodcipmughb --multi --out combos.txt  # save every combo
 ```
 
+Arranging results, SQL-style (`FIELD:desc` sorts high to low; ties keep the default order):
+
+```
+python anagrammar.py aelrstnodcipmughb --group-by first --order-by sc:desc
+python anagrammar.py aelrstnodcipmughb --multi --group-by none --order-by longest:desc,word
+```
+
+With the game's data:
+
+```
+python anagrammar.py aelrstnodcipmughb --game "<game folder>" --attrs
+python anagrammar.py aelrstnodcipmughb --game "<game folder>" --group-by kind --order-by budget:desc
+python anagrammar.py aelrstnodcipmughb --game "<game folder>" --where kind=tower --order-by armor:desc
+python anagrammar.py aelrstnodcipmughb --game "<game folder>" --multi --has "burn aura"
+```
+
 | Option | Mode | Meaning |
 |---|---|---|
 | `--min N` | both | Shortest word allowed (default 3) |
@@ -66,6 +109,14 @@ python anagrammar.py aelrstnodcipmughb --multi --out combos.txt  # save every co
 | `--top N` | multi | Combos to print per section (default 10) |
 | `--out FILE` | multi | Write every combo to FILE instead of printing the top N |
 | `--words FILE` | both | Use another word list, one word per line |
+| `--game DIR` | both | Read the word list and word stats from your *Towers of Babble* folder (default: `ANAGRAMMAR_GAME`) |
+| `--attrs` | both | With game data: show kind, budget, Scrabble score and effect per word |
+| `--group-by FIELD` | both | Single: `length` (default), `kind`, `first`, `none`. Multi: `words` (default), `left`, `none` |
+| `--order-by FIELD[:desc],...` | both | Single: `word` (default), `length`, `budget`, `sc`. Multi: `rank` (default), `word`, `budget`, `sc`, `longest`. With game data, any attribute too. Not with `--out` |
+| `--has NAME` | both | With game data: keep words that have this attribute. Multi: a combo needs one such word. Repeatable |
+| `--where "NAME OP VALUE"` | both | With game data: keep matching words, e.g. `"armor>5"`, `kind=tower`. Ops `> >= < <= = !=`. Repeatable; all must match |
+
+`kind`, `budget` and attributes need game data. `sc` is the word's Scrabble score and works on any list.
 
 Sample output:
 
@@ -90,19 +141,19 @@ Each letter maps to a prime, and a word's signature is the product of its letter
 
 ## Word list
 
-`words.txt` is the ENABLE word list (172,823 words), which is in the public domain. Words the game accepts may be missing from it, and the other way round. Swap in any list with `--words`, or replace `words.txt` to change the web version too.
+`words.txt` is the ENABLE word list (172,823 words), which is in the public domain. Words the game accepts may be missing from it, and the other way round: the game's own list has about 27,000 words ENABLE lacks, such as `qi` and `za`. Use the game's list with `--game` (see above), swap in any list with `--words`, or replace `words.txt` to change the web version too.
 
 ## Tests
 
-`tests/cases.json` holds the CLI's output for 25 cases. Both versions must reproduce it byte for byte:
+`tests/cases.json` holds the CLI's output for 63 cases. Both versions must reproduce it byte for byte. The game cases use `tests/fixtures/fake_game`, a made-up folder in the game's file layout; it holds no data from the game.
 
 ```
 python -m pytest tests
 node tests/test_engine.mjs
 ```
 
-After an intended change to the CLI's output, re-record with `python tests/make_cases.py`.
+After an intended change to the CLI's output, re-record with `python tests/make_cases.py`. With `ANAGRAMMAR_GAME` set, `tests/test_real_game.py` also checks that your installed copy loads.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT, for the code in this repository. See [LICENSE](LICENSE). The game's data is not part of it.
