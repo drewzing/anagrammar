@@ -83,6 +83,8 @@ CASES = [
                             "--attrs"]),
     ("game multi include whole", ["listen", *G, "--multi", "--include", "listen",
                                   "--attrs"]),
+    ("game multi include unlisted", ["listenpot", *G, "--multi", "--include", "pistol",
+                                     "--attrs", "--order-by", "budget:desc"]),
     ("game multi out", ["listenpot", *G, "--multi", "--out", "OUT"]),
     ("game multi none", ["zzq", *G, "--multi"]),
     # Usage errors.

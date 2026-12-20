@@ -434,7 +434,8 @@ def multi_mode(args, letters, pool, words, game):
     # Find the top N per section: search 1 word, then 2, and so on, and
     # stop each section once N combos are found. Fewer words rank higher.
     keys = {"rank": lambda it: it[0], "word": lambda it: it[3],
-            "budget": lambda it: sum(float(game[w]["budget"]) for w in it[1]),
+            # An --include word may not be in the game's list: it counts as 0.
+            "budget": lambda it: sum(float(game[w]["budget"]) for w in it[1] if w in game),
             "sc": lambda it: sum(sc(w) for w in it[1]),
             "longest": lambda it: max(len(w) for w in it[1])}
     group_by = {
@@ -443,7 +444,8 @@ def multi_mode(args, letters, pool, words, game):
                  lambda o: f"--- left: {o} ---" if o else "--- none left ---"),
     }
     def combo_value(it, field):
-        vals = [game[w]["attrs"][field] for w in it[1] if field in game[w]["attrs"]]
+        vals = [game[w]["attrs"][field] for w in it[1]
+                if w in game and field in game[w]["attrs"]]
         return sum(vals) if vals else None
 
     grand_total = 0
@@ -491,9 +493,10 @@ def multi_mode(args, letters, pool, words, game):
               "or --out FILE to save them all.")
     else:
         print(f"\n{grand_total} combination{'s' if grand_total != 1 else ''} found.")
-    if args.attrs and shown_words:
+    detailed = sorted(w for w in shown_words if w in game)
+    if args.attrs and detailed:
         print("\n--- word details ---")
-        for w in sorted(shown_words):
+        for w in detailed:
             print(show(w))
     print_extras(game, show, extra_fits)
 

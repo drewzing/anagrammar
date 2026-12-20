@@ -1,0 +1,88 @@
+"""
+serve.py - run anagrammar's page locally, with your Towers of Babble word list.
+
+    python serve.py [--game "<game folder>"] [--port 8000]
+
+Serves this folder on 127.0.0.1 only. With a game folder (or the
+ANAGRAMMAR_GAME environment variable), GET /local/game.txt returns the merged
+word list, built in memory at start and never written to disk. Without one,
+that URL is a 404 and the page uses words.txt (ENABLE).
+"""
+
+import argparse
+import functools
+import http.server
+import json
+import mimetypes
+import os
+import sys
+from pathlib import Path
+
+import babble
+
+ROOT = Path(__file__).resolve().parent
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    game_text = None  # bytes, or None
+
+    extensions_map = {
+        **http.server.SimpleHTTPRequestHandler.extensions_map,
+        ".js": "text/javascript", ".mjs": "text/javascript",
+        ".css": "text/css", ".html": "text/html", ".txt": "text/plain; charset=utf-8",
+    }
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def do_GET(self):
+        if self.path.split("?", 1)[0] == "/local/game.txt":
+            if Handler.game_text is None:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(Handler.game_text)))
+            self.end_headers()
+            self.wfile.write(Handler.game_text)
+            return
+        if self.path.split("?", 1)[0].startswith("/local"):
+            self.send_error(404)
+            return
+        super().do_GET()
+
+    do_HEAD = do_GET
+
+
+def main():
+    p = argparse.ArgumentParser(description="Serve anagrammar locally.")
+    p.add_argument("--game", default=os.environ.get("ANAGRAMMAR_GAME", ""),
+                   help="the game's install folder (or set ANAGRAMMAR_GAME)")
+    p.add_argument("--port", type=int, default=8000)
+    args = p.parse_args()
+
+    note = "No game folder given: the page uses words.txt (ENABLE)"
+    if args.game:
+        try:
+            entries = babble.load(args.game)
+        except (FileNotFoundError, json.JSONDecodeError, KeyError) as e:
+            sys.exit(str(e))
+        Handler.game_text = babble.to_text(entries).encode("utf-8")
+        note = f"Towers of Babble: {len(entries):,} words"
+
+    handler = functools.partial(Handler, directory=str(ROOT))
+    try:
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", args.port), handler)
+    except OSError as e:
+        sys.exit(f"Cannot listen on port {args.port}: {e}")
+    print(f"http://127.0.0.1:{args.port}/")
+    print(note, flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

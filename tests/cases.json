@@ -641,6 +641,24 @@
   "out_file": null
  },
  {
+  "name": "game multi include unlisted",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--multi",
+   "--include",
+   "pistol",
+   "--attrs",
+   "--order-by",
+   "budget:desc"
+  ],
+  "stdout": "\n--- 2 words ---\npistol net\npistol ten\n\n2 combinations found.\n\n--- word details ---\nnet             harvester    23.7   3  ore 3.5 every 3.2s, range 5.5\nten             tower        22.3   3  hp 150, armor 12, heal aura 79.62\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
   "name": "game multi out",
   "args": [
    "listenpot",

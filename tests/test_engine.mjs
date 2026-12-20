@@ -3,8 +3,8 @@
 
 import { readFileSync } from "node:fs";
 import {
-  parseWords, singleWords, formatSingle, multiSearch, multiTop, formatMulti,
-  multiAll, UsageError,
+  parseWords, parseGame, checkArrange, singleWords, formatSingle, multiSearch,
+  multiTop, formatMulti, multiAll, formatWrote, UsageError,
 } from "../web/engine.js";
 
 const root = new URL("../", import.meta.url);
@@ -13,7 +13,7 @@ const cases = JSON.parse(readFileSync(new URL("tests/cases.json", root), "utf8")
 
 // Just enough of anagrammar.py's argparse setup to read the recorded args.
 function parseArgs(args) {
-  const o = { out: "" };
+  const o = { out: "", has: [], where: [] };
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     const next = () => args[++i];
@@ -27,6 +27,13 @@ function parseArgs(args) {
       case "--starts": o.starts = next(); break;
       case "--top": o.top = +next(); break;
       case "--out": o.out = next(); break;
+      case "--words": o.wordsFile = next(); break;
+      case "--game": o.gameDir = next(); break;
+      case "--attrs": o.attrs = true; break;
+      case "--has": o.has.push(next()); break;
+      case "--where": o.where.push(next()); break;
+      case "--group-by": o.group = next(); break;
+      case "--order-by": o.order = next(); break;
       case "--near":
         if (args[i + 1] !== undefined && /^\d+$/.test(args[i + 1])) o.near = +next();
         else o.near = 2;
@@ -37,16 +44,35 @@ function parseArgs(args) {
   return o;
 }
 
+// What main() does before the search: arrange checks, then --words/--game,
+// then reading the game's data. --game DIR reads DIR.txt, the merged list
+// babble.to_text writes (tests/make_cases.py makes the fixture's).
+function load(opts) {
+  checkArrange(opts);
+  if (opts.wordsFile && opts.gameDir) throw new UsageError("words-and-game", "Use --words or --game, not both.");
+  if (!opts.gameDir) return { list: words, game: null };
+  let text;
+  try {
+    text = readFileSync(new URL(opts.gameDir + ".txt", root), "utf8");
+  } catch {
+    throw new UsageError("game-unreadable", "Couldn't read the game's word list: No units.json found in "
+      + `${opts.gameDir} or its TowersOfBabble_Data/StreamingAssets folder.`);
+  }
+  const g = parseGame(text);
+  return { list: g.words, game: g.game };
+}
+
 function run(opts) {
   try {
-    if (!opts.multi) return { stdout: formatSingle(singleWords(words, opts)), code: 0, out_file: null };
-    const search = multiSearch(words, opts);
+    const { list, game } = load(opts);
+    opts = { ...opts, game };
+    if (!opts.multi) return { stdout: formatSingle(singleWords(list, opts)), code: 0, out_file: null };
+    const search = multiSearch(list, opts);
     if (opts.out && search.done === null) {
       const lines = [];
       const n = multiAll(search, (l) => lines.push(l));
-      const note = opts.blanks ? "Note: --blanks is ignored in multi mode.\n\n" : "";
       return {
-        stdout: `${note}Wrote ${n.toLocaleString("en-US")} combinations to ${opts.out}\n`,
+        stdout: formatWrote(search, n, opts.out, opts),
         code: 0,
         out_file: lines.map((l) => l + "\n").join(""),
       };

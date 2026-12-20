@@ -1,21 +1,44 @@
-// Runs searches off the main thread. Loads words.txt once per worker.
+// Runs searches off the main thread. Loads the word list once per worker.
 
 import {
-  parseWords, singleWords, multiSearch, multiTop, UsageError,
+  parseWords, parseGame, singleWords, multiSearch, multiTop, UsageError,
 } from "./engine.js";
 
 let words = null;
+let game = null; // Map word -> details, only from the local server
 
-const ready = fetch(new URL("../words.txt", import.meta.url))
-  .then((r) => {
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    return r.text();
-  })
-  .then((text) => {
-    words = parseWords(text).filter((w) => w);
-    postMessage({ type: "ready", count: words.length });
-  })
-  .catch((e) => postMessage({ type: "load-failed", message: String(e.message || e) }));
+const LOCAL = ["localhost", "127.0.0.1"].includes(self.location.hostname);
+
+async function fetchText(path) {
+  const r = await fetch(new URL(path, import.meta.url));
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.text();
+}
+
+// On a local server with a game folder, /local/game.txt has the game's words.
+// Anything else (404, error, any other host) falls back to words.txt.
+async function loadLocal() {
+  if (!LOCAL) return null;
+  try {
+    const r = await fetch(new URL("../local/game.txt", import.meta.url));
+    return r.status === 200 ? await r.text() : null;
+  } catch {
+    return null;
+  }
+}
+
+const ready = (async () => {
+  const text = await loadLocal();
+  if (text !== null) {
+    const parsed = parseGame(text);
+    words = parsed.words;
+    game = parsed.game;
+    postMessage({ type: "ready", count: words.length, source: "game" });
+    return;
+  }
+  words = parseWords(await fetchText("../words.txt")).filter((w) => w);
+  postMessage({ type: "ready", count: words.length, source: "enable" });
+})().catch((e) => postMessage({ type: "load-failed", message: String(e.message || e) }));
 
 function plain(c) {
   return { words: c.words, left: c.left };
@@ -24,7 +47,8 @@ function plain(c) {
 onmessage = async ({ data }) => {
   await ready;
   if (!words) return;
-  const { id, kind, opts } = data;
+  const { id, kind } = data;
+  const opts = { ...data.opts, game };
   try {
     if (kind === "single") {
       const r = singleWords(words, opts);
