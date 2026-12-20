@@ -79,6 +79,14 @@
           <option>250</option>
         </select>
       </div>
+
+      <fieldset id="filters" class="filters game-only">
+        <legend>Filter</legend>
+        <p class="help single-only">Keep words that match every filter.</p>
+        <p class="help multi-only">Keep combos where at least one word matches every filter.</p>
+        <div id="filter-rows"></div>
+        <button id="add-filter" type="button" class="secondary add-filter"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 3V13M3 8H13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Add filter</button>
+      </fieldset>
     </div>
     </details>
 
@@ -88,6 +96,40 @@
     </div>
   </form>
 
+  <details id="view" class="more-options view-bar panel">
+    <summary><svg class="chev" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Arrange and show</summary>
+    <div class="view-grid">
+      <fieldset class="arrange">
+        <legend>Arrange</legend>
+        <div class="field">
+          <label for="group">Group by</label>
+          <select id="group"></select>
+        </div>
+        <div class="field">
+          <label for="order1">Order by</label>
+          <div class="pair">
+            <select id="order1"></select>
+            <select id="dir1" class="dir" aria-label="Order by direction"></select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="order2">then by</label>
+          <div class="pair">
+            <select id="order2"></select>
+            <select id="dir2" class="dir" aria-label="then by direction"></select>
+          </div>
+        </div>
+      </fieldset>
+      <fieldset class="show game-only">
+        <legend>Show</legend>
+        <label class="choice"><input id="show-details" type="checkbox" checked> Show word details</label>
+        <label class="choice"><input id="show-cursed" type="checkbox" checked> Show cursed words</label>
+        <label class="choice"><input id="show-blocked" type="checkbox"> Show blocked words</label>
+      </fieldset>
+    </div>
+    <p id="view-note" class="view-note" hidden><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.5"/><line x1="8" y1="7" x2="8" y2="11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="4.7" r="0.9" fill="currentColor"/></svg>Sorting applies to the combos shown.</p>
+  </details>
+
   <section id="results" class="results" aria-label="Results" aria-busy="false">
     <p id="status" class="status" role="status">Loading the word list…</p>
     <div id="out"></div>
@@ -96,7 +138,9 @@
   <section class="about" aria-labelledby="about-h">
     <h2 id="about-h">About</h2>
     <p>Made for personal use while playing <cite>Towers of Babble</cite>. Functionally it is a more complex word engine than the usual Scrabble unscramblers: besides listing single words, it splits the whole pool into multi-word combos that use every letter, ranks them (fewest words first, then longest words), and shows near misses that leave a few letters unused.</p>
-    <p>Everything runs in your browser. The word list is ENABLE (172,823 words), so some words the game accepts may be missing, and the other way round.</p>
+    <p class="enable-only">Searches run in your browser, using the ENABLE word list (172,823 words), so some words the game accepts may be missing, and the other way round. To use the game's own word list, cursed and blocked words and word details, download anagrammar from <a href="https://github.com/drewzing/anagrammar">GitHub</a> and run it on your computer with your copy of <cite>Towers of Babble</cite>. See the <a href="https://github.com/drewzing/anagrammar#use-the-games-word-list-local-only">README</a>.</p>
+    <p class="game-only">Word List: <cite>Towers of Babble</cite>, read from your install by this copy running on your computer; see <a href="https://github.com/drewzing/anagrammar#use-the-games-word-list-local-only">README</a> for details.</p>
+    <p>This tool has no character limit (only limited by the word bank); most scrabble engines limit to 15 characters.</p>
     <p><a href="https://github.com/drewzing/anagrammar">Source and command-line version on GitHub</a></p>
   </section>
 </main>

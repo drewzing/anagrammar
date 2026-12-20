@@ -176,6 +176,119 @@ details.len summary small { font-weight: 400; color: var(--text-2); }
 .about { margin: 3rem 0 2.5rem; color: var(--text-3); max-width: 44rem; }
 .about p { margin: 0 0 .75rem; }
 
+/* Game-data controls show only when the local server supplies the game's list. */
+body:not([data-source="game"]) .game-only { display: none; }
+body[data-source="game"] .enable-only { display: none; }
+
+/* ---------- Filter rows (inside More options, game data only) ---------- */
+.filters { grid-column: 1 / -1; border: 0; padding: 0; margin: 0; min-width: 0; }
+.filters legend { padding: 0; margin-bottom: .2rem; }
+.filters .help { margin-bottom: .5rem; }
+.filter-row {
+  display: grid;
+  grid-template-columns: minmax(9rem, 14rem) 7.5rem minmax(6rem, 10rem) auto;
+  gap: .5rem;
+  align-items: start;
+  margin-bottom: .5rem;
+}
+.filter-row .field { gap: 0; }
+.filter-row .field-error { grid-column: 1 / -1; }
+.icon-btn {
+  display: inline-grid; place-items: center;
+  width: 44px; padding: 0;
+  background: transparent; color: var(--text-3);
+  border: 1px solid var(--text-3);
+}
+.icon-btn:hover { color: var(--pop-hover); border-color: var(--pop-hover); }
+.add-filter { display: inline-flex; align-items: center; gap: .4rem; }
+.add-filter svg { color: var(--pop); }
+
+/* ---------- View bar: Arrange + Show, above the results ---------- */
+.view-bar { margin-top: 1.75rem; }
+.view-bar.panel { padding: .9rem 1.25rem; }
+.view-bar.more-options { margin-top: 1.75rem; }
+.view-grid { display: flex; flex-wrap: wrap; gap: .75rem 2rem; align-items: end; }
+.view-grid fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.view-grid legend { padding: 0; margin-bottom: .2rem; color: var(--text-3); }
+.arrange { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: end; }
+.arrange .field { flex: 0 1 auto; }
+.arrange select { width: auto; min-width: 7rem; }
+.pair { display: flex; gap: .35rem; }
+.pair select.dir { min-width: 6.5rem; }
+.show { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+.show .choice { min-height: 44px; }
+.show .choice input { accent-color: var(--pop); }
+.view-note { display: flex; align-items: center; gap: .4rem; margin: .6rem 0 0; font-size: 14px; color: var(--text-2); }
+.view-note svg { color: var(--info); flex: none; }
+.view-note[hidden] { display: none; }
+
+/* ---------- Word tables ---------- */
+.wt { border-collapse: collapse; width: 100%; margin: .4rem 0 .8rem; font-size: 15px; }
+.wt th, .wt td { text-align: left; padding: .3rem .6rem; vertical-align: top; }
+.wt thead th { vertical-align: middle; height: 2.6rem; font-size: 14px; font-weight: 600; color: var(--text-3); border-bottom: 1px solid var(--disabled); white-space: nowrap; }
+.wt tbody tr:nth-child(even) { background: var(--zebra); }
+.wt .w { font-family: var(--mono); font-size: 16px; color: var(--text); white-space: nowrap; }
+.wt .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wt .kind { color: var(--text-3); white-space: nowrap; }
+.wt .fx { color: var(--text-3); }
+.wt tfoot td { border-top: 1px solid var(--disabled); font-weight: 600; }
+.sort {
+  font: inherit; color: inherit; background: none; border: 0; border-radius: 4px;
+  min-height: 36px; padding: 0 .25rem; margin: 0 -.25rem;
+  display: inline-flex; align-items: center; gap: .25rem; cursor: pointer;
+}
+.wt .num .sort { flex-direction: row-reverse; }
+.sort:hover { color: var(--pop-hover); }
+.sort svg { opacity: 0; }
+.sort:hover svg, .sort:focus-visible svg { opacity: .5; }
+[aria-sort] .sort svg { opacity: 1; color: var(--pop); }
+[aria-sort="descending"] .sort svg { transform: rotate(180deg); }
+
+/* ---------- Combo disclosures (multi mode, details on) ---------- */
+.combos.disclose li { padding: 0; }
+.combo summary {
+  list-style: none; cursor: pointer;
+  display: flex; align-items: center; gap: .4rem; flex-wrap: wrap;
+  padding: .2rem .6rem; border-radius: 4px; min-height: 36px;
+}
+.combo summary::-webkit-details-marker { display: none; }
+.combo summary .chev { color: var(--pop); flex: none; }
+.combo[open] summary .chev { transform: rotate(90deg); }
+.combo summary:hover { color: var(--pop-hover); }
+.combo .wt { margin: .1rem 0 .6rem 1.6rem; width: calc(100% - 1.6rem); font-family: "Lexend Deca", "Atkinson Hyperlegible", Verdana, sans-serif; word-spacing: normal; }
+
+/* ---------- Cursed and blocked sections ---------- */
+.extra { margin-top: 2rem; padding-top: .75rem; border-top: 1px solid var(--surface); }
+.extra h2 { font-size: 20px; margin: 0 0 .25rem; }
+.extra h2 small { font-size: 15px; font-weight: 400; color: var(--text-2); margin-left: .4rem; }
+.extra .help { margin-bottom: .4rem; }
+.hidden-note { color: var(--text-2); font-size: 15px; margin: 1.5rem 0 0; }
+
+/* ---------- Narrow screens ---------- */
+@media (max-width: 600px) {
+  .view-bar.panel { padding: 0 1rem .5rem; }
+  .view-grid { flex-direction: column; align-items: stretch; }
+  .arrange { display: grid; grid-template-columns: 1fr; }
+  .arrange select { width: 100%; }
+  .pair select:first-child { flex: 1 1 auto; min-width: 0; }
+  .filter-row { grid-template-columns: 1fr 1fr auto; }
+  .filter-row .field:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 480px) {
+  /* Tables reflow to two lines a word: word, budget / kind, effect. Roles in
+     the markup keep the table semantics after the display change. */
+  .wt thead { display: none; }
+  .wt tbody tr { display: grid; grid-template-columns: auto 1fr auto; column-gap: .5rem; padding: .3rem .5rem; }
+  .wt tbody td { display: block; padding: 0; }
+  .wt td.w { grid-column: 1 / 3; }
+  .wt td.budget { grid-column: 3; grid-row: 1; }
+  .wt td.sc { display: none; }
+  .wt td.kind { grid-column: 1; grid-row: 2; font-size: 14px; }
+  .wt td.fx { grid-column: 2 / 4; grid-row: 2; font-size: 14px; }
+  .wt tfoot { display: none; }
+  .combo .wt { margin-left: 0; width: 100%; }
+}
+
 @media (max-width: 480px) {
   body { font-size: 16px; }
   .top { padding-top: 1.25rem; }
