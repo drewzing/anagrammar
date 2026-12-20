@@ -487,6 +487,10 @@ function usageError({ code, message }, job) {
     group: "group", order: "order1", "order-direction": "order1", "arrange-needs-game": "order1",
   };
   if (!job.arrange) setStatus("");
+  if (code === "top") {
+    fieldError("top", "Choose 1 or more combos per section.");
+    return;
+  }
   if (code === "include-unbuildable" || code === "include-max-words") {
     const word = cleanLetters(job.opts.include);
     fieldError("include", code === "include-unbuildable"

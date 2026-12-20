@@ -95,6 +95,8 @@ CASES = [
     ("err bad group", ["listenpot", "--multi", "--group-by", "length"]),
     ("err bad order", ["listenpot", "--order-by", "rank"]),
     ("err bad direction", ["listenpot", "--order-by", "word:up"]),
+    ("err top zero", ["listenpot", "--multi", "--top", "0"]),
+    ("err top negative", ["listenpot", "--multi", "--top", "-1"]),
     ("err unknown attr", ["listenpot", *G, "--order-by", "flight"]),
     ("err has unknown", ["listenpot", *G, "--has", "flight"]),
     ("err where syntax", ["listenpot", *G, "--where", "armor"]),

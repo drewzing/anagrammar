@@ -548,6 +548,8 @@ def main():
     p.add_argument("--out", default="",
                    help="multi mode: save every combo to this file")
     args = p.parse_args()
+    if args.multi and args.top < 1:
+        sys.exit("--top must be 1 or more.")
 
     letters = letters_only(args.letters)
     pool = Counter(letters)

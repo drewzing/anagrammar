@@ -138,12 +138,13 @@ export function parseOrder(text) {
   });
 }
 
-// The checks the CLI makes before it reads any word list: --order-by syntax,
-// then --group-by. A caller that loads game data itself should call this
+// The checks the CLI makes before it reads any word list: --top (multi),
+// --order-by syntax, then --group-by. A caller that loads game data itself should call this
 // first to keep the CLI's order of errors; the search functions call it again.
 // Returns { group, order: [[field, desc], ...], arranged, orders }.
 export function checkArrange(opts) {
   const o = { ...DEFAULTS, ...opts };
+  if (o.multi && o.top < 1) throw new UsageError("top", "--top must be 1 or more.");
   const [groups, orders] = o.multi ? [MULTI_GROUPS, MULTI_ORDERS] : [SINGLE_GROUPS, SINGLE_ORDERS];
   const arranged = Boolean(o.group || o.order);
   const group = o.group || groups[0];

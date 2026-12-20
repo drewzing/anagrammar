@@ -772,6 +772,32 @@
   "out_file": null
  },
  {
+  "name": "err top zero",
+  "args": [
+   "listenpot",
+   "--multi",
+   "--top",
+   "0"
+  ],
+  "stdout": "",
+  "stderr": "--top must be 1 or more.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err top negative",
+  "args": [
+   "listenpot",
+   "--multi",
+   "--top",
+   "-1"
+  ],
+  "stdout": "",
+  "stderr": "--top must be 1 or more.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
   "name": "err unknown attr",
   "args": [
    "listenpot",
