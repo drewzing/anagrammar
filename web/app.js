@@ -237,6 +237,14 @@ function syncFilter(row, keepCond) {
   box.append(l, control);
 }
 
+// The numbers the CLI's --where accepts (Python's float()): 40, -1.5, 1e3,
+// 1_000, inf, nan; not 0x10. Mirrors pyFloat in engine.js.
+const DIGITS = "\\d(?:_?\\d)*";
+const NUMBER = new RegExp(`^[+-]?(?:(?:${DIGITS}(?:\\.(?:${DIGITS})?)?|\\.${DIGITS})(?:e[+-]?${DIGITS})?|inf|infinity|nan)$`, "i");
+function isNumber(text) {
+  return NUMBER.test(text.trim());
+}
+
 // Returns { has, where } for the search, or null after showing a field error.
 function readFilters() {
   const has = [], where = [];
@@ -252,7 +260,7 @@ function readFilters() {
         fieldError(`f${n}-value`, "Type a number, or remove this filter.");
         return null;
       }
-      if (!Number.isFinite(Number(value))) {
+      if (!isNumber(value)) {
         fieldError(`f${n}-value`, `Type a number for ${field}, not “${value}”.`);
         return null;
       }
@@ -436,7 +444,7 @@ function onMessage({ data }) {
       kinds = data.kinds;
       document.body.dataset.source = source;
       setStatus(source === "game"
-        ? `${wordCount.toLocaleString()} words loaded from Towers of Babble. Type your letters to start.`
+        ? `${wordCount.toLocaleString()} words loaded from Towers of Babble, plus ${data.held.toLocaleString()} cursed or blocked. Type your letters to start.`
         : `${wordCount.toLocaleString()} words loaded (ENABLE list). Type your letters to start.`);
       syncArrange();
       countChanged();
@@ -490,14 +498,33 @@ function usageError({ code, message }, job) {
     fieldError(where[code], message);
     return;
   }
-  // Filter errors the page's own checks should have caught: point at the first filter.
-  const first = $("filter-rows").firstElementChild;
-  if (first && code !== "filter-needs-game" && code !== "attrs-needs-game") {
-    const n = first.dataset.n;
-    fieldError(code === "where-number" ? `f${n}-value` : code === "where-text-op" ? `f${n}-cond` : `f${n}-field`, message);
+  // Filter errors the page's own checks should catch first. The engine's
+  // message names the field (and value), which finds the row it came from.
+  const filterMsg = filterError(code, message);
+  if (filterMsg) {
+    fieldError(filterMsg.id, filterMsg.text);
     return;
   }
   showError(message);
+}
+
+// { id, text } for an engine filter error, worded for the page, or null.
+function filterError(code, message) {
+  const rows = [...$("filter-rows").children].map((row) => {
+    const n = row.dataset.n;
+    return { n, field: $(`f${n}-field`).value, value: $(`f${n}-value`).value.trim() };
+  });
+  const named = /(?:called|--where:) (.+?)(?:\.$| needs| can only)/.exec(message);
+  const name = named ? named[1] : null;
+  const row = rows.find((r) => r.field === name && (code !== "where-number" || message.endsWith(`not ${r.value}`)))
+    || rows.find((r) => r.field === name) || rows[0];
+  if (!row) return null;
+  const n = row.n;
+  if (code === "where-number") return { id: `f${n}-value`, text: `Type a number for ${row.field}, not “${row.value}”.` };
+  if (code === "where-syntax") return { id: `f${n}-value`, text: "Type a number, or remove this filter." };
+  if (code === "where-text-op") return { id: `f${n}-cond`, text: `${row.field} can only use = or ≠.` };
+  if (code === "has-unknown" || code === "where-unknown") return { id: `f${n}-field`, text: `No word has an attribute called ${row.field}.` };
+  return null;
 }
 
 // ---------------------------------------------------------------- rendering
@@ -519,29 +546,33 @@ function sortHeader(label, field, cls) {
 }
 
 // A details table. sortable: headers set Order by (single-mode results only).
+// Every cell carries its column's class (w, kind, budget, sc, fx), which the
+// narrow layout uses to place header, word and total cells the same way.
 function wordTable(words, info, { sortable = false, total = false } = {}) {
-  const th = (label, field, cls = "") => (sortable && field
-    ? sortHeader(label, field, cls)
-    : `<th role="columnheader" scope="col" class="${cls}">${label}</th>`);
-  const head = `<thead role="rowgroup"><tr role="row">${th("Word", "word")}${th("Kind")}${th("Budget", "budget", "num")}${th("Sc", "sc", "num")}${th("Effect")}</tr></thead>`;
+  const th = (label, col, field) => (sortable && field
+    ? sortHeader(label, field, col)
+    : `<th role="columnheader" scope="col" class="${col}">${label}</th>`);
+  const td = (col, text) => `<td role="cell" class="${col}">${text}</td>`;
+  const head = `<thead role="rowgroup"><tr role="row">${th("Word", "w", "word")}${th("Kind", "kind")}${th("Budget", "budget", "budget")}${th("Sc", "sc", "sc")}${th("Effect", "fx")}</tr></thead>`;
   let rows = "";
   let budget = 0, sc = 0;
   for (const w of words) {
     const i = info[w];
     if (!i) {
-      rows += `<tr role="row"><td role="cell" class="w">${w}</td><td role="cell" class="kind"></td><td role="cell" class="num budget"></td><td role="cell" class="num sc"></td><td role="cell" class="fx">Not in the game's list.</td></tr>`;
+      rows += `<tr role="row">${td("w", w)}${td("kind", "")}${td("budget", "")}${td("sc", "")}${td("fx", "Not in the game's list.")}</tr>`;
       continue;
     }
     budget += Number(i.budget);
     sc += i.sc;
-    rows += `<tr role="row"><td role="cell" class="w">${w}</td><td role="cell" class="kind">${esc(i.kind)}</td><td role="cell" class="num budget">${esc(i.budget)}</td><td role="cell" class="num sc">${i.sc}</td><td role="cell" class="fx">${esc(i.effect)}</td></tr>`;
+    rows += `<tr role="row">${td("w", w)}${td("kind", esc(i.kind))}${td("budget", esc(i.budget))}${td("sc", i.sc)}${td("fx", esc(i.effect))}</tr>`;
   }
   const foot = total
-    ? `<tfoot role="rowgroup"><tr role="row"><td role="cell">Total</td><td role="cell"></td><td role="cell" class="num">${Math.round(budget * 10) / 10}</td><td role="cell" class="num sc">${sc}</td><td role="cell"></td></tr></tfoot>`
+    ? `<tfoot role="rowgroup"><tr role="row">${td("w", "Total")}${td("kind", "")}${td("budget", Math.round(budget * 10) / 10)}${td("sc", sc)}${td("fx", "")}</tr></tfoot>`
     : "";
+  const cols = '<colgroup><col class="c-w"><col class="c-kind"><col class="c-budget"><col class="c-sc"><col class="c-fx"></colgroup>';
   const t = el("table", "wt");
   t.setAttribute("role", "table");
-  t.innerHTML = head + `<tbody role="rowgroup">${rows}</tbody>` + foot;
+  t.innerHTML = cols + head + `<tbody role="rowgroup">${rows}</tbody>` + foot;
   return t;
 }
 

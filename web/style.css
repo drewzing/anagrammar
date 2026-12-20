@@ -156,7 +156,7 @@ button:disabled { background: var(--disabled); color: var(--text-3); cursor: not
 .status.error svg { color: var(--error); flex: none; }
 
 .section-h { font-size: 20px; font-weight: 600; margin: 1.5rem 0 .25rem; }
-.section-h small { font-size: 15px; font-weight: 400; color: var(--text-2); margin-left: .4rem; }
+.section-h small { white-space: nowrap; font-size: 15px; font-weight: 400; color: var(--text-2); margin-left: .4rem; }
 .group-h { font-size: 15px; font-weight: 600; color: var(--text-3); margin: .75rem 0 .25rem; }
 
 .combos { list-style: none; margin: 0; padding: 0; font-family: var(--mono); font-size: 16px; word-spacing: .45em; }
@@ -223,21 +223,27 @@ body[data-source="game"] .enable-only { display: none; }
 .view-note[hidden] { display: none; }
 
 /* ---------- Word tables ---------- */
-.wt { border-collapse: collapse; width: 100%; margin: .4rem 0 .8rem; font-size: 15px; }
+.wt { border-collapse: collapse; table-layout: fixed; width: 100%; margin: .4rem 0 .8rem; font-size: 15px; }
+/* Fixed column widths, so columns line up across groups and combos. */
+.wt .c-w { width: 11rem; }
+.wt .c-kind { width: 7rem; }
+.wt .c-budget { width: 5.5rem; }
+.wt .c-sc { width: 3.5rem; }
 .wt th, .wt td { text-align: left; padding: .3rem .6rem; vertical-align: top; }
 .wt thead th { vertical-align: middle; height: 2.6rem; font-size: 14px; font-weight: 600; color: var(--text-3); border-bottom: 1px solid var(--disabled); white-space: nowrap; }
 .wt tbody tr:nth-child(even) { background: var(--zebra); }
-.wt .w { font-family: var(--mono); font-size: 16px; color: var(--text); white-space: nowrap; }
-.wt .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.wt .kind { color: var(--text-3); white-space: nowrap; }
-.wt .fx { color: var(--text-3); }
+.wt td.w { font-family: var(--mono); font-size: 16px; color: var(--text); overflow-wrap: anywhere; }
+.wt .budget, .wt .sc { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wt td.kind { color: var(--text-3); overflow-wrap: anywhere; }
+.wt td.fx { color: var(--text-3); }
 .wt tfoot td { border-top: 1px solid var(--disabled); font-weight: 600; }
+.wt tfoot td.w { font-family: inherit; font-size: 15px; }
 .sort {
   font: inherit; color: inherit; background: none; border: 0; border-radius: 4px;
   min-height: 36px; padding: 0 .25rem; margin: 0 -.25rem;
   display: inline-flex; align-items: center; gap: .25rem; cursor: pointer;
 }
-.wt .num .sort { flex-direction: row-reverse; }
+.wt .budget .sort, .wt .sc .sort { flex-direction: row-reverse; }
 .sort:hover { color: var(--pop-hover); }
 .sort svg { opacity: 0; }
 .sort:hover svg, .sort:focus-visible svg { opacity: .5; }
@@ -277,15 +283,23 @@ body[data-source="game"] .enable-only { display: none; }
 @media (max-width: 480px) {
   /* Tables reflow to two lines a word: word, budget / kind, effect. Roles in
      the markup keep the table semantics after the display change. */
-  .wt thead { display: none; }
-  .wt tbody tr { display: grid; grid-template-columns: auto 1fr auto; column-gap: .5rem; padding: .3rem .5rem; }
-  .wt tbody td { display: block; padding: 0; }
-  .wt td.w { grid-column: 1 / 3; }
-  .wt td.budget { grid-column: 3; grid-row: 1; }
-  .wt td.sc { display: none; }
-  .wt td.kind { grid-column: 1; grid-row: 2; font-size: 14px; }
-  .wt td.fx { grid-column: 2 / 4; grid-row: 2; font-size: 14px; }
-  .wt tfoot { display: none; }
+  /* Tables reflow to two lines a word: word, budget / kind, effect. The
+     header row and the Total row reflow the same way, so every value keeps
+     its label; Sc is dropped. Roles in the markup keep the table semantics. */
+  .wt, .wt thead, .wt tbody, .wt tfoot { display: block; }
+  .wt colgroup { display: none; }
+  .wt tr { display: grid; grid-template-columns: auto 1fr auto; column-gap: .5rem; padding: .3rem .5rem; }
+  .wt th, .wt td { display: block; padding: 0; }
+  .wt thead th { height: auto; border: 0; }
+  .wt thead tr { border-bottom: 1px solid var(--disabled); }
+  .wt .w { grid-column: 1 / 3; grid-row: 1; }
+  .wt .budget { grid-column: 3; grid-row: 1; }
+  .wt .sc { display: none; }
+  .wt .kind { grid-column: 1; grid-row: 2; font-size: 14px; }
+  .wt .fx { grid-column: 2 / 4; grid-row: 2; font-size: 14px; }
+  .wt tfoot tr { border-top: 1px solid var(--disabled); }
+  .wt tfoot td { border: 0; }
+  .wt tfoot .kind, .wt tfoot .fx { display: none; }
   .combo .wt { margin-left: 0; width: 100%; }
 }
 

@@ -36,9 +36,13 @@ const ready = (async () => {
     words = parsed.words;
     game = parsed.game;
     const kinds = new Set();
-    for (const info of game.values()) kinds.add(info.kind);
+    let held = 0; // cursed and blocked words, kept out of the results
+    for (const info of game.values()) {
+      kinds.add(info.kind);
+      if (info.cat !== "normal") held++;
+    }
     postMessage({
-      type: "ready", count: words.length, source: "game",
+      type: "ready", count: words.length, held, source: "game",
       attrs: [...attrNames(game)].sort(), kinds: [...kinds],
     });
     return;
