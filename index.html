@@ -54,6 +54,10 @@
               <label for="req">Must contain letters</label>
               <input id="req" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. qz">
             </div>
+            <div class="field single-only">
+              <label for="prefix">Starts with</label>
+              <input id="prefix" type="text" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="e.g. pre">
+            </div>
             <div class="field multi-only">
               <label for="maxWords">Most words per combo</label>
               <input id="maxWords" type="number" min="1" max="8" value="3">
@@ -66,6 +70,19 @@
               <label for="starts">Some word starts with</label>
               <input id="starts" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. p, or pb" maxlength="8">
             </div>
+            <div class="field multi-only contains-field">
+              <label for="contains">Contains letters</label>
+              <input id="contains" type="text" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="e.g. qu">
+            </div>
+            <div class="field multi-only contains-mode" hidden>
+              <label for="contains-mode">Where the letters go</label>
+              <select id="contains-mode" aria-describedby="contains-help">
+                <option value="word" selected>In one word</option>
+                <option value="run">As a run in one word</option>
+                <option value="combo">Anywhere in the combo</option>
+              </select>
+            </div>
+            <p id="contains-help" class="help contains-note multi-only" hidden>One word has all of them, in any order.</p>
             <div class="field multi-only">
               <label for="near">Letters allowed left over</label>
               <select id="near">
@@ -85,12 +102,23 @@
                 <option>250</option>
               </select>
             </div>
-            <div class="filter-home game-only" data-home="solve">
+            <div class="filter-home" data-home="solve">
               <fieldset id="filters" class="filters">
                 <legend>Filter</legend>
                 <p class="help filter-help" id="filter-help">Keep words that match every filter.</p>
-                <div id="filter-rows"></div>
-                <button id="add-filter" type="button" class="secondary add-filter"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 3V13M3 8H13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Add filter</button>
+                <div id="filter-rows" class="game-only"></div>
+                <div class="filter-btns game-only">
+                  <button id="add-filter" type="button" class="secondary add-filter"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 3V13M3 8H13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Add filter</button>
+                  <button id="edit-text" type="button" class="secondary" hidden>Edit as text</button>
+                  <button id="back-rows" type="button" class="secondary" hidden>Back to rows</button>
+                </div>
+                <div class="expr-field">
+                  <label for="expr">Filter as text</label>
+                  <input id="expr" class="expr-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="none"
+                         placeholder="e.g. length >= 6" aria-describedby="expr-help">
+                  <div id="expr-error" class="expr-error" hidden></div>
+                  <p id="expr-help" class="help"></p>
+                </div>
               </fieldset>
             </div>
           </div>
@@ -113,7 +141,7 @@
           <p id="pattern-help" class="help">* matches any run of letters, ? one letter. Leave blank to list every word.</p>
         </div>
       </div>
-      <div class="zone game-only">
+      <div class="zone">
         <div class="filter-home" data-home="lookup"></div>
       </div>
     </div>
@@ -167,7 +195,7 @@
         <p id="status" class="status" role="status">Loading the word list…</p>
         <div id="rtools" class="rtools" hidden>
           <button id="show-btn" type="button" class="menu-btn game-only" aria-haspopup="true" aria-expanded="false">Show <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-          <button id="filter-btn" type="button" class="menu-btn game-only" aria-haspopup="true" aria-expanded="false">Filter <span id="filter-n" class="n" hidden></span> <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button id="filter-btn" type="button" class="menu-btn" aria-haspopup="true" aria-expanded="false">Filter <span id="filter-n" class="n" hidden></span> <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           <button id="sort-btn" type="button" class="menu-btn" aria-haspopup="true" aria-expanded="false">Sort <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           <button id="kinds-btn" type="button" class="menu-btn game-only" aria-haspopup="true" aria-expanded="false" hidden>Kinds <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>

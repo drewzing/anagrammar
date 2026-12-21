@@ -225,7 +225,7 @@ onmessage = async ({ data }) => {
     }
     postMessage({ ...r, id });
   } catch (e) {
-    if (e instanceof UsageError) postMessage({ type: "usage", id, code: e.code, message: e.message });
+    if (e instanceof UsageError) postMessage({ type: "usage", id, code: e.code, message: e.message, pos: e.pos, reason: e.reason });
     else postMessage({ type: "failed", id, message: String(e.message || e) });
   }
 };

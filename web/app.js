@@ -1,4 +1,4 @@
-import { cleanLetters } from "./engine.js";
+import { cleanLetters, compileFilter, FilterError } from "./engine.js";
 
 const $ = (id) => document.getElementById(id);
 const statusEl = $("status");
@@ -220,7 +220,13 @@ function isNumber(text) {
 // Returns { has, where } for the search, or null after showing a field error.
 function readFilters() {
   const has = [], where = [];
-  if (source !== "game") return { has, where };
+  const filter = $("expr").value.trim();
+  const bad = checkExpr();
+  if (bad) {
+    showExprError(bad, true);
+    return null;
+  }
+  if (source !== "game") return { has, where, filter };
   for (const row of $("filter-rows").children) {
     const n = row.dataset.n;
     const field = $(`f${n}-field`).value;
@@ -239,14 +245,132 @@ function readFilters() {
     }
     where.push(`${field}${cond}${value}`);
   }
-  return { has, where };
+  return { has, where, filter };
 }
 
-const filterCount = () => (source === "game" ? $("filter-rows").children.length : 0);
+// Filter rows, plus one for an expression.
+const filterCount = () => (source === "game" ? $("filter-rows").children.length : 0) + ($("expr").value.trim() ? 1 : 0);
+
+// ---------------------------------------------------------------- filter as text
+
+// The engine's parser needs only to know that game data is there and which
+// attribute names exist, so the page checks the expression as it is typed.
+const stubGame = new Map();
+function checkExpr() {
+  const text = $("expr").value;
+  try {
+    compileFilter(text, source === "game" ? stubGame : null, new Set(attrNames), activeKind() === "multi");
+    return null;
+  } catch (e) {
+    if (e instanceof FilterError) return { pos: e.pos, reason: e.reason };
+    throw e;
+  }
+}
+
+// CLI wording to page wording.
+const pageReason = (r) => r.replace(/ \(--game\)/g, "").replace(/--multi/g, "Multi word");
+
+// The error under the expression box: what is wrong, and a caret under the place.
+function showExprError(bad, focus) {
+  const box = $("expr-error"), input = $("expr");
+  if (!bad) {
+    box.hidden = true;
+    box.textContent = "";
+    input.removeAttribute("aria-invalid");
+    input.setAttribute("aria-describedby", "expr-help");
+    return;
+  }
+  const text = input.value;
+  const at = Math.max(0, Math.min(bad.pos - 1, text.length));
+  const from = Math.max(0, at - 24);
+  const shown = text.slice(from, from + 40);
+  box.innerHTML = `<p class="msg">${ERROR_ICON}<span></span></p><pre class="caret" aria-hidden="true"></pre>`;
+  box.querySelector("span").textContent = `Position ${bad.pos}: ${pageReason(bad.reason)}.`;
+  box.querySelector("pre").textContent = `${shown}\n${" ".repeat(at - from)}^`;
+  box.hidden = false;
+  input.setAttribute("aria-invalid", "true");
+  input.setAttribute("aria-describedby", "expr-error expr-help");
+  if (focus) {
+    const fold = input.closest("details");
+    if (fold) fold.open = true;
+    input.focus();
+    input.setSelectionRange(at, at);
+  }
+}
+
+function syncExprHelp() {
+  const game = source === "game";
+  const fields = game ? "word, length, kind, budget, scrabble, letters or an attribute" : "word, length, scrabble or letters";
+  const ex = game ? "kind = tower AND budget > 40 · HAS \"heal aura\"" : "length >= 6 AND word LIKE '*ing' · letters CONTAINS 'qu'";
+  const multi = activeKind() === "multi" ? " A combo is kept when one word matches; ALL(...) needs every word, COMBO(...) tests the whole combo." : "";
+  $("expr-help").textContent = `Fields: ${fields}. Use = != < <= > >=, LIKE ('*' and '?'), IN (...), CONTAINS, ${game ? "HAS, " : ""}AND, OR, NOT and ( ). Examples: ${ex}.${multi}`;
+  $("expr").placeholder = game ? "e.g. kind = tower AND budget > 40" : "e.g. length >= 6";
+  showExprError(checkExpr());
+}
+
+// "Edit as text": the rows become one expression. One-way: Back to rows works
+// until the text is edited, and the first edit asks first.
+let savedRows = null; // { rows: [elements], text } while Back to rows is offered
+
+const KEYWORDS = new Set(["and", "or", "not", "like", "in", "contains", "has", "all", "combo"]);
+const nameTok = (n) => (/^[a-z_][a-z0-9_]*$/i.test(n) && !KEYWORDS.has(n.toLowerCase()) ? n : `"${n.replace(/"/g, "")}"`);
+
+function rowsAsText() {
+  const parts = [];
+  for (const row of $("filter-rows").children) {
+    const n = row.dataset.n;
+    const field = $(`f${n}-field`).value;
+    const cond = $(`f${n}-cond`).value;
+    const value = $(`f${n}-value`).value.trim();
+    if (cond === "has") { parts.push(`HAS "${field.replace(/"/g, "")}"`); continue; }
+    const name = field === "sc" ? "scrabble" : nameTok(field);
+    if (TEXT_FIELDS.includes(field)) { parts.push(`${name} ${cond} '${value}'`); continue; }
+    const x = Number(value.replace(/_/g, ""));
+    if (!value || !isNumber(value) || !Number.isFinite(x)) {
+      fieldError(`f${n}-value`, "Type a number to edit this filter as text.");
+      return null;
+    }
+    parts.push(`${name} ${cond} ${x}`);
+  }
+  return parts.join(" AND ");
+}
+
+function editAsText() {
+  clearFieldErrors();
+  const rows = rowsAsText();
+  if (rows === null) return;
+  const text = $("expr").value.trim();
+  savedRows = { rows: [...$("filter-rows").children], text: $("expr").value };
+  $("filter-rows").textContent = "";
+  $("expr").value = text ? `(${text}) AND ${rows}` : rows;
+  syncFilterButtons();
+  countChanged();
+  syncHeadTools();
+  showExprError(checkExpr());
+  $("expr").focus();
+}
+
+function backToRows() {
+  if (!savedRows) return;
+  $("filter-rows").append(...savedRows.rows);
+  $("expr").value = savedRows.text;
+  savedRows = null;
+  syncFilterButtons();
+  countChanged();
+  syncHeadTools();
+  showExprError(checkExpr());
+  $("add-filter").focus();
+}
+
+function syncFilterButtons() {
+  $("edit-text").hidden = Boolean(savedRows) || !$("filter-rows").children.length;
+  $("back-rows").hidden = !savedRows;
+}
 
 // Any filter edit: results made with the old filters say so and offer Search again.
 function filtersChanged() {
   filterVersion++;
+  syncFilterButtons();
   countChanged();
   syncHeadTools();
 }
@@ -259,6 +383,7 @@ function homeFilters() {
     multi: "Keep combos where at least one word matches every filter.",
     reroll: "Count a word only when it matches every filter.",
   }[activeKind()] || "Keep words that match every filter.";
+  syncExprHelp();
 }
 
 // ---------------------------------------------------------------- worker
@@ -303,6 +428,9 @@ function readOpts(k) {
     blanks: clamp(num("blanks", 0), 0, 5),
     // Must contain letters is a single-word option; it is hidden in multi mode.
     req: k === "single" ? $("req").value : "",
+    prefix: k === "single" ? $("prefix").value : "",
+    contains: k === "multi" ? $("contains").value : "",
+    containsMode: $("contains-mode").value,
     maxWords: clamp(num("maxWords", 3), 1, 8),
     include: $("include").value,
     starts: $("starts").value,
@@ -443,6 +571,7 @@ function onMessage({ data }) {
       kinds = data.kinds;
       kindsOn = new Set(kinds);
       document.body.dataset.source = source;
+      syncExprHelp();
       loadedText = source === "game"
         ? `${wordCount.toLocaleString()} words loaded from Towers of Babble, plus ${data.held.toLocaleString()} cursed or blocked. Type your letters to start.`
         : `${wordCount.toLocaleString()} words loaded (ENABLE list). Type your letters to start.`;
@@ -502,12 +631,17 @@ function onMessage({ data }) {
 }
 
 // Usage errors from the engine, shown under the control that caused them.
-function usageError({ code, message }, job) {
+function usageError({ code, message, pos, reason }, job) {
   const k = job.kind;
   if (!job.arrange && !job.more) views[k] = null;
   render();
   if (code === "top") {
     fieldError("top", "Choose 1 or more combos per section.");
+    return;
+  }
+  if (code === "filter") {
+    if (!$("filters").isConnected || $("filters").closest("[hidden]")) homeFilters();
+    showExprError({ pos: pos || 1, reason: reason || message }, true);
     return;
   }
   if (k === "reroll") {
@@ -1547,7 +1681,47 @@ $("more").addEventListener("input", countChanged);
 $("more").addEventListener("change", countChanged);
 $("filters").addEventListener("input", (e) => { if (e.target.closest(".filter-row")) filtersChanged(); });
 $("filters").addEventListener("change", (e) => { if (e.target.closest(".filter-row")) filtersChanged(); });
-$("add-filter").addEventListener("click", addFilter);
+$("add-filter").addEventListener("click", () => {
+  savedRows = null; // a new row after Edit as text keeps the text as it is
+  addFilter();
+  syncFilterButtons();
+});
+$("edit-text").addEventListener("click", editAsText);
+$("back-rows").addEventListener("click", backToRows);
+$("expr").addEventListener("beforeinput", (e) => {
+  if (savedRows && !confirm("Edit the filter as text? The filter rows can't be brought back after this.")) {
+    e.preventDefault();
+    return;
+  }
+  savedRows = null;
+  syncFilterButtons();
+});
+$("expr").addEventListener("input", () => {
+  showExprError(checkExpr());
+  filtersChanged();
+});
+// In the results' Filter menu the box is outside the form: Enter searches again.
+$("expr").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && pop.contains($("expr"))) {
+    e.preventDefault();
+    closePop();
+    run();
+    focusStatus();
+  }
+});
+$("contains").addEventListener("input", syncContains);
+$("contains-mode").addEventListener("change", syncContains);
+function syncContains() {
+  const on = Boolean(cleanLetters($("contains").value));
+  document.querySelector(".contains-mode").hidden = !on;
+  $("contains-help").hidden = !on;
+  $("contains-help").textContent = {
+    word: "One word has all of them, in any order.",
+    run: "One word has them together, in this order.",
+    combo: "The combo uses them all. This only matters when letters may be left over.",
+  }[$("contains-mode").value];
+  countChanged();
+}
 wide.addEventListener("change", syncFold);
 syncFold();
 
