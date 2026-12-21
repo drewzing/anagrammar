@@ -49,11 +49,34 @@ export function sc(word) {
 // --group-by and --order-by fields. kind and budget need the game's data.
 export const SINGLE_GROUPS = ["length", "kind", "first", "none"];
 export const SINGLE_ORDERS = ["word", "length", "budget", "sc"];
-export const MULTI_GROUPS = ["words", "left", "none"];
+export const MULTI_GROUPS = ["left", "words", "none"];
 export const MULTI_ORDERS = ["rank", "word", "budget", "sc", "longest"];
 const GAME_FIELDS = new Set(["kind", "budget"]);
-const KIND_ORDER = ["tower", "harvester", "action", "quality"];
+export const KIND_ORDER = ["tower", "harvester", "mod"];
 const TEXT_FIELDS = new Set(["kind", "cat"]);
+// Fields that sort A to Z (or best first) by default; every number sorts high first.
+const LOW_FIRST = new Set(["word", "rank"]);
+// The highest --near the left-over suggestion tries.
+export const NEAR_MAX = 3;
+
+// Names used before v1.2, still accepted (babble.py's ALIASES and KIND_ALIASES).
+export const ALIASES = {
+  "firerate buff aura": "attack speed aura",
+  "dmg buff aura": "damage aura",
+  "armor buff aura": "armor aura",
+  "armor shred": "shred",
+  "multi harvest": "multi-harvest",
+};
+export const KIND_ALIASES = { action: "mod", quality: "mod" };
+
+// An attribute's name as the game labels it; old names are aliases.
+export function canonical(name, names) {
+  if (names.size && !names.has(name)) {
+    const alt = Object.prototype.hasOwnProperty.call(ALIASES, name) ? ALIASES[name] : null;
+    if (alt !== null && names.has(alt)) return alt;
+  }
+  return name;
+}
 
 // Parse a word list (one word per line) the way load_words does.
 export function parseWords(text) {
@@ -85,24 +108,48 @@ export function parseGame(text) {
   return { words, game };
 }
 
-// Turn raw options into the CLI's resolved letters, pool and required counts.
-export function resolveInput(opts) {
-  let letters = cleanLetters(opts.letters);
-  const pool = counts(letters);
-  const must = counts(cleanLetters(opts.req));
+// The sentence for required letters the pool lacks (the CLI prints it to stderr).
+// ignored: Int32Array(26) of extra counts.
+export function reqWarning(ignored, pool) {
+  const items = [];
+  let total = 0;
   for (let i = 0; i < 26; i++) {
-    if (pool[i] < must[i]) {
-      letters += String.fromCharCode(A + i).repeat(must[i] - pool[i]);
-      pool[i] = must[i];
-    }
+    const n = ignored[i];
+    if (!n) continue;
+    total += n;
+    const ch = String.fromCharCode(A + i);
+    if (pool[i] === 0) items.push(ch.repeat(n));
+    else items.push(n === 1 ? `another ${ch}` : `${n} more ${ch}`);
   }
-  return { letters, pool, must };
+  const text = items.length === 1 ? items[0] : items.slice(0, -1).join(", ") + " and " + items[items.length - 1];
+  return total === 1
+    ? `Must contain letters: ${text} isn't in your letters, so it's being ignored.`
+    : `Must contain letters: ${text} aren't in your letters, so they're being ignored.`;
+}
+
+// Turn raw options into the CLI's resolved letters, pool and required counts.
+// Required letters the pool can't supply are dropped from the requirement:
+// ignored holds them a-z (e.g. "qz"), and warning the sentence for them, or null.
+export function resolveInput(opts) {
+  const letters = cleanLetters(opts.letters);
+  const pool = counts(letters);
+  const want = counts(cleanLetters(opts.req));
+  const must = new Int32Array(26);
+  const extra = new Int32Array(26);
+  let ignored = "";
+  for (let i = 0; i < 26; i++) {
+    must[i] = Math.min(want[i], pool[i]);
+    extra[i] = want[i] - must[i];
+    ignored += String.fromCharCode(A + i).repeat(extra[i]);
+  }
+  return { letters, pool, must, ignored, warning: ignored ? reqWarning(extra, pool) : null };
 }
 
 export const DEFAULTS = {
   letters: "", min: 3, blanks: 0, req: "", multi: false, maxWords: 3,
   include: "", near: 0, starts: "", top: 10, out: "",
   game: null, attrs: false, group: "", order: "", has: [], where: [],
+  kinds: "", lookup: null,
 };
 
 // The message matches the CLI's; code lets the page word it for its own controls.
@@ -134,7 +181,7 @@ export function parseOrder(text) {
     if (!["", "asc", "desc"].includes(way)) {
       throw new UsageError("order-direction", `--order-by: use FIELD, FIELD:asc or FIELD:desc, not ${p}`);
     }
-    return [field, way === "desc"];
+    return [field, way === "desc" || (way === "" && !LOW_FIRST.has(field))];
   });
 }
 
@@ -145,6 +192,10 @@ export function parseOrder(text) {
 export function checkArrange(opts) {
   const o = { ...DEFAULTS, ...opts };
   if (o.multi && o.top < 1) throw new UsageError("top", "--top must be 1 or more.");
+  if (o.lookup !== null && o.lookup !== undefined) {
+    if (cleanLetters(o.letters)) throw new UsageError("lookup-letters", "Give LETTERS or --lookup PATTERN, not both.");
+    if (o.multi) throw new UsageError("lookup-multi", "--lookup can't be used with --multi.");
+  }
   const [groups, orders] = o.multi ? [MULTI_GROUPS, MULTI_ORDERS] : [SINGLE_GROUPS, SINGLE_ORDERS];
   const arranged = Boolean(o.group || o.order);
   const group = o.group || groups[0];
@@ -203,18 +254,20 @@ export function makeFilter(game, has, where) {
   const known = new Set([...names, ...TEXT_FIELDS, "budget", "length", "sc"]);
   const tests = [];
   for (const raw of has) {
-    const name = raw.trim().toLowerCase();
+    const name = canonical(raw.trim().toLowerCase(), names);
     if (!names.has(name)) throw new UsageError("has-unknown", `--has: no word has an attribute called ${name}.`);
     tests.push((w) => wordValue(game, w, name) !== null);
   }
   for (const expr of where) {
     const m = FILTER.exec(expr.toLowerCase());
     if (!m) throw new UsageError("where-syntax", `--where: use "NAME OP VALUE", e.g. "armor>5", not ${expr}`);
-    const [, name, op] = m;
+    const name = canonical(m[1], names);
+    const op = m[2];
     let want = m[3];
     if (!known.has(name)) throw new UsageError("where-unknown", `--where: no word has an attribute called ${name}.`);
     if (TEXT_FIELDS.has(name)) {
       if (op !== "=" && op !== "!=") throw new UsageError("where-text-op", `--where: ${name} can only use = or !=.`);
+      if (name === "kind" && Object.prototype.hasOwnProperty.call(KIND_ALIASES, want)) want = KIND_ALIASES[want];
     } else {
       const n = pyFloat(want);
       if (n === null) throw new UsageError("where-number", `--where: ${name} needs a number, not ${want}`);
@@ -229,11 +282,27 @@ export function makeFilter(game, has, where) {
   return (w) => tests.every((t) => t(w));
 }
 
+// --kinds "tower,mod" (or an array) -> Set of kinds; null when every kind is wanted.
+export function parseKinds(kinds) {
+  const parts = Array.isArray(kinds) ? kinds : String(kinds || "").trim().toLowerCase().split(/[,\s]+/);
+  const out = new Set();
+  for (let k of parts) {
+    k = String(k).toLowerCase();
+    if (!k) continue;
+    if (Object.prototype.hasOwnProperty.call(KIND_ALIASES, k)) k = KIND_ALIASES[k];
+    if (!KIND_ORDER.includes(k)) throw new UsageError("kinds-unknown", `--kinds: use tower, harvester or mod, not ${k}`);
+    out.add(k);
+  }
+  return out.size ? out : null;
+}
+
 // Every option check, in the CLI's order (after the word list is read).
 function prepare(o) {
-  const { group, order, arranged, orders } = checkArrange(o);
+  const checked = checkArrange(o);
+  const { group, arranged, orders } = checked;
   const game = gameOf(o);
   const names = attrNames(game);
+  const order = checked.order.map(([f, desc]) => [canonical(f, names), desc]);
   for (const [field] of order) {
     if (!orders.includes(field) && !names.has(field)) {
       throw new UsageError("order", `--order-by must use: ${orders.join(", ")}` + (game ? ", or an attribute name" : ""));
@@ -249,11 +318,15 @@ function prepare(o) {
     throw new UsageError("arrange-needs-game", `--group-by/--order-by ${needs[0]} needs the game's data (--game).`);
   }
   if (o.attrs && !game) throw new UsageError("attrs-needs-game", "--attrs needs the game's data (--game).");
+  const kindsGiven = Array.isArray(o.kinds) ? o.kinds.length > 0 : Boolean(o.kinds);
+  if (kindsGiven && !game) throw new UsageError("kinds-needs-game", "--kinds needs the game's data (--game).");
+  const kinds = parseKinds(o.kinds);
+  const kindOk = kinds ? (w) => { const g = game.get(w); return g !== undefined && kinds.has(g.kind); } : null;
   if (o.multi && o.out && (arranged || o.attrs)) {
     throw new UsageError("out-arranged", "--out saves every combo in rank order; it can't be used with "
       + "--group-by, --order-by or --attrs.");
   }
-  return { game, group, order, match, attrs: Boolean(o.attrs) };
+  return { game, group, order, match, kinds, kindOk, attrs: Boolean(o.attrs) };
 }
 
 // ---------------------------------------------------------------- arranging
@@ -349,32 +422,9 @@ const SINGLE_GROUPING = {
   first: [(w) => w[0], cmp, (c) => c],
 };
 
-// Single-word mode. Returns {
-//   letters, hits (every word, in display order), count,
-//   groups: [{ key, heading (e.g. "6 letters"; null when --group-by none), words }],
-//   cursed, blocked (game words that fit, longest first), info (per word, see infoFor),
-//   attrs, group, order, game }.
-export function singleWords(words, opts) {
-  const o = { ...DEFAULTS, ...opts, multi: false };
-  const p = prepare(o);
-  const { game, match } = p;
-  const { letters, pool, must } = resolveInput(o);
-  const maxLen = letters.length + o.blanks;
-
-  function fits(w) {
-    if (w.length < o.min || w.length > maxLen) return false;
-    const c = counts(w);
-    let short = 0;
-    for (let i = 0; i < 26; i++) {
-      if (c[i] < must[i]) return false;
-      if (c[i] > pool[i]) {
-        short += c[i] - pool[i];
-        if (short > o.blanks) return false;
-      }
-    }
-    return !match || match(w);
-  }
-
+// Arrange and group the words that pass fits, as single mode and lookup print them.
+function listWords(words, p, fits) {
+  const { game } = p;
   let hits = [];
   for (const w of words) if (isAlpha(w) && fits(w)) hits.push(w);
   hits.sort(cmp);
@@ -394,24 +444,87 @@ export function singleWords(words, opts) {
   }
   const ex = extras(game, fits);
   return {
-    letters, hits: groups.flatMap((g) => g.words), count: hits.length, groups,
+    hits: groups.flatMap((g) => g.words), count: hits.length, groups,
     cursed: ex.cursed, blocked: ex.blocked,
     info: infoFor(game, [hits, ex.cursed, ex.blocked]),
-    attrs: p.attrs, group: p.group, order: p.order, game,
+    attrs: p.attrs, group: p.group, order: p.order, game, kinds: p.kinds,
   };
+}
+
+// Single-word mode. Returns {
+//   letters, hits (every word, in display order), count,
+//   groups: [{ key, heading (e.g. "6 letters"; null when --group-by none), words }],
+//   cursed, blocked (game words that fit, longest first), info (per word, see infoFor),
+//   attrs, group, order, game, kinds (Set, or null for all),
+//   ignored (required letters the pool lacks, a-z, e.g. "qz"), warning (sentence or null) }.
+export function singleWords(words, opts) {
+  const o = { ...DEFAULTS, ...opts, multi: false };
+  const p = prepare(o);
+  const { match, kindOk } = p;
+  const { letters, pool, must, ignored, warning } = resolveInput(o);
+  const maxLen = letters.length + o.blanks;
+
+  function fits(w) {
+    if (w.length < o.min || w.length > maxLen) return false;
+    const c = counts(w);
+    let short = 0;
+    for (let i = 0; i < 26; i++) {
+      if (c[i] < must[i]) return false;
+      if (c[i] > pool[i]) {
+        short += c[i] - pool[i];
+        if (short > o.blanks) return false;
+      }
+    }
+    return (!match || match(w)) && (!kindOk || kindOk(w));
+  }
+
+  return { letters, ignored, warning, ...listWords(words, p, fits) };
 }
 
 // Text identical to the CLI's stdout for single mode.
 export function formatSingle(result) {
+  return formatList(result, `${result.count} words from ${result.letters.length} letters.`);
+}
+
+function formatList(result, summary) {
   const out = [];
   const show = showFn(result);
   for (const g of result.groups) {
     out.push(g.heading === null ? "" : `\n--- ${g.heading} ---`);
     for (const w of g.words) out.push(show(w));
   }
-  out.push(`\n${result.count} words from ${result.letters.length} letters.`);
+  out.push(`\n${summary}`);
   extrasLines(result, out);
   return out.join("\n") + "\n";
+}
+
+// --lookup PATTERN: * any run of letters, ? one letter; blank lists every word.
+export function cleanPattern(s) {
+  return (s || "").toLowerCase().replace(/[^a-z*?]/g, "");
+}
+
+function patternRegex(pattern) {
+  if (!pattern) return /^[a-z]*$/;
+  return new RegExp("^" + [...pattern].map((c) => (c === "*" ? "[a-z]*" : c === "?" ? "[a-z]" : c)).join("") + "$");
+}
+
+// Look up words by pattern (opts.lookup), with the same filters, kinds and
+// arranging as single mode; letters are not used. Returns singleWords' shape
+// with pattern (cleaned) in place of letters, ignored and warning.
+export function lookup(words, opts) {
+  const o = { ...DEFAULTS, ...opts, multi: false, letters: "", lookup: opts.lookup ?? "" };
+  const p = prepare(o);
+  const { match, kindOk } = p;
+  const pattern = cleanPattern(o.lookup);
+  const rx = patternRegex(pattern);
+  const fits = (w) => rx.test(w) && (!match || match(w)) && (!kindOk || kindOk(w));
+  return { pattern, ...listWords(words, p, fits) };
+}
+
+// Text identical to the CLI's stdout for --lookup.
+export function formatLookup(result) {
+  const n = result.count;
+  return formatList(result, `${n} word${n !== 1 ? "s" : ""} match ${result.pattern || "*"}.`);
 }
 
 // ---------------------------------------------------------------- multi
@@ -424,8 +537,8 @@ export function formatSingle(result) {
 export function multiSearch(words, opts) {
   const o = { ...DEFAULTS, ...opts, multi: true };
   const p = prepare(o);
-  const { game, match } = p;
-  const { letters } = resolveInput(o);
+  const { game, match, kindOk } = p;
+  const { letters, ignored, warning } = resolveInput(o);
   let poolSig = sig(letters);
   let total = letters.length;
   let prefix = [];
@@ -447,12 +560,13 @@ export function multiSearch(words, opts) {
   // Cursed and blocked words are checked against the pool left after
   // --include, as the CLI's extra_fits does.
   const ex = extras(game, (w) => o.min <= w.length && w.length <= letters.length
-    && poolSig % sig(w) === 0n && (!match || match(w)));
+    && poolSig % sig(w) === 0n && (!match || match(w)) && (!kindOk || kindOk(w)));
 
   const groups = new Map();
   if (done === null) {
     for (const w of words) {
-      if (isAlpha(w) && o.min <= w.length && w.length <= total) {
+      // --kinds: every word of a combo must be a checked kind.
+      if (isAlpha(w) && o.min <= w.length && w.length <= total && (!kindOk || kindOk(w))) {
         const s = sig(w);
         if (poolSig % s === 0n) {
           const g = groups.get(s);
@@ -560,7 +674,7 @@ export function multiSearch(words, opts) {
 
   return {
     letters, prefix, maxWords, near: o.near, top: o.top, blanks: o.blanks, done, combos,
-    game, attrs: p.attrs, group: p.group, order: p.order,
+    game, attrs: p.attrs, group: p.group, order: p.order, kinds: p.kinds, ignored, warning,
     cursed: ex.cursed, blocked: ex.blocked,
   };
 }
@@ -580,19 +694,24 @@ function wordsLabel(n) {
 
 const MULTI_GROUPING = {
   words: [(c) => c.words.length, (a, b) => a - b, wordsLabel],
+  // Combos that leave nothing over get no heading of their own.
   left: [(c) => c.left, (a, b) => a.length - b.length || cmp(a, b),
-    (l) => (l ? `left: ${l}` : "none left")],
+    (l) => (l ? `left: ${l}` : null)],
 };
 
 // Top-N view, arranged and grouped the way the CLI prints it. Returns {
 //   sections: [{ left: letters left over, count, groups: [{ key, heading
-//     ("2 words", "left: p", "none left"; null when --group-by none),
+//     ("2 words", "left: p"; null when --group-by none, and for the
+//     combos that leave nothing over when grouped by left),
 //     words (word count; only when grouped by words),
 //     combos: [{ words, left, rank, line }] }] }],
 //   capped,
 //   details: every shown word a-z (the --word details-- list), or the
 //     --include word when it uses every letter,
-//   cursed, blocked, info (per word, see infoFor) }.
+//   cursed, blocked, info (per word, see infoFor),
+//   suggestion: when nothing was found, the first higher near (up to NEAR_MAX)
+//     that finds combos: { near, count, capped } (count is cut at top when
+//     capped), else null }.
 export function multiTop(search) {
   const { near, top, maxWords, game } = search;
   const sections = [];
@@ -601,7 +720,19 @@ export function multiTop(search) {
   if (search.done !== null) {
     const details = game && game.has(search.done) ? [search.done] : [];
     return { sections, capped, details, cursed: search.cursed, blocked: search.blocked,
-      info: infoFor(game, [details, search.cursed, search.blocked]) };
+      info: infoFor(game, [details, search.cursed, search.blocked]), suggestion: null };
+  }
+  // The best `top` combos that leave d letters over, and whether top cut them off.
+  function topItems(d) {
+    const items = [];
+    for (let k = 1; k <= maxWords; k++) {
+      for (const c of search.combos(k, d)) {
+        if (items.length >= top) break;
+        items.push({ ...c, rank: items.length, line: lineOf(c) });
+      }
+      if (items.length >= top) return [items, true];
+    }
+    return [items, false];
   }
   const keys = {
     rank: (c) => c.rank, word: (c) => c.line,
@@ -620,14 +751,8 @@ export function multiTop(search) {
     return vals.length ? vals.reduce((a, b) => a + b, 0) : null;
   };
   for (let d = 0; d <= near; d++) {
-    let items = [];
-    for (let k = 1; k <= maxWords; k++) {
-      for (const c of search.combos(k, d)) {
-        if (items.length >= top) break;
-        items.push({ ...c, rank: items.length, line: lineOf(c) });
-      }
-      if (items.length >= top) { capped = true; break; }
-    }
+    let [items, cut] = topItems(d);
+    capped = capped || cut;
     items = arrange(items, search.order, keys, comboValue);
     let groups;
     if (search.group === "none") {
@@ -646,8 +771,15 @@ export function multiTop(search) {
   // Only game words have details. (The CLI raises KeyError here when an
   // --include word is not in the game's list; this skips it instead.)
   const details = [...shown].filter((w) => !game || game.has(w)).sort(cmp);
+  let suggestion = null;
+  if (sections.every((sec) => sec.count === 0)) {
+    for (let d = near + 1; d <= NEAR_MAX; d++) {
+      const [items, cut] = topItems(d);
+      if (items.length) { suggestion = { near: d, count: items.length, capped: cut }; break; }
+    }
+  }
   return { sections, capped, details, cursed: search.cursed, blocked: search.blocked,
-    info: infoFor(game, [details, search.cursed, search.blocked]) };
+    info: infoFor(game, [details, search.cursed, search.blocked]), suggestion };
 }
 
 function blanksNote(search, opts) {
@@ -682,6 +814,11 @@ export function formatMulti(search, view, opts = {}) {
   }
   if (grand === 0) {
     out.push("No combinations found. Try raising --max-words, lowering --min, or adding --near.");
+    const sg = view.suggestion;
+    if (sg) {
+      const n = sg.capped ? `at least ${sg.count}` : String(sg.count);
+      out.push(`Try --near ${sg.near}: it finds ${n} combination${sg.capped || sg.count !== 1 ? "s" : ""}.`);
+    }
   } else if (view.capped) {
     const per = sections ? " per section" : "";
     out.push(`\nShowing top ${search.top}${per}. Use --top N to show more, or --out FILE to save them all.`);

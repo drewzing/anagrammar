@@ -33,3 +33,27 @@ def test_game_from_environment():
     plain = subprocess.run([sys.executable, str(CLI), "listenpot", "--words", "words.txt"],
                            cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8")
     assert plain.stdout == run(["listenpot"])["stdout"]
+
+
+def test_letters_or_lookup_required():
+    """With neither LETTERS nor --lookup, argparse reports the usage error."""
+    got = run([])
+    assert got["code"] == 2
+    assert "give LETTERS, or --lookup PATTERN" in got["stderr"]
+
+
+def test_old_names_are_aliases():
+    """--has, --where and --order-by give the same words for old and new names."""
+    from make_cases import GAME
+    G = ["--game", GAME]
+    for old, new in (("firerate buff aura", "attack speed aura"),
+                     ("dmg buff aura", "damage aura"), ("armor shred", "shred")):
+        assert run(["--lookup", *G, "--has", old])["stdout"] == \
+            run(["--lookup", *G, "--has", new])["stdout"]
+        assert run(["--lookup", *G, "--where", f"{old}>0", "--order-by", old])["stdout"] == \
+            run(["--lookup", *G, "--where", f"{new}>0", "--order-by", new])["stdout"]
+    for old in ("action", "quality"):
+        assert run(["listenpot", *G, "--where", f"kind={old}"])["stdout"] == \
+            run(["listenpot", *G, "--where", "kind=mod"])["stdout"]
+        assert run(["listenpot", *G, "--kinds", old])["stdout"] == \
+            run(["listenpot", *G, "--kinds", "mod"])["stdout"]

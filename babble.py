@@ -21,10 +21,29 @@ from pathlib import Path
 KIND_NAMES = {
     "TOWER": "tower",
     "HARVESTER": "harvester",
-    "MODIFIER_ACTION": "action",
-    "MODIFIER_QUALITY": "quality",
+    "MODIFIER_ACTION": "mod",
+    "MODIFIER_QUALITY": "mod",
 }
-KIND_ORDER = ["tower", "harvester", "action", "quality"]
+KIND_ORDER = ["tower", "harvester", "mod"]
+# Kind names from before v1.2, still accepted for mod.
+KIND_ALIASES = {"action": "mod", "quality": "mod"}
+
+# The game's own labels for internal stat names (from its code strings),
+# lowercased. Any other name shows with underscores turned into spaces.
+LABELS = {
+    "firerate_buff_aura": "attack speed aura",
+    "dmg_buff_aura": "damage aura",
+    "armor_buff_aura": "armor aura",
+    "armor_shred": "shred",
+    "multi_harvest": "multi-harvest",
+}
+# The names used before v1.2 (underscores as spaces), still accepted.
+ALIASES = {raw.replace("_", " "): label for raw, label in LABELS.items()}
+
+
+def stat_label(name):
+    """The attribute name shown for an internal stat name."""
+    return LABELS.get(name, name.replace("_", " "))
 
 # Tower stats: (key in units.json, attribute name, display label).
 # The label shows only when a word's value differs from the game's tower default.
@@ -88,11 +107,11 @@ def describe(unit, defaults):
             if v != base.get(key):
                 parts.append(f"{name} {fmt(v)}")
     for s in unit.get("specials") or []:
-        name = s["name"].replace("_", " ")
+        name = stat_label(s["name"])
         attrs[name] = float(s["value"])
         parts.append(f"{name} {fmt(s['value'])}")
     for d in unit.get("deltas") or []:
-        stat = d["stat"].replace("_", " ")
+        stat = stat_label(d["stat"])
         v = float(d["value"])
         attrs[stat] = v
         if d["op"] == "add":

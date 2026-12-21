@@ -1,65 +1,69 @@
-enlist	quality	normal	47.8	+56.58 toughness	toughness=56.58
+art	mod	normal	17.5	+4 shred	shred=4
+enlist	mod	normal	47.8	+56.58 toughness	toughness=56.58
 inlet	harvester	normal	38.5	wood 2 every 3.2s, range 5.5	harvest=2;every=3.2;wood=2;range=5.5;hp=120
 inlets	tower	normal	38.8	hp 60, armor 2.5, burn aura 49.12	dmg=5;range=4;every=1;hp=60;armor=2.5;burn aura=49.12
 into	harvester	normal	35	ore 3.5 every 3.2s, range 5.5	harvest=3.5;every=3.2;ore=3.5;range=5.5;hp=120
 ion	tower	normal	15.4	burn aura 62.63	dmg=5;range=4;every=1;hp=100;armor=1;burn aura=62.63
-islet	action	normal	28	grants dmg buff aura 1.26	dmg buff aura=1.26
-its	action	normal	13	+47.4 dmg buff aura	dmg buff aura=47.4
-lens	quality	normal	24.2	+44.4 toughness	toughness=44.4
+islet	mod	normal	28	grants damage aura 1.26	damage aura=1.26
+its	mod	normal	13	+47.4 damage aura	damage aura=47.4
+lens	mod	normal	24.2	+44.4 toughness	toughness=44.4
 lent	tower	normal	30.7	hp 60, armor 12	dmg=5;range=4;every=1;hp=60;armor=12
-lint	action	normal	20.4	x2.2 dmg buff aura	dmg buff aura=2.2
+lint	mod	normal	20.4	x2.2 damage aura	damage aura=2.2
 lip	harvester	normal	11.6	ore 3.5 every 3.2s, range 5.5	harvest=3.5;every=3.2;ore=3.5;range=5.5;hp=120
-lips	action	normal	31.9	+28.56 armor	armor=28.56
-lisp	quality	normal	22.4	+48.7 armor	armor=48.7
+lips	mod	normal	31.9	+28.56 armor	armor=28.56
+lisp	mod	normal	22.4	+48.7 armor	armor=48.7
 listen	tower	normal	29.7	hp 220, slow 81.96	dmg=5;range=4;every=1;hp=220;armor=1;slow=81.96
-lost	quality	normal	21.6	x1.3 dmg buff aura	dmg buff aura=1.3
+lost	mod	normal	21.6	x1.3 damage aura	damage aura=1.3
 lot	harvester	normal	20	ore+wood 3.5 every 3.2s	harvest=3.5;every=3.2;ore=3.5;wood=3.5;range=3;hp=120
-nest	action	normal	28.4	x2.92 armor	armor=2.92
+nest	mod	normal	28.4	x2.92 armor	armor=2.92
 net	harvester	normal	23.7	ore 3.5 every 3.2s, range 5.5	harvest=3.5;every=3.2;ore=3.5;range=5.5;hp=120
-note	quality	normal	13.7	+56.4 dmg buff aura	dmg buff aura=56.4
-notes	quality	normal	29.8	+44.94 armor	armor=44.94
+note	mod	normal	13.7	+56.4 damage aura	damage aura=56.4
+notes	mod	normal	29.8	+44.94 armor	armor=44.94
 oil	tower	normal	17	-	dmg=5;range=4;every=1;hp=100;armor=1
 onset	harvester	normal	39.7	ore+wood 3.5 every 3.2s, range 5.5	harvest=3.5;every=3.2;ore=3.5;wood=3.5;range=5.5;hp=120
-opt	quality	normal	19.2	+27.27 dmg buff aura	dmg buff aura=27.27
+opt	mod	normal	19.2	+27.27 damage aura	damage aura=27.27
 pelt	harvester	blocked	19.8	ore+wood 3.5 every 3.2s	harvest=3.5;every=3.2;ore=3.5;wood=3.5;range=3;hp=120
 pilot	harvester	normal	32	ore+wood 2 every 3.2s, range 5.5	harvest=2;every=3.2;ore=2;wood=2;range=5.5;hp=120
-pilots	action	normal	18.9	+34.91 armor	armor=34.91
-pin	quality	normal	24.1	+22.08 dmg buff aura	dmg buff aura=22.08
+pilots	mod	normal	18.9	+34.91 armor	armor=34.91
+pin	mod	normal	24.1	+22.08 damage aura	damage aura=22.08
 pins	tower	normal	22.6	armor 2.5, heal aura 70.77	dmg=5;range=4;every=1;hp=100;armor=2.5;heal aura=70.77
 piston	tower	normal	35.3	slow 81.97	dmg=5;range=4;every=1;hp=100;armor=1;slow=81.97
 pit	harvester	normal	15.4	ore+wood 2 every 3.2s, range 5.5	harvest=2;every=3.2;ore=2;wood=2;range=5.5;hp=120
 plot	tower	normal	13.5	armor 2.5, slow 10.11	dmg=5;range=4;every=1;hp=100;armor=2.5;slow=10.11
-point	action	normal	17.4	+9.74 armor	armor=9.74
-points	quality	normal	30.2	x2.29 toughness	toughness=2.29
+point	mod	normal	17.4	+9.74 armor	armor=9.74
+points	mod	normal	30.2	x2.29 toughness	toughness=2.29
 polite	harvester	normal	20.2	ore+wood 3.5 every 3.2s, range 5.5	harvest=3.5;every=3.2;ore=3.5;wood=3.5;range=5.5;hp=120
-posit	action	normal	32.5	x2.67 armor	armor=2.67
-post	action	normal	19.2	x2.76 dmg buff aura	dmg buff aura=2.76
+posit	mod	normal	32.5	x2.67 armor	armor=2.67
+post	mod	normal	19.2	x2.76 damage aura	damage aura=2.76
 pot	harvester	normal	19.3	ore+wood 2 every 3.2s	harvest=2;every=3.2;ore=2;wood=2;range=3;hp=120
 pots	harvester	normal	13.9	ore+wood 3.5 every 3.2s, range 5.5	harvest=3.5;every=3.2;ore=3.5;wood=3.5;range=5.5;hp=120
-sent	quality	normal	14	+10.08 armor	armor=10.08
+rate	tower	normal	24.5	attack speed aura 12.5	dmg=5;range=4;every=1;hp=100;armor=1;attack speed aura=12.5
+sent	mod	normal	14	+10.08 armor	armor=10.08
 silent	harvester	normal	25.7	ore 2 every 3.2s, range 5.5	harvest=2;every=3.2;ore=2;range=5.5;hp=120
-sit	quality	normal	22.3	+7.99 dmg buff aura	dmg buff aura=7.99
-slip	quality	normal	34.8	grants toughness 1.38	toughness=1.38
-slop	action	blocked	13.4	+13 toughness	toughness=13
-slot	action	normal	32.6	+24.68 dmg buff aura	dmg buff aura=24.68
-snot	quality	cursed	24.8	+51.73 armor	armor=51.73
+sit	mod	normal	22.3	+7.99 damage aura	damage aura=7.99
+slip	mod	normal	34.8	grants toughness 1.38	toughness=1.38
+slop	mod	blocked	13.4	+13 toughness	toughness=13
+slot	mod	normal	32.6	+24.68 damage aura	damage aura=24.68
+snot	mod	cursed	24.8	+51.73 armor	armor=51.73
 soil	harvester	normal	28.6	ore+wood 3.5 every 3.2s, range 5.5	harvest=3.5;every=3.2;ore=3.5;wood=3.5;range=5.5;hp=120
-spilt	quality	normal	34	grants dmg buff aura 2.24	dmg buff aura=2.24
-spin	action	normal	34.6	grants armor 2.85	armor=2.85
+spilt	mod	normal	34	grants damage aura 2.24	damage aura=2.24
+spin	mod	normal	34.6	grants armor 2.85	armor=2.85
 spit	tower	cursed	26.6	hp 60, slow 50.53	dmg=5;range=4;every=1;hp=60;armor=1;slow=50.53
 split	tower	normal	18.7	crit 28.75	dmg=5;range=4;every=1;hp=100;armor=1;crit=28.75
 spoil	tower	normal	15.8	armor 2.5, crit 75.24	dmg=5;range=4;every=1;hp=100;armor=2.5;crit=75.24
 spot	harvester	normal	28.8	ore+wood 2 every 3.2s	harvest=2;every=3.2;ore=2;wood=2;range=3;hp=120
-stone	action	normal	25.4	x1.78 toughness	toughness=1.78
-stop	quality	normal	18.9	+2.67 dmg buff aura	dmg buff aura=2.67
+stone	mod	normal	25.4	x1.78 toughness	toughness=1.78
+stop	mod	normal	18.9	+2.67 damage aura	damage aura=2.67
+tar	harvester	normal	14	ore 2 every 3.2s, multi-harvest 2	harvest=2;every=3.2;ore=2;range=3;hp=120;multi-harvest=2
+tear	mod	normal	21	+3 attack speed aura	attack speed aura=3
 ten	tower	normal	22.3	hp 150, armor 12, heal aura 79.62	dmg=5;range=4;every=1;hp=150;armor=12;heal aura=79.62
 tens	tower	normal	12.3	hp 150, crit 48.58	dmg=5;range=4;every=1;hp=150;armor=1;crit=48.58
-tile	quality	normal	23.1	+42.11 armor	armor=42.11
+tile	mod	normal	23.1	+42.11 armor	armor=42.11
 tiles	tower	normal	44.8	armor 12, crit 59.5	dmg=5;range=4;every=1;hp=100;armor=12;crit=59.5
-tinsel	action	normal	20.5	+30.82 toughness	toughness=30.82
+tinsel	mod	normal	20.5	+30.82 toughness	toughness=30.82
 tip	tower	normal	22.6	heal aura 81.84	dmg=5;range=4;every=1;hp=100;armor=1;heal aura=81.84
 toil	harvester	normal	20.4	wood 2 every 3.2s	harvest=2;every=3.2;wood=2;range=3;hp=120
-toils	action	normal	39	+29.23 armor	armor=29.23
+toils	mod	normal	39	+29.23 armor	armor=29.23
 tone	tower	normal	28.7	armor 6	dmg=5;range=4;every=1;hp=100;armor=6
-top	action	normal	19.3	+19.21 toughness	toughness=19.21
+top	mod	normal	19.3	+19.21 toughness	toughness=19.21
 tops	tower	normal	16	armor 12	dmg=5;range=4;every=1;hp=100;armor=12

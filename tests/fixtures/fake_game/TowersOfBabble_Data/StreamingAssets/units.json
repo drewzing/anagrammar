@@ -845,6 +845,63 @@
      "value": 70.77
     }
    ]
+  },
+  {
+   "word": "rate",
+   "kind": "TOWER",
+   "budget": 24.5,
+   "damage": 5.0,
+   "range": 4.0,
+   "attackInterval": 1.0,
+   "health": 100.0,
+   "targeting": "nearest",
+   "armor": 1.0,
+   "specials": [
+    {
+     "name": "firerate_buff_aura",
+     "value": 12.5
+    }
+   ]
+  },
+  {
+   "word": "tear",
+   "kind": "MODIFIER_ACTION",
+   "budget": 21.0,
+   "deltas": [
+    {
+     "stat": "firerate_buff_aura",
+     "op": "add",
+     "value": 3.0
+    }
+   ]
+  },
+  {
+   "word": "art",
+   "kind": "MODIFIER_QUALITY",
+   "budget": 17.5,
+   "deltas": [
+    {
+     "stat": "armor_shred",
+     "op": "add",
+     "value": 4.0
+    }
+   ]
+  },
+  {
+   "word": "tar",
+   "kind": "HARVESTER",
+   "budget": 14.0,
+   "harvestAmount": 2.0,
+   "harvestInterval": 3.2,
+   "harvestResources": [
+    "ore"
+   ],
+   "specials": [
+    {
+     "name": "multi_harvest",
+     "value": 2.0
+    }
+   ]
   }
  ],
  "defaults": [

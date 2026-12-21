@@ -7,12 +7,14 @@ No letter limit. Each letter in the input can be used once
 Usage:
     python anagrammar.py LETTERS [--min N] [--req LETTERS] [--words FILE] [--blanks N]
     python anagrammar.py LETTERS --multi [--max-words N] [--include WORD] [--top N] [--out FILE]
+    python anagrammar.py --lookup PATTERN [--has/--where/--group-by/--order-by/--attrs/--kinds]
 
 Single-word mode examples:
     python anagrammar.py aelrstnodcipmughb
     python anagrammar.py aelrstnodcipmughb --min 5
     python anagrammar.py aelrstnodcipmughb --blanks 1   (one wildcard tile)
     python anagrammar.py aelrstnodcipmughb --req g      (every word contains g)
+  --req letters your letters don't have are ignored, with a warning.
 
 Multi-word mode (every letter used exactly once):
     python anagrammar.py aelrstnodcipmughb --multi
@@ -27,15 +29,25 @@ Multi-word mode (every letter used exactly once):
   --min also sets the shortest word allowed inside a combo (default 3).
   --top applies to each section when --near is used.
   --blanks is ignored in multi mode.
+  Combos are grouped by the letters they leave over; when nothing is found,
+  the first --near (up to 3) that finds something is suggested.
 
-Arrange the output (SQL-style; FIELD:desc sorts high to low):
-    python anagrammar.py aelrstnodcipmughb --group-by first --order-by sc:desc
-    python anagrammar.py aelrstnodcipmughb --multi --order-by longest:desc --group-by none
+Look up words by pattern (* any run of letters, ? one letter; blank = every word):
+    python anagrammar.py --lookup "tr*"
+    python anagrammar.py --lookup "?ot" --game "<game folder>" --attrs
+
+Arrange the output (SQL-style). Number fields sort high first, word A to Z
+and rank best first; add :asc or :desc to choose:
+    python anagrammar.py aelrstnodcipmughb --group-by first --order-by sc
+    python anagrammar.py aelrstnodcipmughb --multi --order-by longest --group-by none
 
 Towers of Babble data, read from your own install (see README; nothing is copied):
     python anagrammar.py aelrstnodcipmughb --game "<game folder>" --attrs
-    python anagrammar.py aelrstnodcipmughb --game "<game folder>" --order-by armor:desc
+    python anagrammar.py aelrstnodcipmughb --game "<game folder>" --order-by armor
     python anagrammar.py aelrstnodcipmughb --game "<game folder>" --where kind=tower --has "burn aura"
+    python anagrammar.py aelrstnodcipmughb --game "<game folder>" --kinds tower,mod
+  Attributes use the game's labels (attack speed aura); the older names
+  (firerate buff aura) still work, as do the kinds action and quality (now mod).
   Set ANAGRAMMAR_GAME to the game folder to skip --game.
 
 Word list: any plain text file with one word per line.
@@ -51,6 +63,8 @@ import sys
 from collections import Counter, defaultdict
 from itertools import product
 from pathlib import Path
+
+import babble
 
 A = ord("a")
 
@@ -96,21 +110,61 @@ def sc(word):
 # --group-by and --order-by fields. kind and budget need the game's data.
 SINGLE_GROUPS = ["length", "kind", "first", "none"]
 SINGLE_ORDERS = ["word", "length", "budget", "sc"]
-MULTI_GROUPS = ["words", "left", "none"]
+MULTI_GROUPS = ["left", "words", "none"]
 MULTI_ORDERS = ["rank", "word", "budget", "sc", "longest"]
 GAME_FIELDS = {"kind", "budget"}
-KIND_ORDER = ["tower", "harvester", "action", "quality"]
+KIND_ORDER = babble.KIND_ORDER
+# Fields that sort A to Z (or best first) by default; every number sorts high first.
+LOW_FIRST = {"word", "rank"}
+NEAR_MAX = 3        # the highest --near the left-over suggestion tries
 
 
 def parse_order(text):
-    """"budget:desc,word" -> [("budget", True), ("word", False)]."""
+    """"budget,word" -> [("budget", True), ("word", False)]: numbers high first."""
     out = []
     for part in text.split(","):
         field, _, way = part.strip().partition(":")
         if way not in ("", "asc", "desc"):
             sys.exit(f"--order-by: use FIELD, FIELD:asc or FIELD:desc, not {part.strip()}")
-        out.append((field, way == "desc"))
+        out.append((field, way == "desc" or (way == "" and field not in LOW_FIRST)))
     return out
+
+
+def canonical(name, names):
+    """An attribute's name as the game labels it: the names used before v1.2
+    (firerate buff aura for attack speed aura, and so on) are aliases."""
+    if names and name not in names:
+        alt = babble.ALIASES.get(name)
+        if alt in names:
+            return alt
+    return name
+
+
+def parse_kinds(text):
+    """--kinds "tower,mod" -> {"tower", "mod"}; None when every kind is wanted."""
+    kinds = set()
+    for k in re.split(r"[,\s]+", text.strip().lower()):
+        if not k:
+            continue
+        k = babble.KIND_ALIASES.get(k, k)
+        if k not in KIND_ORDER:
+            sys.exit(f"--kinds: use tower, harvester or mod, not {k}")
+        kinds.add(k)
+    return kinds or None
+
+
+def req_warning(ignored, pool):
+    """The sentence for --req letters the pool lacks. ignored: {letter: count}."""
+    items = []
+    for ch, n in sorted(ignored.items()):
+        if pool[ch] == 0:
+            items.append(ch * n)
+        else:
+            items.append(f"another {ch}" if n == 1 else f"{n} more {ch}")
+    text = items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+    if sum(ignored.values()) == 1:
+        return f"Must contain letters: {text} isn't in your letters, so it's being ignored."
+    return f"Must contain letters: {text} aren't in your letters, so they're being ignored."
 
 
 def arrange(items, order, keys, value=None):
@@ -157,7 +211,7 @@ def make_filter(game, has, where):
     known = names | TEXT_FIELDS | {"budget", "length", "sc"}
     tests = []
     for name in has:
-        name = name.strip().lower()
+        name = canonical(name.strip().lower(), names)
         if name not in names:
             sys.exit(f"--has: no word has an attribute called {name}.")
         tests.append(lambda w, name=name: word_value(game, w, name) is not None)
@@ -166,11 +220,14 @@ def make_filter(game, has, where):
         if not m:
             sys.exit(f'--where: use "NAME OP VALUE", e.g. "armor>5", not {expr}')
         name, op, want = m.groups()
+        name = canonical(name, names)
         if name not in known:
             sys.exit(f"--where: no word has an attribute called {name}.")
         if name in TEXT_FIELDS:
             if op not in ("=", "!="):
                 sys.exit(f"--where: {name} can only use = or !=.")
+            if name == "kind":
+                want = babble.KIND_ALIASES.get(want, want)
         else:
             try:
                 want = float(want)
@@ -224,21 +281,12 @@ def load_words(path):
                  "Download one (see top of this script) and save it as words.txt.")
 
 
-def single_mode(args, letters, pool, must, words, game):
-    max_len = len(letters) + args.blanks
-
-    def fits(w):
-        return (args.min <= len(w) <= max_len
-                and all(w.count(ch) >= n for ch, n in must.items())
-                and can_build(Counter(w), pool, args.blanks)
-                and (args.match is None or args.match(w)))
-
-    hits = sorted(w for w in words if w.isalpha() and fits(w))
+def list_words(args, hits, game, fits, summary):
+    """Print words arranged and grouped, a summary line, then cursed and blocked words."""
     show = (lambda w: row(w, game[w])) if args.attrs else (lambda w: w)
-
     keys = {"word": lambda w: w, "length": len, "sc": sc,
             "budget": lambda w: float(game[w]["budget"])}
-    hits = arrange(hits, args.order, keys, lambda w, f: game[w]["attrs"].get(f))
+    hits = arrange(sorted(hits), args.order, keys, lambda w, f: game[w]["attrs"].get(f))
     if args.group == "none":
         if hits:
             print()
@@ -256,8 +304,44 @@ def single_mode(args, letters, pool, must, words, game):
             print(f"\n--- {heading(g)} ---")
             for w in ws:
                 print(show(w))
-    print(f"\n{len(hits)} words from {len(letters)} letters.")
+    print(f"\n{summary(len(hits))}")
     print_extras(game, show, fits)
+
+
+def single_mode(args, letters, pool, must, words, game):
+    max_len = len(letters) + args.blanks
+
+    def fits(w):
+        return (args.min <= len(w) <= max_len
+                and all(w.count(ch) >= n for ch, n in must.items())
+                and can_build(Counter(w), pool, args.blanks)
+                and (args.match is None or args.match(w))
+                and (args.kind_ok is None or args.kind_ok(w)))
+
+    hits = [w for w in words if w.isalpha() and fits(w)]
+    list_words(args, hits, game, fits, lambda n: f"{n} words from {len(letters)} letters.")
+
+
+def pattern_regex(pattern):
+    """--lookup PATTERN as a regex: * any run of letters, ? one letter, blank = all."""
+    if not pattern:
+        return re.compile(r"[a-z]*\Z")
+    return re.compile("".join("[a-z]*" if c == "*" else "[a-z]" if c == "?" else c
+                              for c in pattern) + r"\Z")
+
+
+def lookup_mode(args, words, game):
+    pattern = "".join(c for c in args.lookup.lower() if "a" <= c <= "z" or c in "*?")
+    rx = pattern_regex(pattern)
+
+    def fits(w):
+        return (rx.match(w) is not None
+                and (args.match is None or args.match(w))
+                and (args.kind_ok is None or args.kind_ok(w)))
+
+    hits = [w for w in words if w.isalpha() and fits(w)]
+    list_words(args, hits, game, fits,
+               lambda n: f"{n} word{'s' if n != 1 else ''} match {pattern or '*'}.")
 
 
 def multi_mode(args, letters, pool, words, game):
@@ -270,7 +354,8 @@ def multi_mode(args, letters, pool, words, game):
 
     def extra_fits(w):
         return (args.min <= len(w) <= len(letters) and pool_sig % sig(w) == 0
-                and (args.match is None or args.match(w)))
+                and (args.match is None or args.match(w))
+                and (args.kind_ok is None or args.kind_ok(w)))
 
     # Handle --include: take that word out of the pool up front.
     prefix = []
@@ -440,20 +525,17 @@ def multi_mode(args, letters, pool, words, game):
             "longest": lambda it: max(len(w) for w in it[1])}
     group_by = {
         "words": (lambda it: len(it[1]), lambda n: n, words_heading),
+        # Combos that leave nothing over get no heading of their own.
         "left": (lambda it: it[2], lambda o: (len(o), o),
-                 lambda o: f"--- left: {o} ---" if o else "--- none left ---"),
+                 lambda o: f"--- left: {o} ---" if o else None),
     }
     def combo_value(it, field):
         vals = [game[w]["attrs"][field] for w in it[1]
                 if w in game and field in game[w]["attrs"]]
         return sum(vals) if vals else None
 
-    grand_total = 0
-    any_capped = False
-    shown_words = set()
-    for d in range(near + 1):
-        if show_sections:
-            print(section_heading(d))
+    def top_items(d):
+        """The best --top combos that leave d letters over, and whether --top cut them off."""
         items = []          # (rank, words, left over, line)
         for k in range(1, max_words + 1):
             for combo, out in combos_of(k, d):
@@ -464,12 +546,19 @@ def multi_mode(args, letters, pool, words, game):
                 if len(items) >= args.top:
                     break
             if len(items) >= args.top:
-                any_capped = True
-                break
+                return items, True
+        return items, False
+
+    grand_total = 0
+    any_capped = False
+    shown_words = set()
+    for d in range(near + 1):
+        if show_sections:
+            print(section_heading(d))
+        items, capped = top_items(d)
+        any_capped = any_capped or capped
         items = arrange(items, args.order, keys, combo_value)
         if args.group == "none":
-            if items and not show_sections:
-                print()
             parts = [(None, items)] if items else []
         else:
             key, group_sort, heading = group_by[args.group]
@@ -477,6 +566,8 @@ def multi_mode(args, letters, pool, words, game):
         for heading_line, its in parts:
             if heading_line:
                 print(("" if show_sections else "\n") + heading_line)
+            elif not show_sections:
+                print()
             for it in its:
                 print(it[3])
                 shown_words.update(it[1])
@@ -487,6 +578,14 @@ def multi_mode(args, letters, pool, words, game):
     if grand_total == 0:
         print("No combinations found. Try raising --max-words, lowering --min, "
               "or adding --near.")
+        # Suggest the first higher --near that finds something.
+        for d in range(near + 1, NEAR_MAX + 1):
+            items, capped = top_items(d)
+            if items:
+                n = f"at least {len(items)}" if capped else str(len(items))
+                print(f"Try --near {d}: it finds {n} combination"
+                      f"{'s' if capped or len(items) != 1 else ''}.")
+                break
     elif any_capped:
         per = " per section" if show_sections else ""
         print(f"\nShowing top {args.top}{per}. Use --top N to show more, "
@@ -503,11 +602,16 @@ def multi_mode(args, letters, pool, words, game):
 
 def main():
     p = argparse.ArgumentParser(description="Find words or multi-word combos from given letters.")
-    p.add_argument("letters", help="the letters you have, e.g. aelrstnodcipmughb")
+    p.add_argument("letters", nargs="?", default=None,
+                   help="the letters you have, e.g. aelrstnodcipmughb")
+    p.add_argument("--lookup", nargs="?", const="", default=None, metavar="PATTERN",
+                   help="list words matching PATTERN instead (* any run of letters, "
+                        "? one letter; blank lists every word); no LETTERS needed")
     p.add_argument("--min", type=int, default=3, help="minimum word length (default 3)")
     p.add_argument("--blanks", type=int, default=0, help="number of wildcard letters (default 0)")
     p.add_argument("--req", default="",
-                   help="letters every result must contain, e.g. --req q or --req qz")
+                   help="letters every result must contain, e.g. --req q or --req qz; "
+                        "letters you don't have are ignored, with a warning")
     p.add_argument("--words", default="",
                    help="word list file, one word per line (default: words.txt)")
     p.add_argument("--game", default="",
@@ -522,13 +626,17 @@ def main():
     p.add_argument("--where", action="append", default=[], metavar="EXPR",
                    help='with game data: keep words that match, e.g. --where "armor>5" '
                         "or --where kind=tower (ops > >= < <= = !=)")
+    p.add_argument("--kinds", default="",
+                   help="with game data: show only these kinds, e.g. --kinds tower,mod "
+                        "(tower, harvester, mod; default all). Multi: every word "
+                        "in a combo must be one of them")
     p.add_argument("--group-by", dest="group", default="",
                    help="single: length (default), kind, first, none; "
-                        "multi: words (default), left, none")
+                        "multi: left (default), words, none")
     p.add_argument("--order-by", dest="order", default="",
-                   help="FIELD[:desc][,FIELD[:desc]]. single: word (default), "
-                        "length, budget, sc; multi: rank (default), word, "
-                        "budget, sc, longest")
+                   help="FIELD[:asc|:desc][,...]. Numbers sort high first, word "
+                        "A to Z. single: word (default), length, budget, sc; "
+                        "multi: rank (default), word, budget, sc, longest")
     p.add_argument("--multi", action="store_true",
                    help="find combos of words that use every letter exactly once")
     p.add_argument("--max-words", type=int, default=3,
@@ -550,15 +658,23 @@ def main():
     args = p.parse_args()
     if args.multi and args.top < 1:
         sys.exit("--top must be 1 or more.")
+    if args.lookup is not None:
+        if args.letters is not None:
+            sys.exit("Give LETTERS or --lookup PATTERN, not both.")
+        if args.multi:
+            sys.exit("--lookup can't be used with --multi.")
+    elif args.letters is None:
+        p.error("give LETTERS, or --lookup PATTERN")
 
-    letters = letters_only(args.letters)
+    letters = letters_only(args.letters or "")
     pool = Counter(letters)
-    must = Counter(letters_only(args.req))
-    # If a required letter isn't in the pool, add it so it can be used.
-    for ch, n in must.items():
-        if pool[ch] < n:
-            letters += ch * (n - pool[ch])
-            pool[ch] = n
+    # Required letters the pool can't supply are dropped from the requirement.
+    must, ignored = Counter(), Counter()
+    for ch, n in Counter(letters_only(args.req)).items():
+        must[ch] = min(n, pool[ch])
+        if n > pool[ch]:
+            ignored[ch] = n - pool[ch]
+    must = +must
 
     groups, orders = ((MULTI_GROUPS, MULTI_ORDERS) if args.multi
                       else (SINGLE_GROUPS, SINGLE_ORDERS))
@@ -584,6 +700,7 @@ def main():
         words = load_words(args.words or str(Path(__file__).with_name("words.txt")))
 
     attr_names = {n for info in game.values() for n in info["attrs"]}
+    args.order = [(canonical(f, attr_names), desc) for f, desc in args.order]
     for field, _ in args.order:
         if field not in orders and field not in attr_names:
             sys.exit(f"--order-by must use: {', '.join(orders)}"
@@ -596,10 +713,21 @@ def main():
         sys.exit(f"--group-by/--order-by {sorted(needs_game)[0]} needs the game's data (--game).")
     if args.attrs and not game:
         sys.exit("--attrs needs the game's data (--game).")
+    if args.kinds and not game:
+        sys.exit("--kinds needs the game's data (--game).")
+    kinds = parse_kinds(args.kinds)
+    args.kind_ok = (lambda w: game[w]["kind"] in kinds) if kinds else None
+    if args.kind_ok:
+        words = {w for w in words if args.kind_ok(w)}
     if args.multi and args.out and (arranged or args.attrs):
         sys.exit("--out saves every combo in rank order; it can't be used with "
                  "--group-by, --order-by or --attrs.")
 
+    if args.lookup is not None:
+        lookup_mode(args, words, game)
+        return
+    if ignored:
+        print(req_warning(ignored, pool), file=sys.stderr)
     if args.multi:
         multi_mode(args, letters, pool, words, game)
     else:
