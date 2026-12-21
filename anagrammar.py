@@ -159,8 +159,8 @@ def parse_kinds(text):
     return kinds or None
 
 
-def req_warning(ignored, pool):
-    """The sentence for --req letters the pool lacks. ignored: {letter: count}."""
+def missing_text(ignored, pool):
+    """Letters the pool lacks, as words: (text, how many). ignored: {letter: count}."""
     items = []
     for ch, n in sorted(ignored.items()):
         if pool[ch] == 0:
@@ -168,9 +168,22 @@ def req_warning(ignored, pool):
         else:
             items.append(f"another {ch}" if n == 1 else f"{n} more {ch}")
     text = items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
-    if sum(ignored.values()) == 1:
+    return text, sum(ignored.values())
+
+
+def req_warning(ignored, pool):
+    """The sentence for --req letters the pool lacks. ignored: {letter: count}."""
+    text, n = missing_text(ignored, pool)
+    if n == 1:
         return f"Must contain letters: {text} isn't in your letters, so it's being ignored."
     return f"Must contain letters: {text} aren't in your letters, so they're being ignored."
+
+
+def contains_warning(missing, pool):
+    """The sentence for --contains letters the pool lacks: no combo can match."""
+    text, n = missing_text(missing, pool)
+    verb = "isn't" if n == 1 else "aren't"
+    return f"Contains letters: {text} {verb} in your letters, so nothing can match."
 
 
 def arrange(items, order, keys, value=None):
@@ -191,6 +204,13 @@ def arrange(items, order, keys, value=None):
 
 FILTER = re.compile(r"^\s*(.+?)\s*(>=|<=|!=|>|<|=)\s*(.+?)\s*$")
 TEXT_FIELDS = {"kind", "cat"}
+# The values kind and cat take: any other value is an error, not an empty list.
+TEXT_VALUES = {"kind": KIND_ORDER, "cat": ["normal", "cursed", "blocked"]}
+
+
+def or_list(items):
+    """["a", "b", "c"] -> "a, b or c"."""
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " or " + items[-1]
 
 
 def word_value(game, w, name):
@@ -234,6 +254,8 @@ def make_filter(game, has, where):
                 sys.exit(f"--where: {name} can only use = or !=.")
             if name == "kind":
                 want = babble.KIND_ALIASES.get(want, want)
+            if want not in TEXT_VALUES[name]:
+                sys.exit(f"--where: unknown {name} {want}: use {or_list(TEXT_VALUES[name])}.")
         else:
             try:
                 want = float(want)
@@ -391,6 +413,7 @@ class FilterParser:
         self.names = names
         self.multi = multi
         self.inside = None          # None, "all" or "combo"
+        self.word_only = True       # no ALL or COMBO: the test looks at w alone
 
     def peek(self):
         return self.toks[self.i]
@@ -455,6 +478,7 @@ class FilterParser:
                 raise FilterError(t[2], f"{word}(...) can't go inside ALL(...) or COMBO(...)")
             self.take()
             self.expect("(")
+            self.word_only = False
             self.inside = t[3]
             e = self.parse_or()
             self.inside = None
@@ -525,8 +549,10 @@ class FilterParser:
                                    "letters, kind, cat, budget or an attribute name")
         raise FilterError(pos, f"unknown field {name}: use word, length, scrabble or letters")
 
-    def value(self, typ, fname, after):
-        """One value for a field of type typ; after names what came before it."""
+    def value(self, typ, fname, after, exact=False):
+        """One value for a field of type typ; after names what came before it.
+        exact: the value is compared whole (=, !=, IN), so kind and cat must
+        name a value they can take."""
         t = self.peek()
         if t[0] not in ("num", "str", "name"):
             raise FilterError(t[2], f"expected a value{after}, found {describe(t)}")
@@ -540,6 +566,8 @@ class FilterParser:
         v = t[3]
         if fname == "kind":
             v = babble.KIND_ALIASES.get(v, v)
+        if exact and typ == "text" and fname in TEXT_VALUES and v not in TEXT_VALUES[fname]:
+            raise FilterError(t[2], f"unknown {fname} {v}: use {or_list(TEXT_VALUES[fname])}")
         return sorted_letters(v) if typ == "set" else v
 
     def parse_compare(self):
@@ -551,7 +579,7 @@ class FilterParser:
             self.take()
             if typ != "num" and op[3] not in ("=", "!="):
                 raise FilterError(op[2], f"{fname} is text: use =, !=, LIKE, IN or CONTAINS")
-            want = self.value(typ, fname, f" after {op[1]}")
+            want = self.value(typ, fname, f" after {op[1]}", True)
             test = {"=": lambda a, b: a == b, "!=": lambda a, b: a != b,
                     "<": lambda a, b: a < b, "<=": lambda a, b: a <= b,
                     ">": lambda a, b: a > b, ">=": lambda a, b: a >= b}[op[3]]
@@ -564,10 +592,10 @@ class FilterParser:
         elif op[0] == "kw" and op[3] == "in":
             self.take()
             self.expect("(")
-            wants = [self.value(typ, fname, " in the IN list")]
+            wants = [self.value(typ, fname, " in the IN list", True)]
             while self.peek()[0] == ",":
                 self.take()
-                wants.append(self.value(typ, fname, " in the IN list"))
+                wants.append(self.value(typ, fname, " in the IN list", True))
             self.expect(")")
             want = wants
             test = lambda a, b: a in b
@@ -582,13 +610,17 @@ class FilterParser:
 
 
 def compile_filter(text, game, names, multi):
-    """--filter EXPR -> test(w, ws, left), or None for a blank expression."""
+    """--filter EXPR -> test(w, ws, left), or None for a blank expression.
+    test.word_only is True when the expression has no ALL or COMBO."""
     if not text.strip():
         return None
     try:
-        return FilterParser(text, game, names, multi).parse()
+        parser = FilterParser(text, game, names, multi)
+        test = parser.parse()
     except FilterError as e:
         sys.exit(str(e))
+    test.word_only = parser.word_only
+    return test
 
 
 def grouped(items, key, group_sort):
@@ -705,6 +737,11 @@ def multi_mode(args, letters, pool, words, game):
 
     contains = letters_only(args.contains)
     mode = args.contains_mode
+    # A Contains letter the pool lacks can never be used: say so, skip the search.
+    missing = Counter(contains) - Counter(letters)
+    if missing:
+        print(contains_warning(missing, Counter(letters)))
+        return
 
     def combo_ok(ws, left):
         """--contains and --filter for one combo (a word list and its letters left)."""
@@ -828,7 +865,7 @@ def multi_mode(args, letters, pool, words, game):
                     sub = [c for c in cands[pos:] if nrem % sigs[c] == 0]
                     yield from rec(nrem, nlen, sub, left - 1, chosen + [j])
 
-        if total - d < min_len * k:
+        if impossible or total - d < min_len * k:
             return
         if k == 1:
             yield from last_word(pool_sig, 0, [])
@@ -836,6 +873,20 @@ def multi_mode(args, letters, pool, words, game):
         yield from rec(pool_sig, total, list(range(len(sigs))), k, [])
 
     starts = list(letters_only(args.starts))
+
+    # Each test here needs at least one word of a combo to pass it. When no
+    # word that fits the pool passes one, nothing can match, so skip the search.
+    tests = [lambda w, c=c: w[0] == c for c in starts]
+    if args.match:
+        tests.append(args.match)
+    if contains and mode == "word":
+        tests.append(lambda w: contains_all(w, contains))
+    if contains and mode == "run":
+        tests.append(lambda w: contains in w)
+    if args.filt and args.filt.word_only:
+        tests.append(lambda w: args.filt(w, [w], ""))
+    cands = prefix + [w for ws in groups.values() for w in ws]
+    impossible = any(not any(t(w) for w in cands) for t in tests)
 
     def expand(combo, out):
         tail = f"   [left: {out}]" if out else ""
@@ -989,6 +1040,9 @@ DEFAULT_TRIALS = 200
 SETS_SHOWN = 10
 MAX_REROLLS = 4
 MASK = 0xFFFFFFFF
+# Rerolls 2 to N draw from a second stream, seeded with seed ^ LATER_SEED, so
+# every trial's first reroll is the same whatever --rerolls is.
+LATER_SEED = 0x9E3779B9
 
 
 def mulberry32(seed):
@@ -1006,7 +1060,8 @@ def mulberry32(seed):
 
 def parse_odds(data):
     """An odds file's JSON (a dict) -> {weights: 26 ints, vowels: 26 bools,
-    rule: {RULE_KEYS...} or None}. Raises ValueError when malformed."""
+    rule: {RULE_KEYS...} or None, cost: [(label, ore steps)] or None}.
+    Raises ValueError when malformed."""
     if not isinstance(data, dict):
         raise ValueError("expected a JSON object")
     given = data.get("weights") or {}
@@ -1031,18 +1086,25 @@ def parse_odds(data):
                 raise ValueError("the vowel rule needs vowels and consonants with weight")
     if not sum(weights):
         raise ValueError("weights are all 0")
-    # cost: {name: [ore for reroll 1, 2, ...]}, one list per schedule.
+    # cost: {name: [ore for reroll 1, 2, ...]}, one list per schedule, or
+    # {name: {"label": "shown name", "ore": [...]}} to show a label instead.
     cost = data.get("cost")
     if cost is not None:
         if not isinstance(cost, dict) or not cost:
             raise ValueError("cost must map names to lists of ore amounts")
         out = []
         for name, steps in cost.items():
+            label = name
+            if isinstance(steps, dict):
+                label = steps.get("label", name)
+                if not isinstance(label, str) or not label.strip():
+                    raise ValueError(f"cost.{name}.label must be text")
+                steps = steps.get("ore")
             if (not isinstance(steps, list) or len(steps) < MAX_REROLLS
                     or any(not isinstance(x, int) or isinstance(x, bool) or x < 0
                            for x in steps)):
                 raise ValueError(f"cost.{name} must list {MAX_REROLLS} or more whole ore amounts")
-            out.append((name, steps))
+            out.append((label, steps))
         cost = out
     return {"weights": weights, "vowels": [chr(A + i) in vowels for i in range(26)],
             "rule": rule, "cost": cost}
@@ -1238,6 +1300,8 @@ def reroll_plan(rack, pins, goal, trials, seed, scorer, drawer, vowels, tick=Non
     always rerolled (disjoint sub-multisets).
     Every keep set is scored with the same seed (common random numbers), so
     differences between sets come from the keep choice, not the luck of the draw.
+    The first reroll of every trial comes from its own stream, so its figures
+    are the same whatever `rerolls` is.
     Search: from keeping everything, drop the one letter that helps most, down
     to the pins (greedy, not every subset); then take single-letter swaps that
     still help.
@@ -1271,7 +1335,8 @@ def reroll_plan(rack, pins, goal, trials, seed, scorer, drawer, vowels, tick=Non
         key = "".join(sorted(keep.elements()))
         if key in sets:
             return sets[key][0]
-        rng = mulberry32(seed)
+        first_rng = mulberry32(seed)               # every trial's first reroll
+        later_rng = mulberry32(seed ^ LATER_SEED)  # rerolls 2 to N
         base = [0] * 26
         for ch, m in keep.items():
             base[ord(ch) - A] = m
@@ -1280,9 +1345,11 @@ def reroll_plan(rack, pins, goal, trials, seed, scorer, drawer, vowels, tick=Non
         chance = goal in CHANCE_GOALS
         hits = [0] * rerolls  # chance goals: trials with a hit within r + 1
         samples = []          # longest and budget: every rack's value
+        firsts = []           # and the first reroll's racks alone
         for _ in range(trials):
             first = None
             for r in range(rerolls):
+                rng = later_rng if r else first_rng
                 cnt = base[:]
                 hv, hn = kv, kn
                 for _ in range(n - kn):
@@ -1293,6 +1360,8 @@ def reroll_plan(rack, pins, goal, trials, seed, scorer, drawer, vowels, tick=Non
                         hv += 1
                 if not chance:
                     samples.append(value(cnt))
+                    if r == 0:
+                        firsts.append(samples[-1])
                 elif first is None and value(cnt):
                     first = r
             if first is not None:
@@ -1302,13 +1371,15 @@ def reroll_plan(rack, pins, goal, trials, seed, scorer, drawer, vowels, tick=Non
             totals = hits
         else:
             # Expected value with r rerolls left: E[max(rack, value with r - 1 left)].
+            # One reroll averages the first reroll's racks only, so it holds
+            # whatever `rerolls` is; later ones average every rack drawn.
             totals = []
             prev = None
             for r in range(rerolls):
                 acc = 0.0 if goal == "budget" else 0
-                for v in samples:
+                for v in (firsts if prev is None else samples):
                     acc += v if prev is None else max(v, prev)
-                total = acc / rerolls if rerolls > 1 else acc
+                total = acc / rerolls if prev is not None else acc
                 totals.append(total)
                 prev = total / trials
         sets[key] = [totals[-1], len(sets), totals]

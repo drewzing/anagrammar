@@ -19,6 +19,8 @@ GAME = "tests/fixtures/fake_game"
 G = ["--game", GAME]
 # An odds file with invented numbers, to test the vowel-rule code path.
 ODDS = "tests/fixtures/odds_invented.json"
+# The same, with a label shown in place of one cost schedule's name.
+ODDS_LABELS = "tests/fixtures/odds_labels.json"
 
 CASES = [
     ("single", [POOL]),
@@ -201,6 +203,13 @@ CASES = [
                                   "--rerolls", "3", "--trials", "20", "--seed", "3"]),
     ("reroll rerolls odds cost", ["--reroll", "aeiqrtx", "--odds", ODDS, "--rerolls", "3",
                                   "--trials", "30", "--seed", "1"]),
+    ("reroll rerolls odds cost labels", ["--reroll", "aeiqrtx", "--odds", ODDS_LABELS,
+                                         "--rerolls", "2", "--trials", "20", "--seed", "1"]),
+    # The first reroll's figures hold whatever --rerolls is (compare with the 2-4 cases).
+    ("reroll rerolls 1 longest", ["--reroll", "aeiqrtx", "--rerolls", "1",
+                                  "--trials", "30", "--seed", "2"]),
+    ("reroll rerolls 1 game budget", ["--reroll", "listnox", *G, "--goal", "budget",
+                                      "--rerolls", "1", "--trials", "30", "--seed", "5"]),
     ("reroll rerolls odds cost game", ["--reroll", "listnox", *G, "--goal", "budget",
                                        "--odds", ODDS, "--rerolls", "4", "--trials", "20",
                                        "--seed", "5"]),
@@ -286,6 +295,28 @@ CASES = [
                               "--contains-mode", "combo", "--top", "3"]),
     ("multi contains word near", ["listenpot", "--multi", "--near", "1", "--contains", "ps",
                                   "--top", "4"]),
+    # A Contains letter the pool lacks: no search, and a line saying which.
+    ("multi contains missing", [POOL, "--multi", "--contains", "qu"]),
+    ("multi contains missing two", ["listenpot", "--multi", "--contains", "zq",
+                                    "--contains-mode", "run"]),
+    ("multi contains missing more", ["listenpot", "--multi", "--contains", "tttte",
+                                     "--contains-mode", "combo", "--near", "2"]),
+    ("multi contains missing another", ["listenpot", "--multi", "--contains", "ss",
+                                        "--blanks", "1"]),
+    ("multi contains missing out", ["listenpot", "--multi", "--contains", "q", "--out", "OUT"]),
+    # Nothing in the pool can pass: the search is skipped, with the usual output.
+    ("multi contains no word", ["listenpot", "--multi", "--contains", "eilnopstt", "--near", "1"]),
+    ("multi contains no run", ["listenpot", "--multi", "--contains", "tpl",
+                               "--contains-mode", "run"]),
+    ("multi filter no word", ["listenpot", *G, "--multi", "--filter", "budget > 99999",
+                              "--near", "1"]),
+    ("multi filter no word has", ["listenpot", *G, "--multi", "--filter", "HAS slow AND length > 8"]),
+    ("multi where no word", ["listenpot", *G, "--multi", "--where", "budget>99999"]),
+    ("multi starts no word", ["listenpot", "--multi", "--starts", "z"]),
+    ("multi filter no word all", ["listenpot", "--multi", "--filter", "ALL(length > 8)"]),
+    # kind and cat values: LIKE and CONTAINS take patterns, = and IN known values.
+    ("filter kind like", ["listenpot", *G, "--filter", "kind LIKE 'tow*'"]),
+    ("filter cat in", ["listenpot", *G, "--filter", "cat IN (cursed, blocked)"]),
     # --prefix (single words and --lookup).
     ("single prefix", [POOL, "--prefix", "pro"]),
     ("single prefix none", ["listenpot", "--prefix", "xyz"]),
@@ -329,6 +360,12 @@ CASES = [
     ("err filter in paren", ["listenpot", "--filter", "length IN 3"]),
     ("err filter lookup", ["--lookup", "a*", "--filter", "word LIKE"]),
     ("err filter reroll", ["--reroll", "abc", "--filter", "COMBO(words = 1)"]),
+    ("err filter kind value", ["listenpot", *G, "--filter", "kind = towr"]),
+    ("err filter kind not equal", ["listenpot", *G, "--filter", "length = 4 AND kind != 'Mods'"]),
+    ("err filter cat value", ["listenpot", *G, "--filter", "cat IN (normal, foo)"]),
+    ("err filter kind no game", ["listenpot", "--filter", "kind = towr"]),
+    ("err where kind value", ["listenpot", *G, "--where", "kind=towr"]),
+    ("err where cat value", ["listenpot", *G, "--where", "cat!=foo"]),
     ("err prefix multi", ["listenpot", "--multi", "--prefix", "p"]),
     ("err prefix reroll", ["--reroll", "abc", "--prefix", "a"]),
     ("err contains single", ["listenpot", "--contains", "p"]),

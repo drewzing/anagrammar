@@ -98,7 +98,8 @@ function run(opts) {
       return { stdout: formatSingle(r), stderr: err(r), code: 0, out_file: null };
     }
     const search = multiSearch(list, opts);
-    if (opts.out && search.done === null) {
+    // The CLI writes no file when a Contains letter is missing.
+    if (opts.out && search.done === null && !search.containsWarning) {
       const lines = [];
       const n = multiAll(search, (l) => lines.push(l));
       return {

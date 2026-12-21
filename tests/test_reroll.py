@@ -97,6 +97,9 @@ def test_mulberry32_known_values():
     {"cost": {"normal": [0, 1, 2, -4]}},
     {"cost": {"normal": [0, 1, 2.5, 4]}},
     {"cost": []},
+    {"cost": {"normal": {"label": 3, "ore": [0, 1, 2, 3]}}},
+    {"cost": {"normal": {"label": " ", "ore": [0, 1, 2, 3]}}},
+    {"cost": {"normal": {"label": "x"}}},      # no ore list
 ])
 def test_bad_odds_files_are_refused(bad):
     with pytest.raises(ValueError):
@@ -212,6 +215,33 @@ def test_no_cost_line_without_a_cost_entry_or_for_one_reroll(tmp_path):
         assert cost_lines(got.stdout) == []
     assert "These figures are a floor" in estimated.stdout
     assert "floor" not in one.stdout
+
+
+def test_cost_label_replaces_the_schedule_name(tmp_path):
+    path = odds_file(tmp_path, cost={"plain": [2, 3, 5, 7],
+                                     "DearRerolls": {"label": "dear", "ore": [2, 6, 11, 20]}})
+    got = run_cli(["--reroll", "aeiqrtx", "--odds", str(path), "--rerolls", "2", "--trials", "5"])
+    assert got.returncode == 0, got.stderr
+    assert cost_lines(got.stdout) == ["Ore cost of 2 rerolls: 5 (plain), 8 (dear)."]
+
+
+def first_figures(out):
+    """{keep set: its first figure} from the keep sets table."""
+    rows = out.split("--- keep sets tried", 1)[1].splitlines()[2:]
+    return {r.split()[0]: r.split()[2] for r in rows if r.strip()}
+
+
+@pytest.mark.parametrize("goal", ["longest", "every"])
+def test_first_reroll_figure_holds_for_every_n(goal):
+    """Common random numbers: the 1 reroll column matches --rerolls 1 for every set."""
+    base = ["--reroll", "aeirqtx", "--keep", "e", "--toss", "q", "--goal", goal,
+            "--trials", "40", "--seed", "3"]
+    one = first_figures(run_cli([*base, "--rerolls", "1"], ANAGRAMMAR_ODDS="none").stdout)
+    for n in (2, 3, 4):
+        got = first_figures(run_cli([*base, "--rerolls", str(n)], ANAGRAMMAR_ODDS="none").stdout)
+        shared = set(one) & set(got)
+        assert shared
+        assert {k: got[k] for k in shared} == {k: one[k] for k in shared}
 
 
 def test_one_reroll_is_unchanged_by_the_multi_reroll_code():

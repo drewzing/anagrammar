@@ -108,7 +108,7 @@ python anagrammar.py aelrstnodcipmughb --game "<game folder>" --multi --has "bur
 | `--max-words N` | multi | Most words per combo (default 3) |
 | `--include WORD` | multi | A word every combo must contain |
 | `--starts LETTERS` | multi | Each letter must start some word in the combo |
-| `--contains LETTERS [--contains-mode MODE]` | multi | Keep combos with these letters. `word` (default): one word has them all, any order; `run`: one word has them together, in order; `combo`: the combo uses them (none left over) |
+| `--contains LETTERS [--contains-mode MODE]` | multi | Keep combos with these letters. `word` (default): one word has them all, any order; `run`: one word has them together, in order; `combo`: the combo uses them (none left over). A letter that isn't in your letters can't match: the output says which one, without searching |
 | `--near [N]` | multi | Also show combos that leave up to N letters unused (bare `--near` means 2) |
 | `--top N` | multi | Combos to print per section (default 10) |
 | `--out FILE` | multi | Write every combo to FILE instead of printing the top N |
@@ -126,7 +126,7 @@ python anagrammar.py aelrstnodcipmughb --game "<game folder>" --multi --has "bur
 | `--keep LETTERS` | reroll | Letters always kept |
 | `--toss LETTERS` | reroll | Letters always rerolled. A tile can't be both kept and tossed |
 | `--goal GOAL` | reroll | `longest` (default), `every` (uses every letter), `budget` (best word's budget), `filter` (a word matching `--has`/`--where`/`--kinds`/`--filter`); `budget` and `filter` need game data. `longest` and `budget` count only words that match those options, e.g. `--goal budget --kinds mod --has multishot` for the highest-budget multishot mod |
-| `--rerolls N` | reroll | Plan for up to N rerolls (1 to 4, default 1), keeping the same tiles each time. Chance goals give the chance of a hit within 1..N rerolls; `longest` and `budget` give the expected value when rerolling stops once the rack beats what more rerolls are expected to give. The figures are a floor, since choosing again after each reroll can only do better. With an odds file that has a reroll cost, the output also gives the total ore cost |
+| `--rerolls N` | reroll | Plan for up to N rerolls (1 to 4, default 1), keeping the same tiles each time. The 1 reroll figures are the same whatever N is. Chance goals give the chance of a hit within 1..N rerolls; `longest` and `budget` give the expected value when rerolling stops once the rack beats what more rerolls are expected to give. The figures are a floor, since choosing again after each reroll can only do better. With an odds file that has a reroll cost, the output also gives the total ore cost per schedule, under the schedule's `label` when the file gives one |
 | `--trials N`, `--seed N` | reroll | Simulated rerolls per keep set (default 200), random seed (default 1) |
 | `--odds FILE` | reroll | Letter odds file (default `local/odds.json` when present; `none` for Scrabble tile counts) |
 
@@ -174,7 +174,7 @@ Each letter maps to a prime, and a word's signature is the product of its letter
 `words.txt` is the ENABLE word list (172,823 words), which is in the public domain. Words the game accepts may be missing from it, and the other way round: the game's own list has about 27,000 words ENABLE lacks, such as `qi` and `za`. Use the game's list with `--game` (see above), swap in any list with `--words`, or replace `words.txt` to change the web version too.
 
 ## Tests
-`tests/cases.json` holds the CLI's output for 221 cases. Both versions must reproduce it byte for byte. The game cases use `tests/fixtures/fake_game`, a made-up folder in the game's file layout; it holds no data from the game.
+`tests/cases.json` holds the CLI's output for 275 cases. Both versions must reproduce it byte for byte. The game cases use `tests/fixtures/fake_game`, a made-up folder in the game's file layout; it holds no data from the game.
 
 ```
 python -m pytest tests

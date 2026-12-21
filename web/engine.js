@@ -54,6 +54,10 @@ export const MULTI_ORDERS = ["rank", "word", "budget", "sc", "longest"];
 const GAME_FIELDS = new Set(["kind", "budget"]);
 export const KIND_ORDER = ["tower", "harvester", "mod"];
 const TEXT_FIELDS = new Set(["kind", "cat"]);
+// The values kind and cat take: any other value is an error, not an empty list.
+export const TEXT_VALUES = { kind: ["tower", "harvester", "mod"], cat: ["normal", "cursed", "blocked"] };
+// ["a", "b", "c"] -> "a, b or c".
+const orList = (items) => (items.length === 1 ? items[0] : items.slice(0, -1).join(", ") + " or " + items[items.length - 1]);
 // Fields that sort A to Z (or best first) by default; every number sorts high first.
 const LOW_FIRST = new Set(["word", "rank"]);
 // The highest --near the left-over suggestion tries.
@@ -108,9 +112,8 @@ export function parseGame(text) {
   return { words, game };
 }
 
-// The sentence for required letters the pool lacks (the CLI prints it to stderr).
-// ignored: Int32Array(26) of extra counts.
-export function reqWarning(ignored, pool) {
+// Letters the pool lacks, as words: [text, how many]. ignored: Int32Array(26) of extra counts.
+function missingText(ignored, pool) {
   const items = [];
   let total = 0;
   for (let i = 0; i < 26; i++) {
@@ -122,9 +125,23 @@ export function reqWarning(ignored, pool) {
     else items.push(n === 1 ? `another ${ch}` : `${n} more ${ch}`);
   }
   const text = items.length === 1 ? items[0] : items.slice(0, -1).join(", ") + " and " + items[items.length - 1];
+  return [text, total];
+}
+
+// The sentence for required letters the pool lacks (the CLI prints it to stderr).
+// ignored: Int32Array(26) of extra counts.
+export function reqWarning(ignored, pool) {
+  const [text, total] = missingText(ignored, pool);
   return total === 1
     ? `Must contain letters: ${text} isn't in your letters, so it's being ignored.`
     : `Must contain letters: ${text} aren't in your letters, so they're being ignored.`;
+}
+
+// The sentence for Contains letters the pool lacks: no combo can match.
+// missing: Int32Array(26) of extra counts.
+export function containsWarning(missing, pool) {
+  const [text, total] = missingText(missing, pool);
+  return `Contains letters: ${text} ${total === 1 ? "isn't" : "aren't"} in your letters, so nothing can match.`;
 }
 
 // Turn raw options into the CLI's resolved letters, pool and required counts.
@@ -282,6 +299,9 @@ export function makeFilter(game, has, where) {
     if (TEXT_FIELDS.has(name)) {
       if (op !== "=" && op !== "!=") throw new UsageError("where-text-op", `--where: ${name} can only use = or !=.`);
       if (name === "kind" && Object.prototype.hasOwnProperty.call(KIND_ALIASES, want)) want = KIND_ALIASES[want];
+      if (!TEXT_VALUES[name].includes(want)) {
+        throw new UsageError("where-value", `--where: unknown ${name} ${want}: use ${orList(TEXT_VALUES[name])}.`);
+      }
     } else {
       const n = pyFloat(want);
       if (n === null) throw new UsageError("where-number", `--where: ${name} needs a number, not ${want}`);
@@ -446,6 +466,7 @@ class FilterParser {
     this.names = names;
     this.multi = multi;
     this.inside = null;
+    this.wordOnly = true; // no ALL or COMBO: the test looks at w alone
   }
 
   peek() { return this.toks[this.i]; }
@@ -508,6 +529,7 @@ class FilterParser {
       if (this.inside) throw new FilterError(t.pos, `${word}(...) can't go inside ALL(...) or COMBO(...)`);
       this.take();
       this.expect("(");
+      this.wordOnly = false;
       this.inside = t.value;
       const e = this.parseOr();
       this.inside = null;
@@ -575,7 +597,9 @@ class FilterParser {
   }
 
   // One value for a field of type typ; after names what came before it.
-  value(typ, fname, after) {
+  // exact: the value is compared whole (=, !=, IN), so kind and cat must name
+  // a value they can take.
+  value(typ, fname, after, exact = false) {
     const t = this.peek();
     if (t.type !== "num" && t.type !== "str" && t.type !== "name") {
       throw new FilterError(t.pos, `expected a value${after}, found ${describe(t)}`);
@@ -588,6 +612,9 @@ class FilterParser {
     if (t.type === "num") throw new FilterError(t.pos, `${fname} needs text, found ${describe(t)}`);
     let v = t.value;
     if (fname === "kind" && Object.prototype.hasOwnProperty.call(KIND_ALIASES, v)) v = KIND_ALIASES[v];
+    if (exact && typ === "text" && (fname === "kind" || fname === "cat") && !TEXT_VALUES[fname].includes(v)) {
+      throw new FilterError(t.pos, `unknown ${fname} ${v}: use ${orList(TEXT_VALUES[fname])}`);
+    }
     return typ === "set" ? sortedLetters(v) : v;
   }
 
@@ -602,7 +629,7 @@ class FilterParser {
       if (typ !== "num" && op.value !== "=" && op.value !== "!=") {
         throw new FilterError(op.pos, `${fname} is text: use =, !=, LIKE, IN or CONTAINS`);
       }
-      want = this.value(typ, fname, ` after ${op.text}`);
+      want = this.value(typ, fname, ` after ${op.text}`, true);
       test = COMPARE[op.value];
     } else if (op.type === "kw" && (op.value === "like" || op.value === "contains")) {
       this.take();
@@ -613,10 +640,10 @@ class FilterParser {
     } else if (op.type === "kw" && op.value === "in") {
       this.take();
       this.expect("(");
-      const wants = [this.value(typ, fname, " in the IN list")];
+      const wants = [this.value(typ, fname, " in the IN list", true)];
       while (this.peek().type === ",") {
         this.take();
-        wants.push(this.value(typ, fname, " in the IN list"));
+        wants.push(this.value(typ, fname, " in the IN list", true));
       }
       this.expect(")");
       want = wants;
@@ -633,10 +660,14 @@ class FilterParser {
 }
 
 // --filter EXPR -> test(w, ws, left), or null for a blank expression.
+// test.wordOnly is true when the expression has no ALL or COMBO.
 // Throws FilterError (a UsageError with code "filter" and pos).
 export function compileFilter(text, game, names, multi) {
   if (!text || !String(text).trim()) return null;
-  return new FilterParser(String(text), game, names || attrNames(game), Boolean(multi)).parse();
+  const parser = new FilterParser(String(text), game, names || attrNames(game), Boolean(multi));
+  const test = parser.parse();
+  test.wordOnly = parser.wordOnly;
+  return test;
 }
 
 // Every option check, in the CLI's order (after the word list is read).
@@ -890,6 +921,23 @@ export function multiSearch(words, opts) {
   let poolSig = sig(letters);
   const contains = cleanLetters(o.contains);
   const mode = o.containsMode || "word";
+  // A Contains letter the pool lacks can never be used: the search is skipped,
+  // and containsWarning says which letter is missing.
+  const have = counts(letters), need = counts(contains);
+  const containsMissing = new Int32Array(26);
+  let lacking = false;
+  for (let i = 0; i < 26; i++) {
+    containsMissing[i] = Math.max(need[i] - have[i], 0);
+    if (containsMissing[i]) lacking = true;
+  }
+  if (lacking) {
+    return {
+      letters, prefix: [], maxWords: o.maxWords, near: o.near, top: o.top, blanks: o.blanks, done: null,
+      combos: function* () {}, impossible: true,
+      game, attrs: p.attrs, group: p.group, order: p.order, kinds: p.kinds, ignored, warning,
+      cursed: [], blocked: [], containsMissing, containsWarning: containsWarning(containsMissing, have),
+    };
+  }
 
   // --contains and --filter for one combo (its words and letters left over).
   function comboOk(ws, left) {
@@ -1005,12 +1053,23 @@ export function multiSearch(words, opts) {
       }
     }
 
-    if (total - d < minLen * k) return;
+    if (impossible || total - d < minLen * k) return;
     if (k === 1) { yield* lastWord(poolSig, 0, []); return; }
     yield* rec(poolSig, total, sigs.map((_, i) => i), k, []);
   }
 
   const starts = cleanLetters(o.starts).split("").filter(Boolean);
+
+  // Each test here needs at least one word of a combo to pass it. When no
+  // word that fits the pool passes one, nothing can match, so skip the search.
+  const tests = starts.map((c) => (w) => w[0] === c);
+  if (match) tests.push(match);
+  if (contains && mode === "word") tests.push((w) => containsAll(w, contains));
+  if (contains && mode === "run") tests.push((w) => w.includes(contains));
+  if (filt && filt.wordOnly) tests.push((w) => filt(w, [w], ""));
+  const cands = [...prefix];
+  for (const ws of groups.values()) cands.push(...ws);
+  const impossible = tests.some((t) => !cands.some(t));
 
   function* expand(combo, out) {
     const lists = combo.map((i) => groups.get(sigs[i]));
@@ -1036,9 +1095,9 @@ export function multiSearch(words, opts) {
   }
 
   return {
-    letters, prefix, maxWords, near: o.near, top: o.top, blanks: o.blanks, done, combos,
+    letters, prefix, maxWords, near: o.near, top: o.top, blanks: o.blanks, done, combos, impossible,
     game, attrs: p.attrs, group: p.group, order: p.order, kinds: p.kinds, ignored, warning,
-    cursed: ex.cursed, blocked: ex.blocked,
+    cursed: ex.cursed, blocked: ex.blocked, containsMissing, containsWarning: null,
   };
 }
 
@@ -1154,6 +1213,10 @@ export function formatMulti(search, view, opts = {}) {
   const out = [];
   const note = blanksNote(search, opts);
   if (note) out.push(note);
+  if (search.containsWarning) {
+    out.push(search.containsWarning);
+    return out.join("\n") + "\n";
+  }
   const r = { attrs: search.attrs, game: search.game, cursed: search.cursed, blocked: search.blocked };
   const show = showFn(r);
   if (search.done !== null) {
@@ -1214,6 +1277,11 @@ export function formatWrote(search, count, name, opts = {}) {
   const out = [];
   const note = blanksNote(search, opts);
   if (note) out.push(note);
+  if (search.containsWarning) {
+    // The CLI writes no file then.
+    out.push(search.containsWarning);
+    return out.join("\n") + "\n";
+  }
   out.push(`Wrote ${count.toLocaleString("en-US")} combinations to ${name}`);
   extrasLines({ attrs: false, cursed: search.cursed, blocked: search.blocked }, out);
   return out.join("\n") + "\n";
@@ -1240,6 +1308,9 @@ const RULE_KEYS = ["empty_share", "target", "base", "slope", "min", "max"];
 export const DEFAULT_TRIALS = 200;
 const SETS_SHOWN = 10;
 export const MAX_REROLLS = 4;
+// Rerolls 2 to N draw from a second stream, seeded with seed ^ LATER_SEED, so
+// every trial's first reroll is the same whatever the number of rerolls.
+const LATER_SEED = 0x9E3779B9;
 const TWO32 = 4294967296;
 
 // The mulberry32 PRNG: returns a function giving the next uint32. anagrammar.py
@@ -1288,18 +1359,25 @@ export function parseOdds(input) {
     }
   }
   if (!weights.some((w) => w)) throw bad("weights are all 0");
-  // cost: { name: [ore for reroll 1, 2, ...] }, one list per schedule.
+  // cost: { name: [ore for reroll 1, 2, ...] }, one list per schedule, or
+  // { name: { label: "shown name", ore: [...] } } to show a label instead.
   let cost = data.cost ?? null;
   if (cost !== null) {
     if (typeof cost !== "object" || Array.isArray(cost) || !Object.keys(cost).length) {
       throw bad("cost must map names to lists of ore amounts");
     }
     cost = Object.entries(cost).map(([name, steps]) => {
+      let label = name;
+      if (steps !== null && typeof steps === "object" && !Array.isArray(steps)) {
+        if (Object.prototype.hasOwnProperty.call(steps, "label")) label = steps.label;
+        if (typeof label !== "string" || !label.trim()) throw bad(`cost.${name}.label must be text`);
+        steps = steps.ore;
+      }
       if (!Array.isArray(steps) || steps.length < MAX_REROLLS
         || steps.some((x) => !Number.isInteger(x) || x < 0)) {
         throw bad(`cost.${name} must list ${MAX_REROLLS} or more whole ore amounts`);
       }
-      return { name, steps };
+      return { name, label, steps };
     });
   }
   const vowels = weights.map((_, i) => vowelSet.has(String.fromCharCode(A + i)));
@@ -1569,16 +1647,19 @@ function* rerollSteps(words, opts) {
   function* evaluate(keep) {
     const key = keyOf(keep);
     if (sets.has(key)) return sets.get(key)[0];
-    const rng = mulberry32(seed);
+    const firstRng = mulberry32(seed); // every trial's first reroll
+    const laterRng = mulberry32(seed ^ LATER_SEED); // rerolls 2 to N
     let kv = 0, kn = 0;
     for (let i = 0; i < 26; i++) { kn += keep[i]; if (vowels[i]) kv += keep[i]; }
     const chance = CHANCE_GOALS.has(goal);
     const hits = new Array(rerolls).fill(0); // chance goals: trials with a hit within r + 1
     const samples = []; // longest and budget: every rack's value
+    const firsts = []; // and the first reroll's racks alone
     const cnt = new Int32Array(26);
     for (let t = 0; t < trials; t++) {
       let first = -1;
       for (let r = 0; r < rerolls; r++) {
+        const rng = r ? laterRng : firstRng;
         cnt.set(keep);
         let hv = kv, hn = kn;
         for (let d = kn; d < n; d++) {
@@ -1587,8 +1668,10 @@ function* rerollSteps(words, opts) {
           hn++;
           if (vowels[c]) hv++;
         }
-        if (!chance) samples.push(value(cnt));
-        else if (first < 0 && value(cnt)) first = r;
+        if (!chance) {
+          samples.push(value(cnt));
+          if (r === 0) firsts.push(samples[samples.length - 1]);
+        } else if (first < 0 && value(cnt)) first = r;
       }
       if (first >= 0) for (let r = first; r < rerolls; r++) hits[r]++;
       work++;
@@ -1599,12 +1682,14 @@ function* rerollSteps(words, opts) {
       totals = hits;
     } else {
       // Expected value with r rerolls left: E[max(rack, value with r - 1 left)].
+      // One reroll averages the first reroll's racks only, so it holds
+      // whatever the number of rerolls; later ones average every rack drawn.
       totals = [];
       let prev = null;
       for (let r = 0; r < rerolls; r++) {
         let acc = 0;
-        for (const v of samples) acc += prev === null ? v : Math.max(v, prev);
-        const total = rerolls > 1 ? acc / rerolls : acc;
+        for (const v of prev === null ? firsts : samples) acc += prev === null ? v : Math.max(v, prev);
+        const total = prev !== null ? acc / rerolls : acc;
         totals.push(total);
         prev = total / trials;
       }
@@ -1721,7 +1806,7 @@ function* rerollSteps(words, opts) {
     unit: { longest: " letters", budget: "", every: "%", filter: "%" }[goal],
     rerolls,
     cost: odds && odds.cost
-      ? odds.cost.map(({ name, steps }) => ({ name, total: steps.slice(0, rerolls).reduce((a, b) => a + b, 0) }))
+      ? odds.cost.map(({ name, label, steps }) => ({ name, label, total: steps.slice(0, rerolls).reduce((a, b) => a + b, 0) }))
       : null,
     tiles, best: asSet(best), now: asSet(keyOf(full)), nowTotal,
     sets: ranked.map(asSet),
@@ -1799,7 +1884,7 @@ export function formatReroll(r) {
     if (!r.chance) out.push("Rerolling stops once the rack beats what more rerolls are expected to give.");
     out.push("These figures are a floor: they keep the same tiles every time, and "
       + "choosing again after each reroll can only do better.");
-    if (r.cost) out.push(`Ore cost of ${N} rerolls: ${r.cost.map((c) => `${c.total} (${c.name})`).join(", ")}.`);
+    if (r.cost) out.push(`Ore cost of ${N} rerolls: ${r.cost.map((c) => `${c.total} (${c.label})`).join(", ")}.`);
   }
   const shown = r.sets.slice(0, SETS_SHOWN);
   out.push(`\n--- keep sets tried (${shown.length} best of ${r.sets.length}) ---`);
