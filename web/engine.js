@@ -150,6 +150,7 @@ export const DEFAULTS = {
   include: "", near: 0, starts: "", top: 10, out: "",
   game: null, attrs: false, group: "", order: "", has: [], where: [],
   kinds: "", lookup: null,
+  reroll: null, keep: "", pinned: null, goal: "longest", trials: 200, seed: 1, odds: null,
 };
 
 // The message matches the CLI's; code lets the page word it for its own controls.
@@ -192,7 +193,11 @@ export function parseOrder(text) {
 export function checkArrange(opts) {
   const o = { ...DEFAULTS, ...opts };
   if (o.multi && o.top < 1) throw new UsageError("top", "--top must be 1 or more.");
-  if (o.lookup !== null && o.lookup !== undefined) {
+  if (o.reroll !== null && o.reroll !== undefined) {
+    if (cleanLetters(o.letters)) throw new UsageError("reroll-letters", "Give LETTERS or --reroll RACK, not both.");
+    if (o.lookup !== null && o.lookup !== undefined) throw new UsageError("reroll-lookup", "--reroll can't be used with --lookup.");
+    if (o.multi) throw new UsageError("reroll-multi", "--reroll can't be used with --multi.");
+  } else if (o.lookup !== null && o.lookup !== undefined) {
     if (cleanLetters(o.letters)) throw new UsageError("lookup-letters", "Give LETTERS or --lookup PATTERN, not both.");
     if (o.multi) throw new UsageError("lookup-multi", "--lookup can't be used with --multi.");
   }
@@ -853,5 +858,495 @@ export function formatWrote(search, count, name, opts = {}) {
   if (note) out.push(note);
   out.push(`Wrote ${count.toLocaleString("en-US")} combinations to ${name}`);
   extrasLines({ attrs: false, cursed: search.cursed, blocked: search.blocked }, out);
+  return out.join("\n") + "\n";
+}
+
+// ---------------------------------------------------------------- keep or reroll
+//
+// A reroll replaces every rack tile except the kept ones, drawing the new
+// tiles one at a time; the rack keeps its size. Draws use Scrabble tile
+// counts (98 tiles, no blanks) unless opts.odds is given: an odds file read
+// from local/ (never committed), parsed by parseOdds, which can hold the
+// game's own weights and vowel rule. Mirrors anagrammar.py's reroll_mode.
+
+export const GOALS = {
+  longest: "longest word", every: "uses every letter",
+  budget: "highest budget word", filter: "attribute target",
+};
+const CHANCE_GOALS = new Set(["every", "filter"]);
+// Scrabble tile counts a-z, without the two blanks: 98 tiles.
+export const TILE_COUNTS = [9, 2, 2, 4, 12, 2, 3, 2, 9, 1, 1, 4, 2, 6, 8, 2, 1, 6, 4, 6, 4, 2, 2, 1, 2, 1];
+export const ESTIMATED = "Estimated odds (Scrabble tile counts)";
+export const GAME_ODDS = "Game odds";
+const RULE_KEYS = ["empty_share", "target", "base", "slope", "min", "max"];
+export const DEFAULT_TRIALS = 200;
+const SETS_SHOWN = 10;
+const TWO32 = 4294967296;
+
+// The mulberry32 PRNG: returns a function giving the next uint32. anagrammar.py
+// has the same generator, so a seed gives the same draws.
+export function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1) >>> 0;
+    t = (((t + (Math.imul(t ^ (t >>> 7), t | 61) >>> 0)) >>> 0) ^ t) >>> 0;
+    return (t ^ (t >>> 14)) >>> 0;
+  };
+}
+
+// An odds file's text or parsed JSON -> { weights: 26 ints, vowels: 26 bools,
+// rule: { empty_share, target, base, slope, min, max } or null }.
+// Throws UsageError("odds") when malformed.
+export function parseOdds(input) {
+  const bad = (msg) => new UsageError("odds", `Couldn't read the odds file: ${msg}`);
+  let data = input;
+  if (typeof input === "string") {
+    try { data = JSON.parse(input); } catch (e) { throw bad(e.message); }
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw bad("expected a JSON object");
+  const given = data.weights || {};
+  const weights = [];
+  for (let i = 0; i < 26; i++) {
+    const ch = String.fromCharCode(A + i);
+    const w = Object.prototype.hasOwnProperty.call(given, ch) ? given[ch] : TILE_COUNTS[i];
+    if (!Number.isInteger(w) || w < 0) throw bad(`weight for ${ch} must be a whole number`);
+    weights.push(w);
+  }
+  let rule = data.vowel_rule ?? null;
+  const vowelSet = new Set(cleanLetters((rule && rule.vowels) ?? "aeiou"));
+  if (rule !== null) {
+    const out = {};
+    for (const k of RULE_KEYS) {
+      if (typeof rule[k] !== "number") throw bad(`vowel_rule.${k} must be a number`);
+      out[k] = rule[k];
+    }
+    rule = out;
+    for (const pool of [true, false]) {
+      if (!weights.some((w, i) => w && vowelSet.has(String.fromCharCode(A + i)) === pool)) {
+        throw bad("the vowel rule needs vowels and consonants with weight");
+      }
+    }
+  }
+  if (!weights.some((w) => w)) throw bad("weights are all 0");
+  const vowels = weights.map((_, i) => vowelSet.has(String.fromCharCode(A + i)));
+  return { weights, vowels, rule };
+}
+
+// draw(rng, heldVowels, heldTiles) -> letter index 0-25. Without odds: one
+// pick weighted by tile count. With a vowel rule: the chance of a vowel comes
+// from the vowel share of the tiles held (kept and already drawn), clamped;
+// then a weighted pick within vowels or consonants.
+function makeDrawer(odds) {
+  const weights = odds ? odds.weights : TILE_COUNTS;
+  const table = (idx) => {
+    const cum = [], at = [];
+    let tot = 0;
+    for (const i of idx) { tot += weights[i]; cum.push(tot); at.push(i); }
+    return { cum, at, tot };
+  };
+  const pick = (rng, t) => {
+    const x = Math.floor(rng() * t.tot / TWO32);
+    for (let j = 0; j < t.cum.length; j++) if (x < t.cum[j]) return t.at[j];
+    return t.at[t.at.length - 1];
+  };
+  const all = [...Array(26).keys()];
+  const every = table(all);
+  const rule = odds && odds.rule;
+  if (!rule) return (rng) => pick(rng, every);
+  const vow = table(all.filter((i) => odds.vowels[i]));
+  const con = table(all.filter((i) => !odds.vowels[i]));
+  return (rng, hv, hn) => {
+    const r = hn ? hv / hn : rule.empty_share;
+    const p = Math.min(Math.max(rule.base + rule.slope * (rule.target - r), rule.min), rule.max);
+    return pick(rng, rng() / TWO32 < p ? vow : con);
+  };
+}
+
+// Words keyed by their sorted letters, as flat arrays. Each node keeps the
+// best value in its subtree so the searches can prune. Children always have
+// higher indexes than their parent.
+function buildTrie(words, minLen, budgetOf, match) {
+  const letter = [0], first = [-1], next = [-1], parent = [-1], depth = [0];
+  const end = [0], budget = [0], hit = [0];
+  for (const w of words) {
+    if (!isAlpha(w) || w.length < minLen) continue;
+    const key = [...w].sort();
+    let node = 0;
+    for (const ch of key) {
+      const c = ch.charCodeAt(0) - A;
+      let k = first[node];
+      while (k !== -1 && letter[k] !== c) k = next[k];
+      if (k === -1) {
+        k = letter.length;
+        letter.push(c); first.push(-1); next.push(first[node]); parent.push(node);
+        depth.push(depth[node] + 1); end.push(0); budget.push(0); hit.push(0);
+        first[node] = k;
+      }
+      node = k;
+    }
+    end[node] = 1;
+    budget[node] = Math.max(budget[node], budgetOf(w));
+    if (match && match(w)) hit[node] = 1;
+  }
+  const n = letter.length;
+  const subDepth = new Int32Array(n), subBudget = new Float64Array(n), subHit = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    subDepth[i] = end[i] ? depth[i] : 0;
+    subBudget[i] = budget[i];
+    subHit[i] = hit[i];
+  }
+  for (let i = n - 1; i > 0; i--) {
+    const p = parent[i];
+    if (subDepth[i] > subDepth[p]) subDepth[p] = subDepth[i];
+    if (subBudget[i] > subBudget[p]) subBudget[p] = subBudget[i];
+    if (subHit[i]) subHit[p] = 1;
+  }
+  return {
+    letter: Int32Array.from(letter), first: Int32Array.from(first), next: Int32Array.from(next),
+    depth: Int32Array.from(depth), end: Uint8Array.from(end), budget: Float64Array.from(budget),
+    hit: Uint8Array.from(hit), subDepth, subBudget, subHit,
+  };
+}
+
+// score(cnt, n) -> the goal's value for a rack (cnt: 26 counts, n tiles).
+function makeScorer(t, goal, minLen, maxWords) {
+  const { letter, first, next, depth, end, budget, hit, subDepth, subBudget, subHit } = t;
+
+  function longest(node, cnt, best) {
+    if (end[node] && depth[node] > best) best = depth[node];
+    for (let k = first[node]; k !== -1; k = next[k]) {
+      const c = letter[k];
+      if (cnt[c] && subDepth[k] > best) { cnt[c]--; best = longest(k, cnt, best); cnt[c]++; }
+    }
+    return best;
+  }
+  function bestBudget(node, cnt, best) {
+    if (end[node] && budget[node] > best) best = budget[node];
+    for (let k = first[node]; k !== -1; k = next[k]) {
+      const c = letter[k];
+      if (cnt[c] && subBudget[k] > best) { cnt[c]--; best = bestBudget(k, cnt, best); cnt[c]++; }
+    }
+    return best;
+  }
+  function matches(node, cnt) {
+    if (hit[node]) return true;
+    for (let k = first[node]; k !== -1; k = next[k]) {
+      const c = letter[k];
+      if (cnt[c] && subHit[k]) {
+        cnt[c]--;
+        const h = matches(k, cnt);
+        cnt[c]++;
+        if (h) return true;
+      }
+    }
+    return false;
+  }
+  // Can n tiles be used up by at most `left` words?
+  // Can n tiles be used up by at most `left` words of at most maxLen letters?
+  // Words are taken longest first, so this word has at least n / left letters
+  // and the words after it are no longer than it.
+  function split(cnt, n, left, maxLen) {
+    if (n === 0) return true;
+    if (left === 0 || n < minLen || n > left * maxLen) return false;
+    return walk(0, cnt, n, left, Math.max(minLen, Math.ceil(n / left)), maxLen);
+  }
+  function walk(node, cnt, n, left, need, maxLen) {
+    const d = depth[node];
+    if (end[node] && d >= need) {
+      const rest = n - d;
+      if (rest === 0 || (left > 1 && split(cnt, rest, left - 1, d))) return true;
+    }
+    if (d >= maxLen) return false;
+    for (let k = first[node]; k !== -1; k = next[k]) {
+      const c = letter[k];
+      if (cnt[c] && subDepth[k] >= need) {
+        cnt[c]--;
+        const h = walk(k, cnt, n, left, need, maxLen);
+        cnt[c]++;
+        if (h) return true;
+      }
+    }
+    return false;
+  }
+  if (goal === "longest") return (cnt) => longest(0, cnt, 0);
+  if (goal === "budget") return (cnt) => bestBudget(0, cnt, 0);
+  if (goal === "filter") return (cnt) => (matches(0, cnt) ? 1 : 0);
+  return (cnt, n) => (split(cnt, n, maxWords, n) ? 1 : 0);
+}
+
+// x rounded half up to `places` decimals, the same in anagrammar.py.
+export function fmtFixed(x, places) {
+  const scale = 10 ** places;
+  const n = Math.floor(Math.abs(x) * scale + 0.5);
+  const sign = x < 0 && n ? "-" : "";
+  return `${sign}${Math.floor(n / scale)}.${String(n % scale).padStart(places, "0")}`;
+}
+
+// A total over trials as the goal's figure: chance goals in percent (1 place).
+function rerollText(goal, total, trials, signed = false) {
+  let s = CHANCE_GOALS.has(goal) ? fmtFixed(total * 100 / trials, 1) : fmtFixed(total / trials, 2);
+  if (signed && !s.startsWith("-") && /[1-9]/.test(s)) s = "+" + s;
+  return s;
+}
+
+const keyOf = (cnt) => {
+  let s = "";
+  for (let i = 0; i < 26; i++) if (cnt[i]) s += String.fromCharCode(A + i).repeat(cnt[i]);
+  return s;
+};
+const lettersOf = (key) => counts(key);
+const minus = (a, b) => { let s = ""; for (let i = 0; i < 26; i++) if (a[i] > b[i]) s += String.fromCharCode(A + i).repeat(a[i] - b[i]); return s; };
+
+let trieCache = null;
+
+// The search as a generator: yields progress numbers (0 to 1) as it goes and
+// returns the result. See rerollJob for the result's shape.
+function* rerollSteps(words, opts) {
+  const o = { ...DEFAULTS, ...opts, multi: false, letters: opts.letters ?? "", reroll: opts.reroll ?? "" };
+  const p = prepare(o);
+  const { game, match, kindOk } = p;
+  const rack = cleanLetters(o.reroll);
+  if (!rack) throw new UsageError("reroll-empty", "--reroll: give the rack's letters, e.g. --reroll aeiqrtx");
+  const trials = o.trials;
+  if (!(trials >= 1)) throw new UsageError("trials", "--trials must be 1 or more.");
+  const full = counts(rack);
+  // opts.pinned: rack positions the user pinned; otherwise opts.keep letters.
+  const pinnedAt = Array.isArray(o.pinned) ? new Set(o.pinned.filter((i) => i >= 0 && i < rack.length)) : null;
+  const pins = pinnedAt ? [...pinnedAt].sort((a, b) => a - b).map((i) => rack[i]).join("") : cleanLetters(o.keep);
+  const pinned = counts(pins);
+  for (let i = 0; i < 26; i++) {
+    if (pinned[i] > full[i]) throw new UsageError("keep", `--keep: ${pins} isn't part of the rack ${rack}.`);
+  }
+  const goal = o.goal || "longest";
+  if (!Object.prototype.hasOwnProperty.call(GOALS, goal)) {
+    throw new UsageError("goal", "--goal: use longest, every, budget or filter.");
+  }
+  if ((goal === "budget" || goal === "filter") && !game) {
+    throw new UsageError("goal-needs-game", `--goal ${goal} needs the game's data (--game).`);
+  }
+  if (goal === "filter" && !match && !kindOk) {
+    throw new UsageError("goal-filter", "--goal filter needs --has, --where or --kinds.");
+  }
+  const odds = o.odds ? (o.odds.weights ? o.odds : parseOdds(o.odds)) : null;
+  const seed = o.seed;
+  const n = rack.length;
+
+  // The trie depends on the word list, --min, --kinds and, for filter, the filter.
+  const tkey = JSON.stringify([o.min, goal === "filter" ? [o.has, o.where] : null, o.kinds,
+    goal === "budget" || goal === "filter"]);
+  let trie;
+  if (trieCache && trieCache.words === words && trieCache.game === game && trieCache.key === tkey) {
+    trie = trieCache.trie;
+  } else {
+    const list = kindOk ? words.filter(kindOk) : words;
+    const budgetOf = (w) => (game && game.has(w) ? Number(game.get(w).budget) : 0);
+    // --kinds has already narrowed the list, so with no --has/--where every word matches.
+    const m = goal === "filter" ? (match || (() => true)) : null;
+    trie = buildTrie(list, o.min, budgetOf, m);
+    trieCache = { words, game, key: tkey, trie };
+  }
+  const score = makeScorer(trie, goal, o.min, o.maxWords);
+  const draw = makeDrawer(odds);
+  const vowels = odds && odds.rule ? odds.vowels : new Array(26).fill(false);
+
+  const memo = new Map();
+  const value = (cnt) => {
+    const key = keyOf(cnt);
+    let v = memo.get(key);
+    if (v === undefined) { v = score(cnt, n); memo.set(key, v); }
+    return v;
+  };
+  const sets = new Map(); // keep key -> [total, order evaluated]
+  let free = 0;
+  for (let i = 0; i < 26; i++) free += full[i] - pinned[i];
+  const estimate = (1 + (free * (free + 1)) / 2 + n) * trials;
+  let work = 0;
+
+  function* evaluate(keep) {
+    const key = keyOf(keep);
+    if (sets.has(key)) return sets.get(key)[0];
+    const rng = mulberry32(seed);
+    let kv = 0, kn = 0;
+    for (let i = 0; i < 26; i++) { kn += keep[i]; if (vowels[i]) kv += keep[i]; }
+    let total = 0;
+    const cnt = new Int32Array(26);
+    for (let t = 0; t < trials; t++) {
+      cnt.set(keep);
+      let hv = kv, hn = kn;
+      for (let d = kn; d < n; d++) {
+        const c = draw(rng, hv, hn);
+        cnt[c]++;
+        hn++;
+        if (vowels[c]) hv++;
+      }
+      total += value(cnt);
+      work++;
+      if ((t & 15) === 15) yield Math.min(work / estimate, 0.99);
+    }
+    sets.set(key, [total, sets.size]);
+    return total;
+  }
+  const better = (a, b) => {
+    const ta = sets.get(a), tb = sets.get(b);
+    if (ta[0] !== tb[0]) return ta[0] > tb[0];
+    if (a.length !== b.length) return a.length > b.length;
+    return ta[1] < tb[1];
+  };
+  const without = (cnt, i) => { const c = Int32Array.from(cnt); c[i]--; return c; };
+  const withOne = (cnt, i) => { const c = Int32Array.from(cnt); c[i]++; return c; };
+  const canDrop = (cnt) => cnt.some((m, i) => m > pinned[i]);
+
+  let cur = Int32Array.from(full);
+  yield* evaluate(cur);
+  let best = keyOf(cur);
+  while (canDrop(cur)) {
+    let step = null;
+    for (let i = 0; i < 26; i++) {
+      if (cur[i] > pinned[i]) {
+        const k = without(cur, i);
+        const t = yield* evaluate(k);
+        if (step === null || t > step[0]) step = [t, k];
+      }
+    }
+    cur = step[1];
+    const key = keyOf(cur);
+    if (better(key, best)) best = key;
+  }
+  // Single-letter swaps from the best set while one strictly helps.
+  for (let it = 0; it < n; it++) {
+    const c0 = lettersOf(best);
+    let top = best;
+    for (let i = 0; i < 26; i++) {
+      if (!full[i]) continue;
+      const moves = [];
+      if (c0[i] > pinned[i]) moves.push(without(c0, i));
+      if (c0[i] < full[i]) moves.push(withOne(c0, i));
+      for (const k of moves) {
+        yield* evaluate(k);
+        const key = keyOf(k);
+        if (sets.get(key)[0] > sets.get(top)[0]) top = key;
+      }
+    }
+    if (top === best) break;
+    best = top;
+  }
+
+  // Per tile, in rack order. score: what keeping that tile adds to the goal,
+  // given the rest of the best set. Pinned tiles are kept first.
+  const keep = lettersOf(best);
+  const bestTotal = sets.get(best)[0];
+  const keptAt = new Array(n).fill(false), pinAt = new Array(n).fill(false);
+  const used = new Int32Array(26), pinUsed = new Int32Array(26);
+  if (pinnedAt) {
+    for (const i of pinnedAt) { const c = rack.charCodeAt(i) - A; pinAt[i] = true; keptAt[i] = true; used[c]++; }
+  } else {
+    for (let i = 0; i < n; i++) {
+      const c = rack.charCodeAt(i) - A;
+      if (pinUsed[c] < pinned[c]) { pinUsed[c]++; pinAt[i] = true; keptAt[i] = true; used[c]++; }
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    const c = rack.charCodeAt(i) - A;
+    if (!keptAt[i] && used[c] < keep[c]) { keptAt[i] = true; used[c]++; }
+  }
+  const tiles = [];
+  for (let i = 0; i < n; i++) {
+    const c = rack.charCodeAt(i) - A;
+    const diff = keptAt[i]
+      ? bestTotal - (yield* evaluate(without(keep, c)))
+      : (yield* evaluate(withOne(keep, c))) - bestTotal;
+    tiles.push({ letter: rack[i], keep: keptAt[i], pinned: pinAt[i], score: diff / trials,
+      text: rerollText(goal, diff, trials, true) });
+  }
+
+  const nowTotal = sets.get(keyOf(full))[0];
+  const asSet = (key) => {
+    const [total] = sets.get(key);
+    return { keep: key, reroll: minus(full, lettersOf(key)), total, value: total / trials,
+      text: rerollText(goal, total, trials), best: key === best, now: key === keyOf(full) };
+  };
+  // Sets tried only to score a pinned tile are left out of the list.
+  const holdsPins = (key) => { const c = lettersOf(key); return pinned.every((m, i) => c[i] >= m); };
+  const ranked = [...sets.keys()].filter(holdsPins).sort((a, b) => {
+    const ta = sets.get(a), tb = sets.get(b);
+    return (tb[0] - ta[0]) || (b.length - a.length) || (ta[1] - tb[1]);
+  });
+  return {
+    rack, pins, goal, goalLabel: GOALS[goal], trials, seed, min: o.min, maxWords: o.maxWords,
+    odds: odds ? "game" : "estimated", oddsLabel: odds ? GAME_ODDS : ESTIMATED,
+    chance: CHANCE_GOALS.has(goal),
+    unit: { longest: " letters", budget: "", every: "%", filter: "%" }[goal],
+    tiles, best: asSet(best), now: asSet(keyOf(full)), nowTotal,
+    sets: ranked.map(asSet),
+  };
+}
+
+// The keep-or-reroll search, run in slices so a worker can stop it.
+// Option errors throw UsageError here, before any work. Then call
+// job.step(ms) until it returns { done: true }; each call works for about
+// ms milliseconds and returns { done, progress (0 to 1) }. job.result holds
+// the result once done (its shape is in reroll's comment).
+export function rerollJob(words, opts) {
+  const gen = rerollSteps(words, opts);
+  const job = { result: null, done: false, progress: 0 };
+  // Run up to the first yield now, so option errors surface at once.
+  let r = gen.next();
+  const settle = () => {
+    if (r.done) { job.done = true; job.result = r.value; job.progress = 1; } else job.progress = r.value;
+  };
+  settle();
+  job.step = (ms = 50) => {
+    const stop = Date.now() + ms;
+    while (!job.done) {
+      r = gen.next();
+      settle();
+      if (Date.now() >= stop) break;
+    }
+    return { done: job.done, progress: job.progress };
+  };
+  return job;
+}
+
+// Run the whole search at once. Returns {
+//   rack, pins (pinned letters), goal, goalLabel, trials, seed, min, maxWords,
+//   odds ("estimated" or "game"), oddsLabel ("Estimated odds (Scrabble tile counts)" or "Game odds"),
+//   chance (true for every and filter: values are fractions, texts percents), unit,
+//   tiles: [{ letter, keep, pinned, score, text }] in rack order (score: what
+//     keeping that tile adds to the expected value; text: signed, formatted),
+//   best, now: { keep, reroll, total, value, text, best, now } (now = keep everything),
+//   sets: every keep set tried that holds the pins, best first, same shape }.
+export function reroll(words, opts) {
+  const job = rerollJob(words, opts);
+  while (!job.done) job.step(1e9);
+  return job.result;
+}
+
+// Text identical to the CLI's stdout for --reroll.
+export function formatReroll(r) {
+  const out = [];
+  const pinNote = r.pins ? `, always keeping ${[...r.pins].join(", ")}` : "";
+  out.push(`Rack: ${r.rack} (${r.rack.length} tiles${pinNote}).`);
+  const rule = r.goal === "every"
+    ? `at most ${r.maxWords} words of at least ${r.min} letters`
+    : `words of at least ${r.min} letters`;
+  out.push(`Goal: ${r.goalLabel} (${rule}).`);
+  out.push(`${r.oddsLabel}. ${r.trials} trials per keep set, seed ${r.seed}.`);
+  out.push("\n--- letters ---");
+  for (const t of r.tiles) {
+    out.push(`${t.letter}  ${pad(t.keep ? "keep" : "reroll", 6)}  ${lpad(t.text, 7)}${t.pinned ? "  pinned" : ""}`);
+  }
+  out.push("");
+  out.push(`Keep ${[...r.best.keep].join(", ") || "nothing"}; reroll ${[...r.best.reroll].join(", ") || "nothing"}.`);
+  const lead = {
+    longest: "Expected longest word", budget: "Expected highest budget",
+    every: "Chance of using every letter", filter: "Chance of a matching word",
+  }[r.goal];
+  out.push(`${lead}: ${r.best.text}${r.unit} after this reroll, ${r.now.text}${r.unit} now.`);
+  const shown = r.sets.slice(0, SETS_SHOWN);
+  out.push(`\n--- keep sets tried (${shown.length} best of ${r.sets.length}) ---`);
+  const width = Math.max(r.rack.length, 6);
+  out.push(`${pad("keep", width)}  ${pad("reroll", width)}  expected`);
+  for (const s of shown) out.push(`${pad(s.keep || "-", width)}  ${pad(s.reroll || "-", width)}  ${lpad(s.text, 8)}`);
   return out.join("\n") + "\n";
 }

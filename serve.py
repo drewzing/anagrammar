@@ -7,6 +7,9 @@ Serves this folder on 127.0.0.1 only. With a game folder (or the
 ANAGRAMMAR_GAME environment variable), GET /local/game.txt returns the merged
 word list, built in memory at start and never written to disk. Without one,
 that URL is a 404 and the page uses words.txt (ENABLE).
+
+GET /local/odds.json returns local/odds.json (the game's letter odds, kept
+out of the repository) when that file exists, and is a 404 otherwise.
 """
 
 import argparse
@@ -23,6 +26,7 @@ from urllib.parse import unquote
 import babble
 
 ROOT = Path(__file__).resolve().parent
+ODDS = ROOT / "local" / "odds.json"
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -78,6 +82,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if self.command == "GET":
                 self.wfile.write(Handler.game_text)
             return
+        if path == "/local/odds.json":
+            try:
+                body = ODDS.read_bytes()
+            except OSError:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if self.command == "GET":
+                self.wfile.write(body)
+            return
         if path.startswith("/local"):
             self.send_error(404)
             return
@@ -113,6 +130,18 @@ def main():
         sys.exit(f"Cannot listen on port {args.port}: {e}")
     print(f"http://127.0.0.1:{args.port}/")
     print(note)
+    if ODDS.is_file():
+        import anagrammar
+        try:
+            data = json.loads(ODDS.read_text(encoding="utf-8"))
+            anagrammar.parse_odds(data)
+        except ValueError as e:
+            print(f"local/odds.json can't be used: {e}")
+        else:
+            print("Keep or reroll: game odds from local/odds.json")
+            if anagrammar.odds_stale(data, args.game):
+                print("  The game has updated since local/odds.json was made, "
+                      "so its odds may be out of date.")
     print("Leave this window open while you use the page. Press Ctrl+C to stop.", flush=True)
     try:
         server.serve_forever()

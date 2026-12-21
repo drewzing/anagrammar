@@ -1221,6 +1221,373 @@
   "out_file": null
  },
  {
+  "name": "reroll longest",
+  "args": [
+   "--reroll",
+   "aeiqrtx",
+   "--trials",
+   "60",
+   "--seed",
+   "1"
+  ],
+  "stdout": "Rack: aeiqrtx (7 tiles).\nGoal: longest word (words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 60 trials per keep set, seed 1.\n\n--- letters ---\na  keep      +0.25\ne  keep      +0.43\ni  reroll    -0.15\nq  reroll    -0.70\nr  keep      +0.90\nt  keep      +0.52\nx  reroll    -0.62\n\nKeep a, e, r, t; reroll i, q, x.\nExpected longest word: 6.27 letters after this reroll, 5.00 letters now.\n\n--- keep sets tried (10 best of 30) ---\nkeep     reroll   expected\naert     iqx          6.27\neirt     aqx          6.17\naeirt    qx           6.12\nert      aiqx         6.02\nairt     eqx          5.90\ner       aiqtx        5.85\nart      eiqx         5.83\net       aiqrx        5.80\naeir     qtx          5.75\naer      iqtx         5.75\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "reroll longest pinned",
+  "args": [
+   "--reroll",
+   "aeiqrtxz",
+   "--keep",
+   "zq",
+   "--trials",
+   "40",
+   "--seed",
+   "7"
+  ],
+  "stdout": "Rack: aeiqrtxz (8 tiles, always keeping z, q).\nGoal: longest word (words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 40 trials per keep set, seed 7.\n\n--- letters ---\na  keep      +0.23\ne  keep      +0.28\ni  keep      +0.18\nq  keep      -0.70  pinned\nr  keep      +0.40\nt  reroll    -0.18\nx  reroll    -0.48\nz  keep      -0.28  pinned\n\nKeep a, e, i, q, r, z; reroll t, x.\nExpected longest word: 5.65 letters after this reroll, 5.00 letters now.\n\n--- keep sets tried (10 best of 22) ---\nkeep      reroll    expected\naeiqrz    tx            5.65\neiqrtz    ax            5.63\naeqrtz    ix            5.60\naeiqrtz   x             5.48\naiqrtz    ex            5.48\naeqrz     itx           5.48\neiqrz     atx           5.43\naiqrz     etx           5.38\naeiqz     rtx           5.25\naeiqtxz   r             5.20\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "reroll every",
+  "args": [
+   "--reroll",
+   "aeilrtxq",
+   "--goal",
+   "every",
+   "--trials",
+   "40",
+   "--seed",
+   "3"
+  ],
+  "stdout": "Rack: aeilrtxq (8 tiles).\nGoal: uses every letter (at most 3 words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 40 trials per keep set, seed 3.\n\n--- letters ---\na  keep       +7.5\ne  keep       +7.5\ni  keep       +5.0\nl  keep       +2.5\nr  keep        0.0\nt  keep       +2.5\nx  reroll     -2.5\nq  reroll    -30.0\n\nKeep a, e, i, l, r, t; reroll q, x.\nChance of using every letter: 100.0% after this reroll, 0.0% now.\n\n--- keep sets tried (10 best of 37) ---\nkeep      reroll    expected\naeilrt    qx           100.0\naeilt     qrx          100.0\neilt      aqrx         100.0\naeilrtx   q             97.5\naeiltx    qr            97.5\naeirt     lqx           97.5\naeilr     qtx           97.5\nailt      eqrx          97.5\naelt      iqrx          97.5\naelrt     iqx           95.0\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "reroll every max 2 min 4",
+  "args": [
+   "--reroll",
+   "eesttrn",
+   "--goal",
+   "every",
+   "--max-words",
+   "2",
+   "--min",
+   "4",
+   "--trials",
+   "40",
+   "--seed",
+   "11"
+  ],
+  "stdout": "Rack: eesttrn (7 tiles).\nGoal: uses every letter (at most 2 words of at least 4 letters).\nEstimated odds (Scrabble tile counts). 40 trials per keep set, seed 11.\n\n--- letters ---\ne  keep      +62.5\ne  keep      +62.5\ns  keep      +75.0\nt  keep      +12.5\nt  keep      +12.5\nr  keep      +72.5\nn  keep      +15.0\n\nKeep e, e, n, r, s, t, t; reroll nothing.\nChance of using every letter: 100.0% after this reroll, 100.0% now.\n\n--- keep sets tried (10 best of 25) ---\nkeep     reroll   expected\neenrstt  -           100.0\neenrst   t            87.5\neerstt   n            85.0\neerst    nt           57.5\nenrst    et           50.0\nerst     ent          47.5\neenst    rt           42.5\neenrs    tt           40.0\nenrstt   e            37.5\neenrt    st           37.5\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "reroll duplicates",
+  "args": [
+   "--reroll",
+   "eeeeoo",
+   "--keep",
+   "e",
+   "--trials",
+   "40",
+   "--seed",
+   "2"
+  ],
+  "stdout": "Rack: eeeeoo (6 tiles, always keeping e).\nGoal: longest word (words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 40 trials per keep set, seed 2.\n\n--- letters ---\ne  keep      +0.10  pinned\ne  reroll    -0.23\ne  reroll    -0.23\ne  reroll    -0.23\no  reroll    -0.23\no  reroll    -0.23\n\nKeep e; reroll e, e, e, o, o.\nExpected longest word: 4.68 letters after this reroll, 0.00 letters now.\n\n--- keep sets tried (10 best of 10) ---\nkeep    reroll  expected\ne       eeeoo       4.68\neo      eeeo        4.45\nee      eeoo        4.45\neoo     eee         3.85\neeo     eeo         3.80\neeoo    ee          3.10\neeeo    eo          2.98\neeeoo   e           1.98\neeeeo   o           1.75\neeeeoo  -           0.00\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "reroll default seed",
+  "args": [
+   "--reroll",
+   "qzxv",
+   "--trials",
+   "30"
+  ],
+  "stdout": "Rack: qzxv (4 tiles).\nGoal: longest word (words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 30 trials per keep set, seed 1.\n\n--- letters ---\nq  reroll    -1.20\nz  reroll    -0.87\nx  reroll    -0.80\nv  reroll    -0.47\n\nKeep nothing; reroll q, v, x, z.\nExpected longest word: 2.80 letters after this reroll, 0.00 letters now.\n\n--- keep sets tried (10 best of 13) ---\nkeep    reroll  expected\n-       qvxz        2.80\nv       qxz         2.33\nx       qvz         2.00\nz       qvx         1.93\nvx      qz          1.60\nq       vxz         1.60\nvxz     q           1.20\nvz      qx          1.10\nxz      qv          1.00\nqvx     z           0.90\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "reroll keep all pinned",
+  "args": [
+   "--reroll",
+   "tea",
+   "--keep",
+   "eat",
+   "--trials",
+   "10"
+  ],
+  "stdout": "Rack: tea (3 tiles, always keeping e, a, t).\nGoal: longest word (words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 10 trials per keep set, seed 1.\n\n--- letters ---\nt  keep      +1.80  pinned\ne  keep      +0.90  pinned\na  keep      +0.60  pinned\n\nKeep a, e, t; reroll nothing.\nExpected longest word: 3.00 letters after this reroll, 3.00 letters now.\n\n--- keep sets tried (1 best of 1) ---\nkeep    reroll  expected\naet     -           3.00\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "reroll game longest",
+  "args": [
+   "--reroll",
+   "listnox",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--trials",
+   "40",
+   "--seed",
+   "5"
+  ],
+  "stdout": "Rack: listnox (7 tiles).\nGoal: longest word (words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 40 trials per keep set, seed 5.\n\n--- letters ---\nl  keep      +0.80\ni  keep      +0.85\ns  keep      +0.78\nt  keep      +1.00\nn  keep      +0.20\no  keep      +0.43\nx  reroll    -0.25\n\nKeep i, l, n, o, s, t; reroll x.\nExpected longest word: 5.25 letters after this reroll, 5.00 letters now.\n\n--- keep sets tried (10 best of 29) ---\nkeep     reroll   expected\nilnost   x            5.25\nilost    nx           5.05\nilostx   n            5.03\nilnostx  -            5.00\nilnst    ox           4.83\nilnstx   o            4.53\nilnot    sx           4.47\ninost    lx           4.45\nlnost    ix           4.40\nilst     nox          4.38\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "reroll game budget",
+  "args": [
+   "--reroll",
+   "listnox",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--goal",
+   "budget",
+   "--trials",
+   "40",
+   "--seed",
+   "5"
+  ],
+  "stdout": "Rack: listnox (7 tiles).\nGoal: highest budget word (words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 40 trials per keep set, seed 5.\n\n--- letters ---\nl  keep      +4.34\ni  keep      +5.55\ns  keep      +4.31\nt  keep     +10.07\nn  keep      +0.10\no  keep      +7.68\nx  reroll    -1.98\n\nKeep i, l, n, o, s, t; reroll x.\nExpected highest budget: 40.98 after this reroll, 39.00 now.\n\n--- keep sets tried (10 best of 29) ---\nkeep     reroll   expected\nilnost   x           40.98\nilost    nx          40.88\nilostx   n           40.30\nilnostx  -           39.00\nilnot    sx          36.67\ninost    lx          36.64\ninostx   l           36.07\nilnotx   s           35.99\nlnost    ix          35.43\nilst     nox         35.41\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "reroll game filter has",
+  "args": [
+   "--reroll",
+   "lisnqx",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--goal",
+   "filter",
+   "--has",
+   "burn aura",
+   "--trials",
+   "40",
+   "--seed",
+   "9"
+  ],
+  "stdout": "Rack: lisnqx (6 tiles).\nGoal: attribute target (words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 40 trials per keep set, seed 9.\n\n--- letters ---\nl  reroll     -2.5\ni  keep      +22.5\ns  reroll     -2.5\nn  keep      +17.5\nq  reroll     -2.5\nx  keep       +2.5\n\nKeep i, n, x; reroll l, q, s.\nChance of a matching word: 25.0% after this reroll, 0.0% now.\n\n--- keep sets tried (10 best of 23) ---\nkeep    reroll  expected\ninx     lqs         25.0\nins     lqx         25.0\ninsx    lq          22.5\ninqx    ls          22.5\ninqs    lx          22.5\nilnx    qs          22.5\nin      lqsx        22.5\ninqsx   l           10.0\nilnsx   q           10.0\nilnqx   s           10.0\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "reroll game filter kinds",
+  "args": [
+   "--reroll",
+   "lisnqx",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--goal",
+   "filter",
+   "--kinds",
+   "harvester",
+   "--trials",
+   "40",
+   "--seed",
+   "9"
+  ],
+  "stdout": "Rack: lisnqx (6 tiles).\nGoal: attribute target (words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 40 trials per keep set, seed 9.\n\n--- letters ---\nl  keep      +27.5\ni  keep      +32.5\ns  keep      +15.0\nn  reroll     -2.5\nq  reroll     -7.5\nx  reroll     -7.5\n\nKeep i, l, s; reroll n, q, x.\nChance of a matching word: 42.5% after this reroll, 0.0% now.\n\n--- keep sets tried (10 best of 23) ---\nkeep    reroll  expected\nils     nqx         42.5\nilns    qx          40.0\nilsx    nq          35.0\nilqs    nx          35.0\nil      nqsx        27.5\nilx     nqs         20.0\nilqsx   n           17.5\nilnsx   q           17.5\nilnqs   x           17.5\nis      lnqx        15.0\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "reroll game every kinds",
+  "args": [
+   "--reroll",
+   "lisnetx",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--goal",
+   "every",
+   "--kinds",
+   "tower,mod",
+   "--trials",
+   "40",
+   "--seed",
+   "4"
+  ],
+  "stdout": "Rack: lisnetx (7 tiles).\nGoal: uses every letter (at most 3 words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 40 trials per keep set, seed 4.\n\n--- letters ---\nl  keep       +7.5\ni  keep       +5.0\ns  keep      +10.0\nn  keep      +12.5\ne  keep      +12.5\nt  keep      +10.0\nx  reroll    -15.0\n\nKeep e, i, l, n, s, t; reroll x.\nChance of using every letter: 15.0% after this reroll, 0.0% now.\n\n--- keep sets tried (10 best of 29) ---\nkeep     reroll   expected\neilnst   x            15.0\nelnst    ix           10.0\neinst    lx            7.5\neilnt    sx            5.0\neilns    tx            5.0\nilnst    ex            2.5\neilst    nx            2.5\neilnstx  -             0.0\nilnstx   e             0.0\nelnstx   i             0.0\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "reroll odds file",
+  "args": [
+   "--reroll",
+   "aeiqrtx",
+   "--odds",
+   "tests/fixtures/odds_invented.json",
+   "--trials",
+   "60",
+   "--seed",
+   "1"
+  ],
+  "stdout": "Rack: aeiqrtx (7 tiles).\nGoal: longest word (words of at least 3 letters).\nGame odds. 60 trials per keep set, seed 1.\n\n--- letters ---\na  keep      +0.08\ne  keep      +0.38\ni  keep      +0.03\nq  reroll    -0.65\nr  keep      +0.60\nt  keep      +0.22\nx  reroll    -0.73\n\nKeep a, e, i, r, t; reroll q, x.\nExpected longest word: 6.13 letters after this reroll, 5.00 letters now.\n\n--- keep sets tried (10 best of 29) ---\nkeep     reroll   expected\naeirt    qx           6.13\nert      aiqx         6.12\naert     iqx          6.10\neirt     aqx          6.05\naeir     qtx          5.92\nrt       aeiqx        5.92\naer      iqtx         5.83\nart      eiqx         5.77\nairt     eqx          5.75\ner       aiqtx        5.75\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "reroll odds file game",
+  "args": [
+   "--reroll",
+   "listnox",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--goal",
+   "budget",
+   "--odds",
+   "tests/fixtures/odds_invented.json",
+   "--trials",
+   "40",
+   "--seed",
+   "5"
+  ],
+  "stdout": "Rack: listnox (7 tiles).\nGoal: highest budget word (words of at least 3 letters).\nGame odds. 40 trials per keep set, seed 5.\n\n--- letters ---\nl  keep     +11.61\ni  keep      +4.94\ns  keep     +14.04\nt  keep      +9.12\nn  reroll    -0.79\no  keep      +3.83\nx  reroll    -0.94\n\nKeep i, l, o, s, t; reroll n, x.\nExpected highest budget: 40.23 after this reroll, 39.00 now.\n\n--- keep sets tried (10 best of 29) ---\nkeep     reroll   expected\nilost    nx          40.23\nilnost   x           39.44\nilostx   n           39.29\nilnostx  -           39.00\ninost    lx          36.64\nilst     nox         36.41\nilnot    sx          36.10\ninostx   l           35.64\nilnotx   s           35.48\nlost     inx         35.30\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "err reroll letters",
+  "args": [
+   "abc",
+   "--reroll",
+   "abc"
+  ],
+  "stdout": "",
+  "stderr": "Give LETTERS or --reroll RACK, not both.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err reroll lookup",
+  "args": [
+   "--reroll",
+   "abc",
+   "--lookup",
+   "x"
+  ],
+  "stdout": "",
+  "stderr": "--reroll can't be used with --lookup.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err reroll multi",
+  "args": [
+   "--reroll",
+   "abc",
+   "--multi"
+  ],
+  "stdout": "",
+  "stderr": "--reroll can't be used with --multi.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err reroll empty",
+  "args": [
+   "--reroll",
+   "12"
+  ],
+  "stdout": "",
+  "stderr": "--reroll: give the rack's letters, e.g. --reroll aeiqrtx\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err reroll trials",
+  "args": [
+   "--reroll",
+   "abc",
+   "--trials",
+   "0"
+  ],
+  "stdout": "",
+  "stderr": "--trials must be 1 or more.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err reroll keep",
+  "args": [
+   "--reroll",
+   "abc",
+   "--keep",
+   "zz"
+  ],
+  "stdout": "",
+  "stderr": "--keep: zz isn't part of the rack abc.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err reroll budget no game",
+  "args": [
+   "--reroll",
+   "abc",
+   "--goal",
+   "budget"
+  ],
+  "stdout": "",
+  "stderr": "--goal budget needs the game's data (--game).\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err reroll filter no game",
+  "args": [
+   "--reroll",
+   "abc",
+   "--goal",
+   "filter"
+  ],
+  "stdout": "",
+  "stderr": "--goal filter needs the game's data (--game).\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err reroll filter no filter",
+  "args": [
+   "--reroll",
+   "abc",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--goal",
+   "filter"
+  ],
+  "stdout": "",
+  "stderr": "--goal filter needs --has, --where or --kinds.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
   "name": "err attrs no game",
   "args": [
    "listenpot",

@@ -17,6 +17,8 @@ POOL = "aelrstnodcipmughb"
 # Invented game data in the game's file layout (no real game data in this repo).
 GAME = "tests/fixtures/fake_game"
 G = ["--game", GAME]
+# An odds file with invented numbers, to test the vowel-rule code path.
+ODDS = "tests/fixtures/odds_invented.json"
 
 CASES = [
     ("single", [POOL]),
@@ -136,6 +138,40 @@ CASES = [
                                      "--attrs", "--order-by", "budget:desc"]),
     ("game multi out", ["listenpot", *G, "--multi", "--out", "OUT"]),
     ("game multi none", ["zzq", *G, "--multi"]),
+    # Keep or reroll (estimated odds; ODDS is an invented odds file).
+    ("reroll longest", ["--reroll", "aeiqrtx", "--trials", "60", "--seed", "1"]),
+    ("reroll longest pinned", ["--reroll", "aeiqrtxz", "--keep", "zq", "--trials", "40",
+                               "--seed", "7"]),
+    ("reroll every", ["--reroll", "aeilrtxq", "--goal", "every", "--trials", "40",
+                      "--seed", "3"]),
+    ("reroll every max 2 min 4", ["--reroll", "eesttrn", "--goal", "every", "--max-words", "2",
+                                  "--min", "4", "--trials", "40", "--seed", "11"]),
+    ("reroll duplicates", ["--reroll", "eeeeoo", "--keep", "e", "--trials", "40",
+                           "--seed", "2"]),
+    ("reroll default seed", ["--reroll", "qzxv", "--trials", "30"]),
+    ("reroll keep all pinned", ["--reroll", "tea", "--keep", "eat", "--trials", "10"]),
+    ("reroll game longest", ["--reroll", "listnox", *G, "--trials", "40", "--seed", "5"]),
+    ("reroll game budget", ["--reroll", "listnox", *G, "--goal", "budget", "--trials", "40",
+                            "--seed", "5"]),
+    ("reroll game filter has", ["--reroll", "lisnqx", *G, "--goal", "filter",
+                                "--has", "burn aura", "--trials", "40", "--seed", "9"]),
+    ("reroll game filter kinds", ["--reroll", "lisnqx", *G, "--goal", "filter",
+                                  "--kinds", "harvester", "--trials", "40", "--seed", "9"]),
+    ("reroll game every kinds", ["--reroll", "lisnetx", *G, "--goal", "every",
+                                 "--kinds", "tower,mod", "--trials", "40", "--seed", "4"]),
+    ("reroll odds file", ["--reroll", "aeiqrtx", "--odds", ODDS, "--trials", "60",
+                          "--seed", "1"]),
+    ("reroll odds file game", ["--reroll", "listnox", *G, "--goal", "budget",
+                               "--odds", ODDS, "--trials", "40", "--seed", "5"]),
+    ("err reroll letters", ["abc", "--reroll", "abc"]),
+    ("err reroll lookup", ["--reroll", "abc", "--lookup", "x"]),
+    ("err reroll multi", ["--reroll", "abc", "--multi"]),
+    ("err reroll empty", ["--reroll", "12"]),
+    ("err reroll trials", ["--reroll", "abc", "--trials", "0"]),
+    ("err reroll keep", ["--reroll", "abc", "--keep", "zz"]),
+    ("err reroll budget no game", ["--reroll", "abc", "--goal", "budget"]),
+    ("err reroll filter no game", ["--reroll", "abc", "--goal", "filter"]),
+    ("err reroll filter no filter", ["--reroll", "abc", *G, "--goal", "filter"]),
     # Usage errors.
     ("err attrs no game", ["listenpot", "--attrs"]),
     ("err group kind no game", ["listenpot", "--group-by", "kind"]),
@@ -167,7 +203,10 @@ def run(args):
         out_path = Path(tmp) / "out.txt"
         args = [str(out_path) if a == "OUT" else a for a in args]
         # Run from the repo root, and never pick up the user's own game folder.
+        # Reroll cases use Scrabble tile counts unless they name an --odds file,
+        # even when local/odds.json exists.
         env = {k: v for k, v in os.environ.items() if k != "ANAGRAMMAR_GAME"}
+        env["ANAGRAMMAR_ODDS"] = "none"
         p = subprocess.run([sys.executable, str(CLI), *args], cwd=ROOT, env=env,
                            capture_output=True, text=True, encoding="utf-8")
         out_file = (out_path.read_text(encoding="utf-8")

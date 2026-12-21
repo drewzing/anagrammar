@@ -39,7 +39,7 @@ def test_letters_or_lookup_required():
     """With neither LETTERS nor --lookup, argparse reports the usage error."""
     got = run([])
     assert got["code"] == 2
-    assert "give LETTERS, or --lookup PATTERN" in got["stderr"]
+    assert "give LETTERS, --lookup PATTERN or --reroll RACK" in got["stderr"]
 
 
 def test_old_names_are_aliases():

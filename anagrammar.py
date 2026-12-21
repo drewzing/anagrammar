@@ -57,6 +57,8 @@ Default: words.txt next to this script. Good free lists on GitHub:
 """
 
 import argparse
+import json
+import math
 import os
 import re
 import sys
@@ -600,6 +602,439 @@ def multi_mode(args, letters, pool, words, game):
     print_extras(game, show, extra_fits)
 
 
+# ---------------------------------------------------------------- keep or reroll
+#
+# A reroll replaces every rack tile except the kept ones, drawing the new
+# tiles one at a time; the rack keeps its size. Draws use Scrabble tile counts
+# (98 tiles, no blanks) unless an odds file is given. An odds file (local/,
+# never committed) can hold the game's own weights and vowel rule.
+
+GOALS = {"longest": "longest word", "every": "uses every letter",
+         "budget": "highest budget word", "filter": "attribute target"}
+CHANCE_GOALS = {"every", "filter"}
+# Scrabble tile counts a-z, without the two blanks: 98 tiles.
+TILE_COUNTS = [9, 2, 2, 4, 12, 2, 3, 2, 9, 1, 1, 4, 2, 6, 8, 2, 1, 6, 4, 6, 4, 2, 2, 1, 2, 1]
+ESTIMATED = "Estimated odds (Scrabble tile counts)"
+GAME_ODDS = "Game odds"
+RULE_KEYS = ("empty_share", "target", "base", "slope", "min", "max")
+DEFAULT_TRIALS = 200
+SETS_SHOWN = 10
+MASK = 0xFFFFFFFF
+
+
+def mulberry32(seed):
+    """The mulberry32 PRNG: returns a function giving the next uint32.
+    web/engine.js has the same generator, so a seed gives the same draws."""
+    state = [seed & MASK]
+
+    def nxt():
+        a = state[0] = (state[0] + 0x6D2B79F5) & MASK
+        t = ((a ^ (a >> 15)) * (a | 1)) & MASK
+        t = ((t + (((t ^ (t >> 7)) * (t | 61)) & MASK)) & MASK) ^ t
+        return (t ^ (t >> 14)) & MASK
+    return nxt
+
+
+def parse_odds(data):
+    """An odds file's JSON (a dict) -> {weights: 26 ints, vowels: 26 bools,
+    rule: {RULE_KEYS...} or None}. Raises ValueError when malformed."""
+    if not isinstance(data, dict):
+        raise ValueError("expected a JSON object")
+    given = data.get("weights") or {}
+    weights = []
+    for i in range(26):
+        w = given.get(chr(A + i), TILE_COUNTS[i])
+        if not isinstance(w, int) or isinstance(w, bool) or w < 0:
+            raise ValueError(f"weight for {chr(A + i)} must be a whole number")
+        weights.append(w)
+    rule = data.get("vowel_rule")
+    vowels = set(letters_only((rule or {}).get("vowels", "aeiou")))
+    if rule is not None:
+        out = {}
+        for k in RULE_KEYS:
+            v = rule.get(k)
+            if not isinstance(v, (int, float)) or isinstance(v, bool):
+                raise ValueError(f"vowel_rule.{k} must be a number")
+            out[k] = float(v)
+        rule = out
+        for pool in (True, False):
+            if not any(weights[i] for i in range(26) if (chr(A + i) in vowels) == pool):
+                raise ValueError("the vowel rule needs vowels and consonants with weight")
+    if not sum(weights):
+        raise ValueError("weights are all 0")
+    return {"weights": weights, "vowels": [chr(A + i) in vowels for i in range(26)],
+            "rule": rule}
+
+
+def read_odds(path):
+    """Read an odds file. Returns (odds, file data)."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        return parse_odds(data), data
+    except (OSError, ValueError) as e:
+        sys.exit(f"Couldn't read the odds file {path}: {e}")
+
+
+def odds_stale(data, game_dir):
+    """True when the odds file names a game code hash and the installed game's
+    code no longer matches it (the game has updated since)."""
+    want = data.get("sha256")
+    if not want or not game_dir:
+        return False
+    import hashlib
+    try:
+        dll = babble.find_assets(game_dir).parent / "Managed" / data.get("source", "Assembly-CSharp.dll")
+        return hashlib.sha256(dll.read_bytes()).hexdigest() != want.lower()
+    except OSError:
+        return False
+
+
+def make_drawer(odds):
+    """draw(rng, held_vowels, held_tiles) -> letter index 0-25.
+    Without odds: one pick weighted by tile count. With a vowel rule: the
+    chance of a vowel comes from the vowel share of the tiles held (kept and
+    already drawn), clamped; then a weighted pick within vowels or consonants."""
+    weights = odds["weights"] if odds else TILE_COUNTS
+
+    def table(idx):
+        cum, tot = [], 0
+        for i in idx:
+            tot += weights[i]
+            cum.append((tot, i))
+        return cum, tot
+
+    def pick(rng, cum, tot):
+        x = (rng() * tot) >> 32
+        for c, i in cum:
+            if x < c:
+                return i
+
+    every, total = table(range(26))
+    rule = odds and odds["rule"]
+    if not rule:
+        return lambda rng, hv, hn: pick(rng, every, total)
+    vow = table([i for i in range(26) if odds["vowels"][i]])
+    con = table([i for i in range(26) if not odds["vowels"][i]])
+
+    def draw(rng, hv, hn):
+        r = hv / hn if hn else rule["empty_share"]
+        p = min(max(rule["base"] + rule["slope"] * (rule["target"] - r), rule["min"]), rule["max"])
+        return pick(rng, *(vow if rng() / 4294967296 < p else con))
+    return draw
+
+
+class Node:
+    __slots__ = ("kids", "end", "budget", "match", "depth", "sub_depth", "sub_budget", "sub_match")
+
+    def __init__(self, depth):
+        self.kids = {}
+        self.end = False
+        self.budget = 0.0
+        self.match = False
+        self.depth = depth
+        self.sub_depth = 0
+        self.sub_budget = 0.0
+        self.sub_match = False
+
+
+def build_trie(words, min_len, budget_of, match):
+    """Words keyed by their sorted letters; each node keeps the best value in
+    its subtree so the searches can prune."""
+    root = Node(0)
+    for w in words:
+        if not w.isalpha() or len(w) < min_len:
+            continue
+        node = root
+        for ch in sorted(w):
+            c = ord(ch) - A
+            nxt = node.kids.get(c)
+            if nxt is None:
+                nxt = node.kids[c] = Node(node.depth + 1)
+            node = nxt
+        node.end = True
+        node.budget = max(node.budget, budget_of(w))
+        node.match = node.match or (match is not None and match(w))
+
+    def fill(node):
+        node.sub_depth = node.depth if node.end else 0
+        node.sub_budget = node.budget
+        node.sub_match = node.match
+        for k in node.kids.values():
+            fill(k)
+            node.sub_depth = max(node.sub_depth, k.sub_depth)
+            node.sub_budget = max(node.sub_budget, k.sub_budget)
+            node.sub_match = node.sub_match or k.sub_match
+    sys.setrecursionlimit(max(sys.getrecursionlimit(), 2000))
+    fill(root)
+    return root
+
+
+def make_scorer(root, goal, min_len, max_words):
+    """score(cnt, n) -> the goal's value for a rack (cnt: 26 counts, n tiles)."""
+    def longest(node, cnt, best):
+        if node.end and node.depth > best:
+            best = node.depth
+        for c, k in node.kids.items():
+            if cnt[c] and k.sub_depth > best:
+                cnt[c] -= 1
+                best = longest(k, cnt, best)
+                cnt[c] += 1
+        return best
+
+    def budget(node, cnt, best):
+        if node.end and node.budget > best:
+            best = node.budget
+        for c, k in node.kids.items():
+            if cnt[c] and k.sub_budget > best:
+                cnt[c] -= 1
+                best = budget(k, cnt, best)
+                cnt[c] += 1
+        return best
+
+    def matches(node, cnt):
+        if node.match:
+            return True
+        for c, k in node.kids.items():
+            if cnt[c] and k.sub_match:
+                cnt[c] -= 1
+                hit = matches(k, cnt)
+                cnt[c] += 1
+                if hit:
+                    return True
+        return False
+
+    def split(cnt, n, left, max_len):
+        """Can n tiles be used up by at most `left` words of at most max_len
+        letters? Words are taken longest first, so this word has at least
+        n / left letters and the words after it are no longer than it."""
+        if n == 0:
+            return True
+        if left == 0 or n < min_len or n > left * max_len:
+            return False
+        return walk(root, cnt, n, left, max(min_len, -(-n // left)), max_len)
+
+    def walk(node, cnt, n, left, need, max_len):
+        d = node.depth
+        if node.end and d >= need:
+            rest = n - d
+            if rest == 0 or (left > 1 and split(cnt, rest, left - 1, d)):
+                return True
+        if d >= max_len:
+            return False
+        for c, k in node.kids.items():
+            if cnt[c] and k.sub_depth >= need:
+                cnt[c] -= 1
+                hit = walk(k, cnt, n, left, need, max_len)
+                cnt[c] += 1
+                if hit:
+                    return True
+        return False
+
+    if goal == "longest":
+        return lambda cnt, n: longest(root, cnt, 0)
+    if goal == "budget":
+        return lambda cnt, n: budget(root, cnt, 0.0)
+    if goal == "filter":
+        return lambda cnt, n: 1 if matches(root, cnt) else 0
+    return lambda cnt, n: 1 if split(cnt, n, max_words, n) else 0
+
+
+def fmt_fixed(x, places):
+    """x rounded half up to `places` decimals, the same in web/engine.js."""
+    scale = 10 ** places
+    n = math.floor(abs(x) * scale + 0.5)
+    sign = "-" if x < 0 and n else ""
+    whole, frac = divmod(n, scale)
+    return f"{sign}{whole}.{frac:0{places}d}"
+
+
+def reroll_plan(rack, pins, goal, trials, seed, scorer, drawer, vowels, tick=None):
+    """Find the keep set with the best expected goal value.
+
+    rack: the rack's letters; pins: letters always kept (a sub-multiset).
+    Every keep set is scored with the same seed (common random numbers), so
+    differences between sets come from the keep choice, not the luck of the draw.
+    Search: from keeping everything, drop the one letter that helps most, down
+    to the pins (greedy, not every subset); then take single-letter swaps that
+    still help. Returns (sets, best key, now total, tiles): sets maps a keep
+    key (sorted letters) to [total over trials, order evaluated]; tiles is
+    (letter, keep, pinned, score) per rack tile."""
+    n = len(rack)
+    full = Counter(rack)
+    pinned = Counter(pins)
+    memo = {}
+    sets = {}
+
+    def value(cnt):
+        key = "".join(chr(A + i) * cnt[i] for i in range(26) if cnt[i])
+        v = memo.get(key)
+        if v is None:
+            v = memo[key] = scorer(cnt, n)
+        return v
+
+    def evaluate(keep):
+        key = "".join(sorted(keep.elements()))
+        if key in sets:
+            return sets[key][0]
+        rng = mulberry32(seed)
+        base = [0] * 26
+        for ch, m in keep.items():
+            base[ord(ch) - A] = m
+        kv = sum(m for ch, m in keep.items() if vowels[ord(ch) - A])
+        kn = sum(keep.values())
+        total = 0.0 if goal == "budget" else 0
+        for _ in range(trials):
+            cnt = base[:]
+            hv, hn = kv, kn
+            for _ in range(n - kn):
+                c = drawer(rng, hv, hn)
+                cnt[c] += 1
+                hn += 1
+                if vowels[c]:
+                    hv += 1
+            total += value(cnt)
+        sets[key] = [total, len(sets)]
+        if tick:
+            tick(len(sets))
+        return total
+
+    def better(a, b):
+        """Is keep key a better than b: higher total, then more kept, then found first."""
+        ta, tb = sets[a], sets[b]
+        return (ta[0], len(a), -ta[1]) > (tb[0], len(b), -tb[1])
+
+    cur = Counter(full)
+    evaluate(cur)
+    best = "".join(sorted(cur.elements()))
+    while any(cur[ch] > pinned[ch] for ch in cur):
+        step = None
+        for ch in sorted(cur):
+            if cur[ch] > pinned[ch]:
+                k = cur - Counter(ch)
+                t = evaluate(k)
+                if step is None or t > step[0]:
+                    step = (t, k)
+        cur = step[1]
+        key = "".join(sorted(cur.elements()))
+        if better(key, best):
+            best = key
+    # Single-letter swaps from the best set while one strictly helps.
+    for _ in range(n):
+        cur = Counter(best)
+        moves = []
+        for ch in sorted(full):
+            if cur[ch] > pinned[ch]:
+                moves.append(cur - Counter(ch))
+            if cur[ch] < full[ch]:
+                moves.append(cur + Counter(ch))
+        top = best
+        for k in moves:
+            evaluate(k)
+            key = "".join(sorted(k.elements()))
+            if sets[key][0] > sets[top][0]:
+                top = key
+        if top == best:
+            break
+        best = top
+
+    # Per tile, in rack order: (letter, keep, pinned, score). The score is what
+    # keeping that tile adds to the goal's total, given the rest of the best set.
+    keep = Counter(best)
+    tiles = []
+    used, pin_used = Counter(), Counter()
+    for ch in rack:
+        is_pin = pin_used[ch] < pinned[ch]
+        if is_pin:
+            pin_used[ch] += 1
+        kept = used[ch] < keep[ch]
+        if kept:
+            used[ch] += 1
+            diff = sets[best][0] - evaluate(keep - Counter(ch))
+        else:
+            diff = evaluate(keep + Counter(ch)) - sets[best][0]
+        tiles.append((ch, kept, is_pin, diff))
+    return sets, best, sets["".join(sorted(rack))][0], tiles
+
+
+def reroll_mode(args, words, game, odds, odds_label):
+    rack = letters_only(args.reroll)
+    if not rack:
+        sys.exit("--reroll: give the rack's letters, e.g. --reroll aeiqrtx")
+    if args.trials < 1:
+        sys.exit("--trials must be 1 or more.")
+    pins = letters_only(args.keep)
+    if Counter(pins) - Counter(rack):
+        sys.exit(f"--keep: {pins} isn't part of the rack {rack}.")
+    goal = args.goal
+    if goal in ("budget", "filter") and not game:
+        sys.exit(f"--goal {goal} needs the game's data (--game).")
+    if goal == "filter" and args.match is None and args.kind_ok is None:
+        sys.exit("--goal filter needs --has, --where or --kinds.")
+
+    def budget_of(w):
+        return float(game[w]["budget"]) if w in game else 0.0
+    # --kinds has already narrowed the word list, so with no --has/--where
+    # every word left matches.
+    match = (args.match or (lambda w: True)) if goal == "filter" else None
+    root = build_trie(words, args.min, budget_of, match)
+    scorer = make_scorer(root, goal, args.min, args.max_words)
+    drawer = make_drawer(odds)
+    vowels = odds["vowels"] if odds and odds["rule"] else [False] * 26
+    sets, best, now, tiles = reroll_plan(rack, pins, goal, args.trials, args.seed,
+                                         scorer, drawer, vowels)
+    print(format_reroll(rack, pins, goal, args, odds_label, sets, best, now, tiles))
+
+
+def reroll_text(goal, total, trials, signed=False):
+    """A total over trials as the goal's figure: chance goals in percent (1 place)."""
+    if goal in CHANCE_GOALS:
+        s = fmt_fixed(total * 100 / trials, 1)
+    else:
+        s = fmt_fixed(total / trials, 2)
+    if signed and not s.startswith("-") and s.strip("0.") != "":
+        s = "+" + s
+    return s
+
+
+def format_reroll(rack, pins, goal, args, odds_label, sets, best, now, tiles):
+    T = args.trials
+    out = []
+    pin_note = f", always keeping {', '.join(pins)}" if pins else ""
+    out.append(f"Rack: {rack} ({len(rack)} tiles{pin_note}).")
+    if goal == "every":
+        rule = f"at most {args.max_words} words of at least {args.min} letters"
+    else:
+        rule = f"words of at least {args.min} letters"
+    out.append(f"Goal: {GOALS[goal]} ({rule}).")
+    out.append(f"{odds_label}. {T} trials per keep set, seed {args.seed}.")
+    out.append("\n--- letters ---")
+    for ch, kept, pinned, diff in tiles:
+        choice = "keep" if kept else "reroll"
+        note = "  pinned" if pinned else ""
+        out.append(f"{ch}  {choice:<6}  {reroll_text(goal, diff, T, True):>7}{note}")
+    keep = Counter(best)
+    rerolled = "".join(sorted((Counter(rack) - keep).elements()))
+    kept = "".join(sorted(keep.elements()))
+    out.append("")
+    out.append(f"Keep {', '.join(kept) or 'nothing'}; reroll {', '.join(rerolled) or 'nothing'}.")
+    unit = {"longest": " letters", "budget": "", "every": "%", "filter": "%"}[goal]
+    lead = {"longest": "Expected longest word", "budget": "Expected highest budget",
+            "every": "Chance of using every letter", "filter": "Chance of a matching word"}[goal]
+    out.append(f"{lead}: {reroll_text(goal, sets[best][0], T)}{unit} after this reroll, "
+               f"{reroll_text(goal, now, T)}{unit} now.")
+    # Sets tried only to score a pinned tile are left out of the list.
+    ranked = sorted((k for k in sets if not Counter(pins) - Counter(k)),
+                    key=lambda k: (-sets[k][0], -len(k), sets[k][1]))
+    shown = ranked[:SETS_SHOWN]
+    out.append(f"\n--- keep sets tried ({len(shown)} best of {len(ranked)}) ---")
+    width = max(len(rack), 6)
+    out.append(f"{'keep':<{width}}  {'reroll':<{width}}  expected")
+    for k in shown:
+        r = "".join(sorted((Counter(rack) - Counter(k)).elements()))
+        out.append(f"{k or '-':<{width}}  {r or '-':<{width}}  {reroll_text(goal, sets[k][0], T):>8}")
+    return "\n".join(out)
+
+
 def main():
     p = argparse.ArgumentParser(description="Find words or multi-word combos from given letters.")
     p.add_argument("letters", nargs="?", default=None,
@@ -655,16 +1090,40 @@ def main():
                    help="multi mode: how many combos to print (default 10)")
     p.add_argument("--out", default="",
                    help="multi mode: save every combo to this file")
+    p.add_argument("--reroll", default=None, metavar="RACK",
+                   help="keep or reroll: which rack tiles to keep before a reroll; "
+                        "no LETTERS needed")
+    p.add_argument("--keep", default="",
+                   help="reroll: letters always kept (pinned)")
+    p.add_argument("--goal", default="longest", choices=list(GOALS),
+                   help="reroll: longest (default), every (uses every letter, "
+                        "with --max-words and --min), budget (best word's budget) "
+                        "or filter (a word matching --has/--where/--kinds); "
+                        "budget and filter need game data")
+    p.add_argument("--trials", type=int, default=DEFAULT_TRIALS,
+                   help=f"reroll: simulated rerolls per keep set (default {DEFAULT_TRIALS})")
+    p.add_argument("--seed", type=int, default=1, help="reroll: random seed (default 1)")
+    p.add_argument("--odds", default="",
+                   help="reroll: letter odds file (default local/odds.json when "
+                        "present, or the ANAGRAMMAR_ODDS environment variable; "
+                        "none means Scrabble tile counts)")
     args = p.parse_args()
     if args.multi and args.top < 1:
         sys.exit("--top must be 1 or more.")
-    if args.lookup is not None:
+    if args.reroll is not None:
+        if args.letters is not None:
+            sys.exit("Give LETTERS or --reroll RACK, not both.")
+        if args.lookup is not None:
+            sys.exit("--reroll can't be used with --lookup.")
+        if args.multi:
+            sys.exit("--reroll can't be used with --multi.")
+    elif args.lookup is not None:
         if args.letters is not None:
             sys.exit("Give LETTERS or --lookup PATTERN, not both.")
         if args.multi:
             sys.exit("--lookup can't be used with --multi.")
     elif args.letters is None:
-        p.error("give LETTERS, or --lookup PATTERN")
+        p.error("give LETTERS, --lookup PATTERN or --reroll RACK")
 
     letters = letters_only(args.letters or "")
     pool = Counter(letters)
@@ -725,6 +1184,20 @@ def main():
 
     if args.lookup is not None:
         lookup_mode(args, words, game)
+        return
+    if args.reroll is not None:
+        odds_path = args.odds or os.environ.get("ANAGRAMMAR_ODDS", "")
+        if not odds_path:
+            local = Path(__file__).with_name("local") / "odds.json"
+            odds_path = str(local) if local.is_file() else "none"
+        odds, label = None, ESTIMATED
+        if odds_path != "none":
+            odds, data = read_odds(odds_path)
+            label = GAME_ODDS
+            if odds_stale(data, game_dir):
+                print("Game odds: the game has updated since the odds file was made, "
+                      "so its odds may be out of date.", file=sys.stderr)
+        reroll_mode(args, words, game, odds, label)
         return
     if ignored:
         print(req_warning(ignored, pool), file=sys.stderr)

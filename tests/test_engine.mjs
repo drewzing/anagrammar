@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import {
   parseWords, parseGame, checkArrange, singleWords, formatSingle, multiSearch,
   multiTop, formatMulti, multiAll, formatWrote, lookup, formatLookup, UsageError,
+  reroll, formatReroll, parseOdds,
 } from "../web/engine.js";
 
 const root = new URL("../", import.meta.url);
@@ -35,6 +36,12 @@ function parseArgs(args) {
       case "--group-by": o.group = next(); break;
       case "--order-by": o.order = next(); break;
       case "--kinds": o.kinds = next(); break;
+      case "--reroll": o.reroll = next(); break;
+      case "--keep": o.keep = next(); break;
+      case "--goal": o.goal = next(); break;
+      case "--trials": o.trials = +next(); break;
+      case "--seed": o.seed = +next(); break;
+      case "--odds": o.oddsFile = next(); break;
       case "--lookup":
         if (args[i + 1] !== undefined && !args[i + 1].startsWith("-")) o.lookup = next();
         else o.lookup = "";
@@ -73,6 +80,12 @@ function run(opts) {
     opts = { ...opts, game };
     // The CLI prints the --req warning to stderr before the results.
     const err = (r) => (r.warning ? r.warning + "\n" : "");
+    if (opts.reroll !== undefined) {
+      // make_cases runs the CLI with ANAGRAMMAR_ODDS=none: estimated odds
+      // unless --odds names a file.
+      if (opts.oddsFile) opts.odds = parseOdds(readFileSync(new URL(opts.oddsFile, root), "utf8"));
+      return { stdout: formatReroll(reroll(list, opts)), stderr: "", code: 0, out_file: null };
+    }
     if (opts.lookup !== undefined) return { stdout: formatLookup(lookup(list, opts)), stderr: "", code: 0, out_file: null };
     if (!opts.multi) {
       const r = singleWords(list, opts);
