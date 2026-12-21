@@ -1,145 +1,110 @@
-import { cleanLetters, resolveInput } from "./engine.js";
+import { cleanLetters } from "./engine.js";
 
 const $ = (id) => document.getElementById(id);
-const form = $("form");
 const statusEl = $("status");
 const out = $("out");
 const results = $("results");
+const rhead = $("rhead");
+const pop = $("pop");
 
 const ERROR_ICON = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const WARN_ICON = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 1.5L15 14H1L8 1.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><line x1="8" y1="6" x2="8" y2="9.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="12" r="0.75" fill="currentColor"/></svg>';
+const INFO_ICON = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.5"/><line x1="8" y1="7" x2="8" y2="11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="4.7" r="0.9" fill="currentColor"/></svg>';
 const CHEV = '<svg class="chev" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const ARROW = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13V3M4 7L8 3L12 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const DOWN = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ARROW = '<svg class="arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13V3M4 7L8 3L12 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const REMOVE = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const PIN = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8.5L6.5 12L13 4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 let worker = null;
 let wordCount = 0;
 let source = "enable"; // "game" when the local server supplies the game's list
 let attrNames = [];
-let kinds = [];
+let kinds = []; // the game's kinds, in KIND_ORDER
+let kindsOn = new Set(); // kinds the Kind checklist shows
+let loadedText = "Loading the word list…";
 let nextId = 1;
-let pending = null; // { id, kind, opts } for a search, { id, arrange: true } to re-sort
-let shown = null; // the result on screen, with the arrangement it was made with
-let openGroups = new Map(); // fold key -> open, kept across re-renders of one search
+let pending = null; // { id, kind, opts, key } for a search; arrange: true to re-sort; more: true
+let tab = "solve";
+let filterVersion = 0; // bumps on every filter edit; a view made with an older one is stale
+let openKeys = new Map(); // combo disclosure key -> open, kept across re-renders of one search
+
+// The result on screen for each kind of search, so tabs and modes keep theirs.
+// { data, key, opts, filters, limit } or { status, error } for a message only.
+const views = { single: null, multi: null, lookup: null, reroll: null };
 
 // ---------------------------------------------------------------- arrange state
 
+const LOW_FIRST = new Set(["word", "rank"]);
 const GROUPS = {
-  single: [["length", "Length"], ["kind", "Kind", true], ["first", "First letter"], ["none", "None"]],
-  multi: [["words", "Words"], ["left", "Letters left"], ["none", "None"]],
+  single: [["length", "length"], ["kind", "kind", true], ["first", "first letter"], ["none", "nothing"]],
+  multi: [["left", "letters left"], ["words", "number of words"], ["none", "nothing"]],
 };
+GROUPS.lookup = GROUPS.single;
 const ORDERS = {
-  single: [["word", "Word"], ["length", "Length"], ["budget", "Budget", true], ["sc", "Sc"]],
-  multi: [["rank", "Rank"], ["word", "Word"], ["budget", "Budget", true], ["sc", "Sc"], ["longest", "Longest word"]],
+  single: [["word", "word"], ["length", "length"], ["budget", "budget", true], ["sc", "Scrabble score"]],
+  multi: [["rank", "rank"], ["word", "word"], ["budget", "budget", true], ["sc", "Scrabble score"], ["longest", "longest word"]],
 };
-// Arrange settings per search mode, kept for the session.
+ORDERS.lookup = ORDERS.single;
+// Arrange settings per kind of search, kept for the session (the engine's defaults).
 const arrangement = {
   single: { group: "length", o1: "word", d1: false, o2: "", d2: false },
-  multi: { group: "words", o1: "rank", d1: false, o2: "", d2: false },
+  multi: { group: "left", o1: "rank", d1: false, o2: "", d2: false },
+  lookup: { group: "length", o1: "word", d1: false, o2: "", d2: false },
 };
 
 function orderText(a) {
-  const part = (f, d) => f + (d ? ":desc" : "");
+  const part = (f, d) => f + (d ? ":desc" : ":asc");
   return part(a.o1, a.d1) + (a.o2 ? "," + part(a.o2, a.d2) : "");
 }
 
-function dirLabels(field) {
-  if (field === "word") return ["A to Z", "Z to A"];
-  if (field === "rank") return ["Best first", "Best last"];
-  return ["Low first", "High first"];
-}
-
-function fillSelect(select, items, value) {
-  select.textContent = "";
-  for (const [v, label, gameOnly] of items) {
-    if (gameOnly && source !== "game") continue;
-    select.append(new Option(label, v, false, v === value));
-  }
-}
-
-function fillOrder(select, m, value, withNothing) {
-  fillSelect(select, (withNothing ? [["", "Nothing"]] : []).concat(ORDERS[m]), value);
-  if (source === "game" && attrNames.length) {
-    const g = document.createElement("optgroup");
-    g.label = "Attributes";
-    for (const n of attrNames) g.append(new Option(n, n, false, n === value));
-    select.append(g);
-  }
-}
-
-function fillDir(select, field, desc) {
-  select.textContent = "";
-  if (!field) {
-    select.append(new Option("—", ""));
-    select.disabled = true;
-    return;
-  }
-  select.disabled = false;
-  const [up, down] = dirLabels(field);
-  select.append(new Option(up, "asc", false, !desc), new Option(down, "desc", false, desc));
-}
-
-function syncArrange() {
-  const a = arrangement[mode()];
-  fillSelect($("group"), GROUPS[mode()], a.group);
-  fillOrder($("order1"), mode(), a.o1, false);
-  fillOrder($("order2"), mode(), a.o2, true);
-  fillDir($("dir1"), a.o1, a.d1);
-  fillDir($("dir2"), a.o2, a.d2);
-  syncNote();
-}
-
-function readArrange() {
-  const a = arrangement[mode()];
-  a.group = $("group").value;
-  a.o1 = $("order1").value;
-  a.o2 = $("order2").value;
-  a.d1 = $("dir1").value === "desc";
-  a.d2 = $("dir2").value === "desc";
-  fillDir($("dir1"), a.o1, a.d1);
-  fillDir($("dir2"), a.o2, a.d2);
-}
-
-// "Sorting applies to the combos shown" when a capped multi search is re-sorted.
-function syncNote() {
-  const a = arrangement[mode()];
-  $("view-note").hidden = !(shown && shown.data.kind === "multi" && shown.data.capped && a.o1 !== "rank");
-}
-
-function arrangeKey(m) {
-  const a = arrangement[m];
+function arrangeKey(k) {
+  const a = arrangement[k];
   return `${a.group}|${orderText(a)}`;
 }
 
-// Re-sort the results on screen. A search still running picks this up when it ends.
-function rearrange() {
-  clearFieldErrors();
-  readArrange();
-  syncNote();
-  if (pending || !shown || shown.data.kind !== mode()) return;
-  if (shown.key === arrangeKey(mode())) return;
-  sendArrange();
+// [ascending label, descending label]
+function dirLabels(field) {
+  if (field === "word") return ["A to Z", "Z to A"];
+  if (field === "rank") return ["best first", "best last"];
+  return ["low first", "high first"];
 }
 
-function sendArrange() {
-  const a = arrangement[mode()];
-  pending = { id: nextId++, arrange: true, key: arrangeKey(mode()) };
-  worker.postMessage({ type: "arrange", id: pending.id, group: a.group, order: orderText(a) });
+const usable = (item) => !item[2] || source === "game";
+const groupLabel = (k, g) => (GROUPS[k].find(([v]) => v === g) || [g, g])[1];
+function fieldLabel(k, f) {
+  const hit = ORDERS[k].find(([v]) => v === f);
+  return hit ? hit[1] : f;
 }
+const sortText = (k, f, d) => `${fieldLabel(k, f)}, ${dirLabels(f)[d ? 1 : 0]}`;
 
-// A details-table header: sort by that column, or flip it if it already leads.
-function sortBy(field) {
-  const a = arrangement[mode()];
+// A column header: sort by it, or flip it if it already leads.
+function sortBy(k, field) {
+  const a = arrangement[k];
   if (a.o1 === field) {
     a.d1 = !a.d1;
   } else {
     a.o2 = a.o1;
     a.d2 = a.d1;
     a.o1 = field;
-    a.d1 = field !== "word";
+    a.d1 = !LOW_FIRST.has(field);
   }
   if (a.o2 === a.o1) { a.o2 = ""; a.d2 = false; }
-  syncArrange();
-  rearrange();
+  rearrange(k);
+}
+
+// Re-sort the results on screen. A search still running picks this up when it ends.
+function rearrange(k) {
+  const v = views[k];
+  render();
+  if (pending || !v || !v.data || v.key === arrangeKey(k)) return;
+  sendArrange(k);
+}
+
+function sendArrange(k) {
+  const a = arrangement[k];
+  pending = { id: nextId++, kind: k, arrange: true, key: arrangeKey(k) };
+  worker.postMessage({ type: "arrange", kind: k, id: pending.id, group: a.group, order: orderText(a) });
 }
 
 // ---------------------------------------------------------------- filters
@@ -148,6 +113,11 @@ const CONDITIONS = [["has", "has it"], ["=", "="], ["!=", "≠"], [">", ">"], ["
 const TEXT_FIELDS = ["kind"];
 const BUILT_IN = ["kind", "budget", "length", "sc"];
 let filterSeq = 0;
+
+function fillSelect(select, items, value) {
+  select.textContent = "";
+  for (const [v, label] of items) select.append(new Option(label, v, false, v === value));
+}
 
 function addFilter() {
   const n = ++filterSeq;
@@ -172,7 +142,7 @@ function addFilter() {
     const rows = [...$("filter-rows").children];
     const next = rows[rows.indexOf(row) + 1] || rows[rows.indexOf(row) - 1];
     row.remove();
-    countChanged();
+    filtersChanged();
     (next ? next.querySelector("select") : $("add-filter")).focus();
   });
   row.append(field, cond, value, remove);
@@ -181,7 +151,7 @@ function addFilter() {
   cond.querySelector("select").addEventListener("change", () => syncFilter(row, true));
   $("filter-rows").append(row);
   syncFilter(row);
-  countChanged();
+  filtersChanged();
   fieldSel.focus();
 }
 
@@ -270,6 +240,25 @@ function readFilters() {
   return { has, where };
 }
 
+const filterCount = () => (source === "game" ? $("filter-rows").children.length : 0);
+
+// Any filter edit: results made with the old filters say so and offer Search again.
+function filtersChanged() {
+  filterVersion++;
+  countChanged();
+  syncHeadTools();
+}
+
+// The one Filter fieldset lives in the active tab's card, or in the results' Filter menu.
+function homeFilters() {
+  const home = document.querySelector(`.filter-home[data-home="${tab}"]`);
+  if (home && $("filters").parentElement !== home) home.append($("filters"));
+  $("filter-help").textContent = {
+    multi: "Keep combos where at least one word matches every filter.",
+    reroll: "Count a word only when it matches every filter.",
+  }[activeKind()] || "Keep words that match every filter.";
+}
+
 // ---------------------------------------------------------------- worker
 
 function startWorker() {
@@ -278,9 +267,15 @@ function startWorker() {
   worker.onerror = () => showError("The search stopped with an error. Reload the page and try again.");
 }
 
-function mode() {
-  return form.querySelector('input[name="mode"]:checked').value;
+function restart() {
+  worker.terminate();
+  pending = null;
+  startWorker();
 }
+
+const mode = () => document.querySelector('input[name="mode"]:checked').value;
+const activeKind = () => (tab === "solve" ? mode() : tab);
+const formOf = (t) => $(`form-${t}`);
 
 function num(id, fallback) {
   const v = parseInt($(id).value, 10);
@@ -291,34 +286,51 @@ function clamp(v, low, high) {
   return Math.min(high, Math.max(low, v));
 }
 
-function readOpts() {
-  const a = arrangement[mode()];
+function kindsOpt() {
+  return source === "game" && kindsOn.size < kinds.length ? [...kindsOn] : "";
+}
+
+function readOpts(k) {
+  const a = arrangement[k];
+  const base = { group: a.group, order: orderText(a), kinds: kindsOpt() };
+  if (k === "lookup") return { ...base, lookup: $("pattern").value };
   return {
+    ...base,
     letters: $("letters").value,
     min: clamp(num("min", 3), 1, 15),
     blanks: clamp(num("blanks", 0), 0, 5),
-    // Must contain letters is a single-words option; it is hidden in multi mode.
-    req: mode() === "single" ? $("req").value : "",
+    // Must contain letters is a single-word option; it is hidden in multi mode.
+    req: k === "single" ? $("req").value : "",
     maxWords: clamp(num("maxWords", 3), 1, 8),
     include: $("include").value,
     starts: $("starts").value,
     near: num("near", 0),
     top: num("top", 25),
-    group: a.group,
-    order: orderText(a),
   };
 }
 
-function setStatus(text) {
-  statusEl.className = "status";
-  statusEl.textContent = text;
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+const plural = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
+
+// A message in place of results, for the kind of search it belongs to.
+function setView(k, status, error = false) {
+  views[k] = { status, error };
+  if (k === activeKind()) render();
 }
 
 function showError(text) {
-  statusEl.className = "status error";
-  statusEl.innerHTML = `${ERROR_ICON}<span></span>`;
-  statusEl.lastChild.textContent = text;
   setBusy(false);
+  setView(activeKind(), text, true);
 }
 
 // An error that belongs to one field shows under that field and is read with it.
@@ -332,7 +344,7 @@ function fieldError(id, text) {
   msg.lastChild.textContent = text;
   const row = input.closest(".filter-row");
   if (row) row.append(msg);
-  else input.closest(".field").insertBefore(msg, input.closest(".field").querySelector(".tiles"));
+  else input.closest(".field").insertBefore(msg, input.closest(".field").querySelector(".tiles, .rack"));
   input.setAttribute("aria-invalid", "true");
   input.setAttribute("aria-describedby", [input.getAttribute("aria-describedby"), msg.id].filter(Boolean).join(" "));
   input.focus();
@@ -353,84 +365,66 @@ function clearFieldErrors() {
 
 // On a narrow screen the form fills the view; bring the answer up once it is in.
 function revealResults() {
-  const top = statusEl.getBoundingClientRect().top;
+  const top = results.getBoundingClientRect().top;
   if (top > window.innerHeight * 0.6) {
     const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    statusEl.scrollIntoView({ block: "start", behavior: smooth ? "smooth" : "auto" });
+    results.scrollIntoView({ block: "start", behavior: smooth ? "smooth" : "auto" });
   }
 }
 
 function setBusy(on) {
   results.setAttribute("aria-busy", String(on));
-  $("stop").hidden = !on;
-  $("go").disabled = on || !wordCount;
+  for (const t of ["solve", "lookup", "reroll"]) {
+    formOf(t).querySelector(".stop").hidden = !on || t !== tab;
+    $(`go-${t}`).disabled = on || !wordCount;
+  }
 }
 
-function el(tag, cls, text) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
-}
-
-function esc(s) {
-  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-
-// Pool tiles under the letters field. Letters added by "Must contain" show lighter.
+// Pool tiles under the letters field.
 function renderTiles() {
   const tiles = $("tiles");
   tiles.textContent = "";
-  const base = cleanLetters($("letters").value);
-  const opts = mode() === "single" ? { letters: base, req: $("req").value } : { letters: base };
-  const { letters } = resolveInput(opts);
+  const letters = cleanLetters($("letters").value);
   const counts = {};
   for (const ch of letters) counts[ch] = (counts[ch] || 0) + 1;
-  const baseCounts = {};
-  for (const ch of base) baseCounts[ch] = (baseCounts[ch] || 0) + 1;
   for (const ch of Object.keys(counts).sort()) {
-    const t = el("span", "tile" + (baseCounts[ch] ? "" : " added"), ch);
+    const t = el("span", "tile", ch);
     if (counts[ch] > 1) t.append(el("sub", "", String(counts[ch])));
     tiles.append(t);
   }
   if (letters.length) tiles.append(el("span", "tile-count", `${letters.length} letters`));
 }
 
-function clearResults() {
-  shown = null;
-  openGroups = new Map();
-  out.textContent = "";
-  syncNote();
-}
+// ---------------------------------------------------------------- searching
 
-function run(kind) {
-  const opts = readOpts();
+function run(k = activeKind()) {
   clearFieldErrors();
-  if (!cleanLetters(opts.letters)) {
+  if (k === "reroll") return runReroll();
+  const opts = readOpts(k);
+  if (k !== "lookup" && !cleanLetters(opts.letters)) {
     fieldError("letters", "Type some letters first.");
-    setStatus("");
-    clearResults();
+    views[k] = null;
+    render();
     return;
   }
   const filters = readFilters();
-  if (!filters) {
-    setStatus("");
-    clearResults();
-    return;
-  }
+  if (!filters) return;
   Object.assign(opts, filters);
   if (pending) restart();
-  pending = { id: nextId++, kind, opts, key: arrangeKey(kind) };
+  pending = { id: nextId++, kind: k, opts, key: arrangeKey(k), filters: filterVersion };
+  openKeys = new Map();
   setBusy(true);
-  setStatus("Searching…");
-  clearResults();
-  worker.postMessage({ type: "search", id: pending.id, kind, opts });
+  setView(k, k === "lookup" ? "Looking up…" : "Searching…");
+  worker.postMessage({ type: "search", id: pending.id, kind: k, opts, limit: 500 });
 }
 
-function restart() {
-  worker.terminate();
-  pending = null;
-  startWorker();
+function showMore() {
+  const k = activeKind();
+  const v = views[k];
+  if (pending || !v || !v.data) return;
+  pending = { id: nextId++, kind: k, more: true, key: v.key, limit: v.limit + 500 };
+  setBusy(true);
+  worker.postMessage({ type: "more", kind: k, id: pending.id, limit: pending.limit });
 }
 
 function onMessage({ data }) {
@@ -442,51 +436,70 @@ function onMessage({ data }) {
       source = data.source;
       attrNames = data.attrs;
       kinds = data.kinds;
+      kindsOn = new Set(kinds);
       document.body.dataset.source = source;
-      setStatus(source === "game"
+      loadedText = source === "game"
         ? `${wordCount.toLocaleString()} words loaded from Towers of Babble, plus ${data.held.toLocaleString()} cursed or blocked. Type your letters to start.`
-        : `${wordCount.toLocaleString()} words loaded (ENABLE list). Type your letters to start.`);
-      syncArrange();
+        : `${wordCount.toLocaleString()} words loaded (ENABLE list). Type your letters to start.`;
+      document.querySelector(`input[name="goal"][value="${source === "game" ? "budget" : "longest"}"]`).checked = true;
+      syncGoal();
       countChanged();
+      render();
     }
     setBusy(Boolean(pending));
     return;
   }
   if (data.type === "load-failed") {
-    showError(`Couldn't load the word list (${data.message}). Reload the page to try again.`);
-    $("go").disabled = true;
+    loadedText = `Couldn't load the word list (${data.message}). Reload the page to try again.`;
+    render();
+    statusEl.classList.add("error");
+    for (const t of ["solve", "lookup", "reroll"]) $(`go-${t}`).disabled = true;
     return;
   }
   if (!pending || data.id !== pending.id) return;
+  if (data.type === "progress") {
+    pending.progress = data.done / data.of;
+    if (activeKind() === "reroll") render();
+    return;
+  }
   const job = pending;
   pending = null;
   setBusy(false);
+  const k = job.kind;
 
-  if (data.type === "no-result") return;
+  if (data.type === "no-result") {
+    // The worker was restarted (Stop) and no longer has this search: run it again.
+    if (views[k] && views[k].opts) {
+      views[k] = null;
+      if (k === activeKind()) run(k);
+    }
+    return;
+  }
   if (data.type === "usage") {
     usageError(data, job);
     return;
   }
   if (data.type === "failed") {
-    showError(`The search failed: ${data.message}`);
+    setView(k, `The search failed: ${data.message}`, true);
     return;
   }
-  if (!job.arrange) openGroups = new Map();
-  shown = { data, key: job.key, opts: job.opts || (shown && shown.opts) };
-  render();
-  syncNote();
-  if (!job.arrange) revealResults();
+  const prev = views[k];
+  views[k] = job.arrange || job.more
+    ? { ...prev, data, key: job.key, limit: job.limit || prev.limit }
+    : { data, key: job.key, opts: job.opts, filters: job.filters, limit: 500 };
+  if (k === activeKind()) {
+    render();
+    if (!job.arrange && !job.more) revealResults();
+  }
   // Arrange changed while this was running: apply it now.
-  if (data.kind === mode() && shown.key !== arrangeKey(mode())) sendArrange();
+  if (k !== "reroll" && views[k].key !== arrangeKey(k)) sendArrange(k);
 }
 
 // Usage errors from the engine, shown under the control that caused them.
 function usageError({ code, message }, job) {
-  const where = {
-    "include-unbuildable": "include", "include-max-words": "include",
-    group: "group", order: "order1", "order-direction": "order1", "arrange-needs-game": "order1",
-  };
-  if (!job.arrange) setStatus("");
+  const k = job.kind;
+  if (!job.arrange && !job.more) views[k] = null;
+  render();
   if (code === "top") {
     fieldError("top", "Choose 1 or more combos per section.");
     return;
@@ -498,10 +511,6 @@ function usageError({ code, message }, job) {
       : `“${word}” uses every word slot. Raise Most words per combo, or clear this field.`);
     return;
   }
-  if (where[code]) {
-    fieldError(where[code], message);
-    return;
-  }
   // Filter errors the page's own checks should catch first. The engine's
   // message names the field (and value), which finds the row it came from.
   const filterMsg = filterError(code, message);
@@ -509,7 +518,7 @@ function usageError({ code, message }, job) {
     fieldError(filterMsg.id, filterMsg.text);
     return;
   }
-  showError(message);
+  setView(k, message, true);
 }
 
 // { id, text } for an engine filter error, worded for the page, or null.
@@ -534,177 +543,415 @@ function filterError(code, message) {
 // ---------------------------------------------------------------- rendering
 
 const details = () => source === "game" && $("show-details").checked;
+// A list result with at least one word or combo on screen.
+const listed = (d) => (d.kind === "multi"
+  ? d.done !== null || d.sections.some((s) => s.count)
+  : d.count > 0);
 
+// Draws the active tab's view: status line, header block and results.
 function render() {
-  if (!shown) return;
+  const keep = focusKey();
+  draw();
+  if (keep) {
+    const b = rhead.querySelector(keep);
+    if (b && document.activeElement !== b) b.focus();
+  }
+}
+
+// The header control that has focus, as a selector that finds its rebuilt twin.
+function focusKey() {
+  const f = document.activeElement;
+  if (!f || !rhead.contains(f) || f.tagName !== "BUTTON") return null;
+  if (f.dataset.sort) return `button[data-sort="${CSS.escape(f.dataset.sort)}"]`;
+  if (f.dataset.menu) return `button.${f.classList[0]}[data-menu="${f.dataset.menu}"]`;
+  return null;
+}
+
+function draw() {
+  const k = activeKind();
+  const v = views[k];
   out.textContent = "";
-  if (shown.data.kind === "single") renderSingle(shown.data);
-  else renderMulti(shown.data, shown.opts);
-  renderExtras(shown.data);
-}
+  $("actions").textContent = "";
+  $("actions").hidden = true;
+  for (const w of rhead.querySelectorAll(".warn")) w.remove();
+  statusEl.className = "status";
+  const list = v && v.data && k !== "reroll" && listed(v.data);
+  rhead.classList.toggle("live", Boolean(list));
+  $("rtools").hidden = !list;
+  $("sentence").hidden = !list;
+  $("colhead").hidden = true;
 
-function sortHeader(label, field, cls) {
-  const a = arrangement.single;
-  const sort = a.o1 === field ? ` aria-sort="${a.d1 ? "descending" : "ascending"}"` : "";
-  return `<th role="columnheader" scope="col" class="${cls}"${sort}><button type="button" class="sort" data-sort="${field}">${label} ${ARROW}</button></th>`;
-}
-
-// A details table. sortable: headers set Order by (single-mode results only).
-// Every cell carries its column's class (w, kind, budget, sc, fx), which the
-// narrow layout uses to place header, word and total cells the same way.
-function wordTable(words, info, { sortable = false, total = false } = {}) {
-  const th = (label, col, field) => (sortable && field
-    ? sortHeader(label, field, col)
-    : `<th role="columnheader" scope="col" class="${col}">${label}</th>`);
-  const td = (col, text) => `<td role="cell" class="${col}">${text}</td>`;
-  const head = `<thead role="rowgroup"><tr role="row">${th("Word", "w", "word")}${th("Kind", "kind")}${th("Budget", "budget", "budget")}${th("Sc", "sc", "sc")}${th("Effect", "fx")}</tr></thead>`;
-  let rows = "";
-  let budget = 0, sc = 0;
-  for (const w of words) {
-    const i = info[w];
-    if (!i) {
-      rows += `<tr role="row">${td("w", w)}${td("kind", "")}${td("budget", "")}${td("sc", "")}${td("fx", "Not in the game's list.")}</tr>`;
-      continue;
+  if (!v || !v.data) {
+    if (v && v.error) {
+      statusEl.className = "status error";
+      statusEl.innerHTML = `${ERROR_ICON}<span></span>`;
+      statusEl.lastChild.textContent = v.status;
+    } else {
+      statusEl.textContent = v ? v.status : loadedText;
     }
-    budget += Number(i.budget);
-    sc += i.sc;
-    rows += `<tr role="row">${td("w", w)}${td("kind", esc(i.kind))}${td("budget", esc(i.budget))}${td("sc", i.sc)}${td("fx", esc(i.effect))}</tr>`;
-  }
-  const foot = total
-    ? `<tfoot role="rowgroup"><tr role="row">${td("w", "Total")}${td("kind", "")}${td("budget", Math.round(budget * 10) / 10)}${td("sc", sc)}${td("fx", "")}</tr></tfoot>`
-    : "";
-  const cols = '<colgroup><col class="c-w"><col class="c-kind"><col class="c-budget"><col class="c-sc"><col class="c-fx"></colgroup>';
-  const t = el("table", "wt");
-  t.setAttribute("role", "table");
-  t.innerHTML = cols + head + `<tbody role="rowgroup">${rows}</tbody>` + foot;
-  return t;
-}
-
-function wordFlow(ws) {
-  const box = el("div", "words");
-  box.innerHTML = ws.map((w) => `<span>${w}</span>`).join("");
-  return box;
-}
-
-function wordBlock(ws, info, sortable) {
-  return details() ? wordTable(ws, info, { sortable }) : wordFlow(ws);
-}
-
-function renderSingle({ letters, count, groups, info }) {
-  if (!count) {
-    setStatus(`No words found in ${letters.length} letters. Try a lower Shortest word, a blank tile, or fewer filters.`);
+    if (k === "reroll" && pending && pending.kind === "reroll") out.append(progressBar(pending.progress || 0));
+    syncHeadTools();
+    stickyTop();
+    reanchorPop();
     return;
   }
-  setStatus(`${count.toLocaleString()} words from ${letters.length} letters.`);
-  if (groups.length === 1 && groups[0].heading === null) {
-    out.append(wordBlock(groups[0].words, info, true));
-    return;
+  const d = v.data;
+  if (k === "reroll") {
+    renderReroll(d);
+  } else {
+    if (d.kind === "multi") renderMulti(d, v.opts);
+    else renderWords(d, k);
+    if (d.warning) addWarning(d.warning);
+    if (list) {
+      renderSentence(k, d);
+      renderColhead(k);
+      renderExtras(d);
+    }
   }
-  groups.forEach((g, i) => {
-    const d = el("details", "len");
-    const s = el("summary");
-    s.append(`${g.heading} `, el("small", "", `${g.words.length.toLocaleString()} word${g.words.length === 1 ? "" : "s"}`));
-    d.append(s);
-    const key = String(g.key);
-    const fill = () => {
-      if (d.dataset.filled) return;
-      d.dataset.filled = "1";
-      d.append(wordBlock(g.words, info, true));
-    };
-    const open = openGroups.has(key) ? openGroups.get(key) : i < 3;
-    if (open) { d.open = true; fill(); }
-    d.addEventListener("toggle", () => {
-      openGroups.set(key, d.open);
-      if (d.open) fill();
-    });
-    out.append(d);
-  });
+  syncHeadTools();
+  stickyTop();
+  reanchorPop();
 }
 
-function comboItem(words, left, info) {
-  const li = el("li");
-  const leftTiles = () => {
-    const l = el("span", "left", "left ");
-    for (const ch of left) l.append(el("span", "tile mini", ch));
-    return l;
+function setStatus(text) {
+  statusEl.textContent = text;
+}
+
+// The "!" after the status: a warning whose text shows on hover or focus and is read with it.
+function addWarning(text) {
+  const w = el("span", "warn");
+  const b = el("button", "warn-btn");
+  b.type = "button";
+  b.setAttribute("aria-label", "Warning");
+  b.setAttribute("aria-describedby", "warn-tip");
+  b.innerHTML = WARN_ICON;
+  const tip = el("span", "tip", text);
+  tip.id = "warn-tip";
+  tip.setAttribute("role", "tooltip");
+  w.append(b, tip);
+  b.addEventListener("keydown", (e) => { if (e.key === "Escape") w.classList.add("quiet"); });
+  b.addEventListener("blur", () => w.classList.remove("quiet"));
+  statusEl.after(w);
+}
+
+function action(label, primary, onClick) {
+  const b = el("button", primary ? "primary" : "secondary", label);
+  b.type = "button";
+  b.addEventListener("click", onClick);
+  $("actions").append(b);
+  $("actions").hidden = false;
+}
+
+function switchTo(m) {
+  document.querySelector(`input[name="mode"][value="${m}"]`).checked = true;
+  switchMode();
+}
+
+// Stale results (filters changed since) say so; Filter shows how many are set.
+function syncHeadTools() {
+  const v = views[activeKind()];
+  const stale = Boolean(v && v.data && activeKind() !== "reroll" && v.filters !== filterVersion);
+  $("stale").hidden = !stale;
+  const n = filterCount();
+  $("filter-n").hidden = !n;
+  $("filter-n").textContent = n;
+  $("filter-btn").setAttribute("aria-label", n ? `Filter, ${n} set` : "Filter");
+}
+
+// The sentence under the title: each bold part opens a menu that changes it.
+function renderSentence(k, d) {
+  const a = arrangement[k];
+  const p = $("sentence");
+  p.textContent = "";
+  const clause = (text, menu, label) => {
+    const b = el("button", "clause", text);
+    b.type = "button";
+    b.dataset.menu = menu;
+    b.setAttribute("aria-haspopup", "dialog");
+    b.setAttribute("aria-expanded", "false");
+    b.setAttribute("aria-label", `${label}: ${text}`);
+    return b;
   };
-  if (!details()) {
-    li.textContent = words.join(" ");
-    if (left) li.append(leftTiles());
+  p.append("Group by ", clause(groupLabel(k, a.group), "group", "Group by"), ", sort by ",
+    clause(sortText(k, a.o1, a.d1), "sort1", "Sort by"), ", then by ",
+    clause(a.o2 ? sortText(k, a.o2, a.d2) : "nothing", "sort2", "Then by"), ".");
+  if (source === "game" && kindsOn.size < kinds.length) {
+    const names = kinds.filter((x) => kindsOn.has(x)).map((x) => `${x}s`);
+    p.append(" Showing ", clause(names.join(" and "), "kinds", "Kinds shown"), ".");
+  }
+  if (d.kind === "multi" && d.capped) {
+    p.append(el("span", "note", a.o1 !== "rank"
+      ? " Sorting applies to the combos shown; raise Combos per section to see more."
+      : " More exist: raise Combos per section to see them."));
+  }
+}
+
+// Columns for each kind of list; the same classes lay out the header row and every row.
+function columns(k) {
+  const game = source === "game";
+  if (k === "multi") {
+    return game
+      ? { cls: "g-combos", cols: [["w", "Combo", "word"], ["kind", "Kind", "kinds"], ["budget", "Budget", "budget"], ["fx", "Longest word's effect"]] }
+      : { cls: "e-combos", cols: [["w", "Combo", "word"], ["len", "Longest", "longest"], ["sc", "Scrabble", "sc"]] };
+  }
+  return game
+    ? { cls: "g-words", cols: [["w", "Word", "word"], ["kind", "Kind", "kinds"], ["budget", "Budget", "budget"], ["sc", "Scrabble", "sc"], ["fx", "Effect"]] }
+    : { cls: "e-words", cols: [["w", "Word", "word"], ["len", "Length", "length"], ["sc", "Scrabble", "sc"]] };
+}
+
+function renderColhead(k) {
+  const h = $("colhead");
+  if (source === "game" && !details()) return; // a plain word list has no columns
+  const a = arrangement[k];
+  const { cls, cols } = columns(k);
+  h.className = `colhead ${cls}`;
+  h.textContent = "";
+  for (const [c, label, field] of cols) {
+    const cell = el("div", `c-${c}`);
+    if (field === "kinds") {
+      const b = el("button", "kindbtn");
+      b.type = "button";
+      b.dataset.menu = "kinds";
+      b.setAttribute("aria-haspopup", "dialog");
+      b.setAttribute("aria-expanded", "false");
+      b.innerHTML = `${label} ${DOWN}`;
+      b.setAttribute("aria-label", kindsOn.size < kinds.length ? `Kind: showing ${[...kindsOn].join(", ")}` : "Kind: showing all");
+      cell.append(b);
+    } else if (field) {
+      const lead = a.o1 === field, then = a.o2 === field;
+      const b = el("button", "sort" + (lead ? " sorted" : then ? " then" : ""));
+      b.type = "button";
+      b.dataset.sort = field;
+      const dir = lead ? a.d1 : then ? a.d2 : !LOW_FIRST.has(field);
+      b.innerHTML = `${esc(label)} <span class="${dir ? "down" : "up"}">${ARROW}</span>${then ? '<span class="rank2" aria-hidden="true">2</span>' : ""}`;
+      const name = field === "sc" ? "Scrabble score" : label;
+      if (field === "sc") b.title = "Scrabble score";
+      b.setAttribute("aria-label", lead
+        ? `${name}, sorted ${dirLabels(field)[a.d1 ? 1 : 0]}. Select to reverse.`
+        : then ? `${name}, then by ${dirLabels(field)[a.d2 ? 1 : 0]}. Select to sort by ${name} first.`
+          : `Sort by ${name}`);
+      cell.append(b);
+    } else {
+      cell.textContent = label;
+    }
+    if (["budget", "sc", "len"].includes(c)) cell.classList.add("num");
+    h.append(cell);
+  }
+  h.hidden = false;
+}
+
+// A screen-reader header row for one group's table (the visible one is the sticky header).
+function srHeader(k) {
+  const { cols } = columns(k);
+  const r = el("div", "sr-only");
+  r.setAttribute("role", "row");
+  for (const [, label, field] of cols) {
+    const c = el("span", "", field === "sc" ? "Scrabble score" : label);
+    c.setAttribute("role", "columnheader");
+    r.append(c);
+  }
+  return r;
+}
+
+const cell = (c, html, num) => `<span role="cell" class="c-${c}${num ? " num" : ""}">${html}</span>`;
+
+function wordRow(w, info, cls) {
+  const i = info[w];
+  if (cls === "e-words") {
+    return `<div role="row" class="row ${cls}">${cell("w", w)}${cell("len", w.length, true)}${cell("sc", scOf(w), true)}</div>`;
+  }
+  if (!i) return `<div role="row" class="row ${cls}">${cell("w", w)}${cell("kind", "")}${cell("budget", "", true)}${cell("sc", "", true)}${cell("fx", "Not in the game's list.")}</div>`;
+  return `<div role="row" class="row ${cls}">${cell("w", w)}${cell("kind", esc(i.kind))}${cell("budget", esc(i.budget), true)}${cell("sc", i.sc, true)}${cell("fx", esc(i.effect))}</div>`;
+}
+
+const SC = { a: 1, b: 3, c: 3, d: 2, e: 1, f: 4, g: 2, h: 4, i: 1, j: 8, k: 5, l: 1, m: 3, n: 1, o: 1, p: 3, q: 10, r: 1, s: 1, t: 1, u: 1, v: 4, w: 4, x: 8, y: 4, z: 10 };
+const scOf = (w) => [...w].reduce((s, c) => s + (SC[c] || 0), 0);
+
+// One group of word rows as a table, under a sticky heading.
+function wordGroup(k, heading, words, total, info) {
+  const sec = el("section", "grp");
+  if (heading !== null) {
+    const h = el("h3", "sec-h", `${heading} `);
+    h.append(el("small", "", plural(total, "word")));
+    sec.append(h);
+  }
+  if (source === "game" && !details()) {
+    const box = el("div", "words");
+    box.innerHTML = words.map((w) => `<span>${w}</span>`).join("");
+    sec.append(box);
+    return sec;
+  }
+  const { cls } = columns(k);
+  const t = el("div", "rows");
+  t.setAttribute("role", "table");
+  t.setAttribute("aria-label", heading === null ? "Results" : heading);
+  t.append(srHeader(k));
+  t.insertAdjacentHTML("beforeend", words.map((w) => wordRow(w, info, cls)).join(""));
+  sec.append(t);
+  return sec;
+}
+
+function renderWords(d, k) {
+  const n = d.count;
+  if (!n) {
+    if (k === "lookup") {
+      setStatus(`No words match ${d.pattern || "*"}. Check the pattern, or use fewer filters.`);
+    } else {
+      setStatus(`No words found in ${d.letters.length} letters. Try a lower Shortest word, a blank tile, or fewer filters.`);
+      action("Try Multi word", false, () => switchTo("multi"));
+    }
+    return;
+  }
+  setStatus(k === "lookup"
+    ? `${plural(n, "word")} match ${d.pattern || "*"}.`
+    : `${plural(n, "word")} from ${d.letters.length} letters.`);
+  for (const g of d.groups) out.append(wordGroup(k, g.heading, g.words, g.total, d.info));
+  if (d.shown < n) {
+    const p = el("div", "more-row");
+    p.append(el("p", "help", `Showing ${d.shown.toLocaleString()} of ${n.toLocaleString()}.`));
+    const b = el("button", "secondary", `Show ${Math.min(500, n - d.shown).toLocaleString()} more`);
+    b.type = "button";
+    b.addEventListener("click", showMore);
+    p.append(b);
+    out.append(p);
+  }
+}
+
+// The combo's longest word (ties: higher budget) supplies its kind and effect.
+function longestOf(ws, info) {
+  const b = (w) => (info[w] ? Number(info[w].budget) : -Infinity);
+  return ws.slice().sort((x, y) => y.length - x.length || b(y) - b(x))[0];
+}
+
+function leftTiles(left) {
+  if (!left) return "";
+  return `<span class="left">left ${[...left].map((ch) => `<span class="tile mini">${ch}</span>`).join("")}</span>`;
+}
+
+function comboItem(c, info) {
+  const li = el("li");
+  const words = c.words.join(" ");
+  if (source !== "game") {
+    const longest = Math.max(...c.words.map((w) => w.length));
+    li.innerHTML = `<div role="row" class="row e-combos">${cell("w", `<span class="cw">${words}</span>${leftTiles(c.left)}`)}${cell("len", longest, true)}${cell("sc", c.words.reduce((s, w) => s + scOf(w), 0), true)}</div>`;
     return li;
   }
-  const d = el("details", "combo");
-  const s = el("summary");
-  s.innerHTML = CHEV;
-  s.append(el("span", "", words.join(" ")));
-  if (left) s.append(leftTiles());
+  if (!details()) {
+    li.className = "plain";
+    li.innerHTML = `<span class="cw">${words}</span>${leftTiles(c.left)}`;
+    return li;
+  }
+  const L = longestOf(c.words, info);
+  const i = info[L];
+  const budget = Math.round(c.words.reduce((s, w) => s + (info[w] ? Number(info[w].budget) : 0), 0) * 10) / 10;
+  const d = el("details", "crow");
+  const s = el("summary", "row g-combos");
+  s.innerHTML = cell("w", `${CHEV}<span class="cw">${words}</span>${leftTiles(c.left)}`)
+    + cell("kind", i ? `<span class="sr-only">Kind </span>${esc(i.kind)}` : "")
+    + cell("budget", `<span class="sr-only">Budget </span>${budget}`, true)
+    + cell("fx", i ? `${esc(L)}: ${esc(i.effect)}` : "");
   d.append(s);
-  const key = `c:${words.join(" ")}|${left}`;
+  const key = `${words}|${c.left}`;
   const fill = () => {
     if (d.dataset.filled) return;
     d.dataset.filled = "1";
-    d.append(wordTable(words, info, { total: words.length > 1 }));
+    const t = el("div", "sub rows");
+    t.setAttribute("role", "table");
+    t.setAttribute("aria-label", `Words in ${words}`);
+    t.append(srHeader("single"));
+    t.insertAdjacentHTML("beforeend", c.words.map((w) => wordRow(w, info, "g-words")).join(""));
+    if (c.words.length > 1) {
+      const sc = c.words.reduce((x, w) => x + (info[w] ? info[w].sc : scOf(w)), 0);
+      t.insertAdjacentHTML("beforeend", `<div role="row" class="row g-words total">${cell("w", "Total")}${cell("kind", "")}${cell("budget", budget, true)}${cell("sc", sc, true)}${cell("fx", "")}</div>`);
+    }
+    d.append(t);
   };
-  if (openGroups.get(key)) { d.open = true; fill(); }
+  if (openKeys.get(key)) { d.open = true; fill(); }
   d.addEventListener("toggle", () => {
-    openGroups.set(key, d.open);
+    openKeys.set(key, d.open);
     if (d.open) fill();
   });
   li.append(d);
   return li;
 }
 
-function comboList(items, info) {
-  const ul = el("ul", details() ? "combos disclose" : "combos");
-  for (const c of items) ul.append(comboItem(c.words, c.left, info));
-  return ul;
+function comboGroup(heading, combos, info, empty) {
+  const sec = el("section", "grp");
+  if (heading) {
+    const h = el("h3", "sec-h", `${heading} `);
+    if (!empty) h.append(el("small", "", plural(combos.length, "combo")));
+    sec.append(h);
+  }
+  if (empty) {
+    sec.append(el("p", "none", "None."));
+    return sec;
+  }
+  const ul = el("ul", "rows combos");
+  for (const c of combos) ul.append(comboItem(c, info));
+  sec.append(ul);
+  return sec;
 }
 
-function renderMulti(data, opts) {
-  const { info } = data;
-  if (data.done) {
-    setStatus("1 combination found.");
-    out.append(comboList([{ words: [data.done], left: "" }], info));
+function renderMulti(d, opts) {
+  const { info } = d;
+  if (d.done !== null && d.done !== undefined) {
+    setStatus("1 combo found.");
+    out.append(comboGroup(null, [{ words: [d.done], left: "" }], info));
     return;
   }
-  const n = data.letters.length;
-  const showSections = data.near > 0;
+  const n = d.letters.length;
+  const sections = d.near > 0;
   let total = 0;
-  for (const sec of data.sections) {
+  for (const sec of d.sections) {
     total += sec.count;
-    if (showSections) {
-      const h = el("h2", "section-h", sec.left === 0 ? `All ${n} letters used` : `${n - sec.left} of ${n} letters used`);
-      if (sec.left) h.append(el("small", "", `${sec.left} left over`));
-      out.append(h);
-      if (!sec.count) out.append(el("p", "none", "None."));
+    const label = sections ? (sec.left === 0 ? `All ${n} letters used` : `${n - sec.left} of ${n} letters used`) : null;
+    if (sections && !sec.count) {
+      out.append(comboGroup(label, [], info, true));
+      continue;
     }
     for (const g of sec.groups) {
-      if (g.heading !== null) out.append(el(showSections ? "h3" : "h2", "group-h", g.heading));
-      out.append(comboList(g.combos, info));
+      const heading = [label, g.heading].filter(Boolean).join(" · ") || null;
+      out.append(comboGroup(heading, g.combos, info));
     }
   }
-  if (!total) {
-    const missing = [...new Set(cleanLetters(opts.starts))].filter((c) => !data.letters.includes(c));
-    setStatus(missing.length
-      ? `No combinations found: ${missing.join(", ")} isn't in your letters, so no word can start with it. Change Some word starts with.`
-      : "No combinations found. Raise Most words per combo, lower Shortest word, allow letters left over, or use fewer filters.");
+  if (total) {
+    const per = sections ? " per section" : "";
+    setStatus(d.capped ? `Top ${opts.top} combos${per}.` : `${plural(total, "combo")} found.`);
     return;
   }
-  const per = showSections ? " per section" : "";
-  setStatus(data.capped
-    ? `Showing the top ${opts.top}${per}. Choose more combos per section to see more.`
-    : `${total.toLocaleString()} combination${total === 1 ? "" : "s"} found.`);
+  out.textContent = "";
+  const missing = [...new Set(cleanLetters(opts.starts))].filter((c) => !d.letters.includes(c));
+  if (missing.length) {
+    setStatus(`No combos found: ${missing.join(", ")} isn't in your letters, so no word can start with it. Change Some word starts with.`);
+    return;
+  }
+  setStatus(d.near
+    ? `No combos use all ${n} letters, or leave up to ${d.near} over.`
+    : `No combos use all ${n} letters.`);
+  if (d.suggestion) {
+    const s = d.suggestion;
+    action(`Allow up to ${s.near} left over (${s.capped ? "at least " : ""}${plural(s.count, "combo")})`, true, () => {
+      $("near").value = String(s.near);
+      countChanged();
+      run("multi");
+    });
+  } else {
+    const hint = el("p", "help", "Raise Most words per combo, lower Shortest word, or use fewer filters.");
+    out.append(hint);
+  }
+  action("Try Single word", !d.suggestion, () => switchTo("single"));
 }
 
 // Cursed, then blocked: the game's words that fit but are left out of the results.
-function renderExtras(data) {
+// Only drawn when the view lists at least one result.
+function renderExtras(d) {
   if (source !== "game") return;
   for (const [cat, name] of [["cursed", "Cursed"], ["blocked", "Blocked"]]) {
-    const ws = data[cat];
+    const ws = d[cat];
     if (!ws || !ws.length) continue;
-    const count = `${ws.length} word${ws.length === 1 ? "" : "s"}`;
+    const count = plural(ws.length, "word");
     if (!$(`show-${cat}`).checked) {
-      out.append(el("p", "hidden-note", `${count.replace("word", `${cat} word`)} not shown. Turn on Show ${cat} words to list them.`));
+      out.append(el("p", "hidden-note", `${count.replace("word", `${cat} word`)} not shown. Turn on ${name} words under Show to list them.`));
       continue;
     }
     const sec = el("section", "extra");
@@ -713,22 +960,382 @@ function renderExtras(data) {
     h.append(el("small", "", count));
     sec.setAttribute("aria-labelledby", h.id);
     sec.append(h, el("p", "help", `${name} in the game. Left out of the results above.`));
-    sec.append(data.kind === "single" && details() ? wordTable(ws, data.info) : wordFlow(ws));
+    if (d.kind !== "multi" && details()) {
+      const t = el("div", "rows");
+      t.setAttribute("role", "table");
+      t.setAttribute("aria-labelledby", h.id);
+      t.append(srHeader("single"));
+      t.insertAdjacentHTML("beforeend", ws.map((w) => wordRow(w, d.info, "g-words")).join(""));
+      sec.append(t);
+    } else {
+      const box = el("div", "words");
+      box.innerHTML = ws.map((w) => `<span>${w}</span>`).join("");
+      sec.append(box);
+    }
     out.append(sec);
   }
 }
 
-// ---------------------------------------------------------------- options fold
+// ---------------------------------------------------------------- sticky header
+
+// The header block sticks while a list scrolls. On a narrow screen only the
+// controls and column headers stay; the status line above them scrolls away.
+// Group headings stick just below it (--rhead-h).
+const narrow = window.matchMedia("(max-width: 600px)");
+function stickyTop() {
+  let cut = 0;
+  if (narrow.matches && rhead.classList.contains("live")) {
+    cut = Math.max(0, $("rtools").getBoundingClientRect().top - rhead.getBoundingClientRect().top - 4);
+  }
+  rhead.style.top = cut ? `-${cut}px` : "";
+  document.documentElement.style.setProperty("--rhead-h", `${rhead.offsetHeight - cut}px`);
+}
+new ResizeObserver(stickyTop).observe(rhead);
+narrow.addEventListener("change", stickyTop);
+addEventListener("scroll", () => {
+  rhead.classList.toggle("stuck", rhead.classList.contains("live") && rhead.getBoundingClientRect().top <= 0.5);
+  if (!pop.hidden && !pop.contains(document.activeElement)) closePop();
+}, { passive: true });
+
+// ---------------------------------------------------------------- menus
+
+let popAnchor = null;
+
+// Re-rendering replaces the sentence and column buttons: keep the open menu on the new one.
+function reanchorPop() {
+  if (!popAnchor || document.contains(popAnchor)) return;
+  const cls = popAnchor.classList[0];
+  const next = rhead.querySelector(`.${cls}[data-menu="${popAnchor.dataset.menu}"]`);
+  if (next) {
+    popAnchor = next;
+    next.setAttribute("aria-expanded", "true");
+  }
+}
+
+function openPop(anchor, build, label) {
+  if (popAnchor === anchor) { closePop(); return; }
+  closePop();
+  popAnchor = anchor;
+  pop.textContent = "";
+  pop.setAttribute("role", "dialog");
+  pop.setAttribute("aria-label", label);
+  build(pop);
+  pop.hidden = false;
+  anchor.setAttribute("aria-expanded", "true");
+  placePop();
+  const first = pop.querySelector("input:checked, input, select, button");
+  if (first) first.focus();
+}
+
+function placePop() {
+  if (!popAnchor) return;
+  const r = popAnchor.getBoundingClientRect();
+  const w = pop.offsetWidth;
+  const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+  pop.style.left = `${left}px`;
+  pop.style.top = `${r.bottom + 6}px`;
+}
+
+function closePop(returnFocus) {
+  if (!popAnchor) return;
+  const anchor = popAnchor;
+  popAnchor = null;
+  if (pop.contains($("filters"))) homeFilters();
+  pop.hidden = true;
+  pop.textContent = "";
+  anchor.setAttribute("aria-expanded", "false");
+  if (returnFocus && document.contains(anchor)) anchor.focus();
+}
+
+function radios(box, name, items, value, onPick) {
+  const fs = el("fieldset", "pop-list");
+  fs.append(el("legend", "", name));
+  for (const [v, label] of items) {
+    const l = el("label", "choice");
+    const i = document.createElement("input");
+    i.type = "radio";
+    i.name = `pop-${name}`;
+    i.value = v;
+    i.checked = v === value;
+    i.addEventListener("change", () => onPick(v));
+    l.append(i, ` ${label}`);
+    fs.append(l);
+  }
+  box.append(fs);
+  return fs;
+}
+
+function checks(box, name, items, onToggle) {
+  const fs = el("fieldset", "pop-list");
+  fs.append(el("legend", "", name));
+  for (const [v, label, on, disabled] of items) {
+    const l = el("label", "choice");
+    const i = document.createElement("input");
+    i.type = "checkbox";
+    i.value = v;
+    i.checked = on;
+    i.disabled = Boolean(disabled);
+    i.addEventListener("change", () => onToggle(v, i.checked, fs));
+    l.append(i, ` ${label}`);
+    fs.append(l);
+  }
+  box.append(fs);
+  return fs;
+}
+
+function fieldItems(k) {
+  const items = ORDERS[k].filter(usable).map(([v, l]) => [v, cap(l)]);
+  if (source === "game") for (const n of attrNames) items.push([n, n]);
+  return items;
+}
+
+// The menu for "sort by" (which = 1) or "then by" (which = 2): field, then direction.
+function sortMenu(k, which) {
+  return (box) => {
+    const a = arrangement[k];
+    const f = which === 1 ? "o1" : "o2", dk = which === 1 ? "d1" : "d2";
+    const draw = () => {
+      box.textContent = "";
+      const items = (which === 2 ? [["", "Nothing"]] : []).concat(fieldItems(k).filter(([v]) => which === 1 || v !== a.o1));
+      const list = radios(box, which === 1 ? "Sort by" : "Then by", items, a[f], (v) => {
+        a[f] = v;
+        a[dk] = v ? !LOW_FIRST.has(v) : false;
+        if (which === 1 && a.o2 === v) { a.o2 = ""; a.d2 = false; }
+        rearrange(k);
+        draw();
+        box.querySelector(`input[value="${CSS.escape(v)}"]`).focus();
+      });
+      list.classList.add("scroll");
+      if (a[f]) {
+        const [up, down] = dirLabels(a[f]);
+        radios(box, "Direction", [["asc", cap(up)], ["desc", cap(down)]], a[dk] ? "desc" : "asc", (v) => {
+          a[dk] = v === "desc";
+          rearrange(k);
+        });
+      }
+    };
+    draw();
+  };
+}
+
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+
+function groupMenu(k) {
+  return (box) => radios(box, "Group by", GROUPS[k].filter(usable).map(([v, l]) => [v, cap(l)]), arrangement[k].group, (v) => {
+    arrangement[k].group = v;
+    rearrange(k);
+  });
+}
+
+function kindsMenu(box) {
+  const draw = () => {
+    box.textContent = "";
+    checks(box, "Show kinds", kinds.map((x) => [x, cap(x), kindsOn.has(x), kindsOn.size === 1 && kindsOn.has(x)]), (v, on) => {
+      if (on) kindsOn.add(v); else kindsOn.delete(v);
+      draw();
+      box.querySelector(`input[value="${v}"]`).focus();
+      kindsChanged();
+    });
+    box.append(el("p", "help", "Applies to Solve, Look up and Keep or reroll."));
+  };
+  draw();
+}
+
+// The Kind checklist changed: lists on screen are searched again with it.
+function kindsChanged() {
+  for (const k of ["single", "multi", "lookup"]) {
+    if (views[k] && views[k].data && k !== activeKind()) views[k] = { status: "Kinds changed. Search again to update." };
+  }
+  const k = activeKind();
+  if (k !== "reroll" && views[k] && views[k].data) run(k);
+  else render();
+}
+
+function showMenu(box) {
+  checks(box, "Show", [
+    ["details", "Word details", $("show-details").checked],
+    ["cursed", "Cursed words", $("show-cursed").checked],
+    ["blocked", "Blocked words", $("show-blocked").checked],
+  ], (v, on) => {
+    $(`show-${v}`).checked = on;
+    render();
+  });
+}
+
+function filterMenu(box) {
+  box.classList.add("wide");
+  box.append($("filters"));
+  const b = el("button", "primary", "Search again");
+  b.type = "button";
+  b.addEventListener("click", () => {
+    closePop();
+    run();
+  });
+  box.append(b);
+}
+
+function menuFor(button) {
+  const k = activeKind();
+  const m = button.dataset.menu;
+  if (m === "group") return [groupMenu(k), "Group by"];
+  if (m === "sort1") return [sortMenu(k, 1), "Sort by"];
+  if (m === "sort2") return [sortMenu(k, 2), "Then by"];
+  if (m === "kinds") return [kindsMenu, "Show kinds"];
+  if (m === "show") return [showMenu, "Show"];
+  if (m === "filter") return [filterMenu, "Filter"];
+  return null;
+}
+
+$("show-btn").dataset.menu = "show";
+$("filter-btn").dataset.menu = "filter";
+$("sort-btn").dataset.menu = "sort1";
+
+rhead.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.sort) {
+    sortBy(activeKind(), b.dataset.sort);
+    return;
+  }
+  const m = menuFor(b);
+  if (m) openPop(b, m[0], m[1]);
+});
+document.addEventListener("pointerdown", (e) => {
+  if (!popAnchor || pop.contains(e.target) || popAnchor.contains(e.target)) return;
+  closePop();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && popAnchor) {
+    e.preventDefault();
+    closePop(true);
+  }
+});
+pop.addEventListener("focusout", (e) => {
+  if (popAnchor && e.relatedTarget && !pop.contains(e.relatedTarget) && e.relatedTarget !== popAnchor) closePop();
+});
+addEventListener("resize", placePop);
+
+// ---------------------------------------------------------------- Keep or reroll
+
+let pins = new Set(); // rack positions the user always keeps
+
+function rackLetters() {
+  return cleanLetters($("rack").value);
+}
+
+function renderRack() {
+  const box = $("rack-tiles");
+  box.textContent = "";
+  const letters = rackLetters();
+  pins = new Set([...pins].filter((i) => i < letters.length));
+  [...letters].forEach((ch, i) => {
+    const b = el("button", "rtile", ch);
+    b.type = "button";
+    b.setAttribute("aria-pressed", String(pins.has(i)));
+    b.setAttribute("aria-label", `${ch}${pins.has(i) ? ", always kept" : ""}`);
+    if (pins.has(i)) b.insertAdjacentHTML("beforeend", `<span class="pin">${PIN}</span>`);
+    b.addEventListener("click", () => {
+      if (pins.has(i)) pins.delete(i); else pins.add(i);
+      renderRack();
+      box.children[i].focus();
+    });
+    box.append(b);
+  });
+}
+
+function goal() {
+  const g = document.querySelector('input[name="goal"]:checked');
+  return g ? g.value : "longest";
+}
+
+function syncGoal() {
+  const home = document.querySelector('.filter-home[data-home="reroll"]');
+  home.hidden = goal() !== "filter";
+}
+
+function runReroll() {
+  const rack = rackLetters();
+  if (!rack) {
+    fieldError("rack", "Type your rack first.");
+    return;
+  }
+  const g = goal();
+  if (g === "filter") {
+    if (!filterCount()) {
+      fieldError("trials", "Add a filter for this goal, or pick another goal.");
+      return;
+    }
+    if (!readFilters()) return;
+  }
+  if (pending) restart();
+  const keep = [...pins].sort((a, b) => a - b).map((i) => rack[i]).join("");
+  pending = { id: nextId++, kind: "reroll", progress: 0 };
+  setBusy(true);
+  setView("reroll", "Working…");
+  worker.postMessage({ type: "reroll", id: pending.id, rack, keep, goal: g, trials: num("trials", 500) });
+}
+
+function progressBar(fraction) {
+  const p = el("div", "progress");
+  p.setAttribute("role", "progressbar");
+  p.setAttribute("aria-label", "Trials done");
+  p.setAttribute("aria-valuemin", "0");
+  p.setAttribute("aria-valuemax", "100");
+  p.setAttribute("aria-valuenow", String(Math.round(fraction * 100)));
+  const bar = el("span");
+  bar.style.width = `${Math.round(fraction * 100)}%`;
+  p.append(bar);
+  return p;
+}
+
+const GOAL_VALUE = {
+  budget: "Expected best budget", longest: "Expected longest word",
+  every: "Chance to use every letter", filter: "Chance of a matching word",
+};
+
+function renderReroll(d) {
+  const keep = d.letters.filter((x) => x.keep).map((x) => x.ch);
+  const reroll = d.letters.filter((x) => !x.keep).map((x) => x.ch);
+  setStatus(reroll.length
+    ? `Keep ${keep.join(", ") || "nothing"} · reroll ${reroll.join(", ")}`
+    : "Keep every letter.");
+  if (d.stub) {
+    const n = el("p", "stub-note");
+    n.innerHTML = `${INFO_ICON}<span><strong>Placeholder result.</strong> The keep-or-reroll engine isn't wired up yet, so these marks and scores aren't real estimates.</span>`;
+    out.append(n);
+  }
+  const v = el("div", "verdict");
+  v.setAttribute("role", "list");
+  for (const x of d.letters) {
+    const t = el("div", `vtile ${x.keep ? "keep" : "reroll"}`);
+    t.setAttribute("role", "listitem");
+    t.innerHTML = `<span class="rtile" aria-hidden="true">${x.ch}</span><span class="lab">${x.keep ? PIN : ""}${x.keep ? "Keep" : "Reroll"}</span><span class="sc">${x.score > 0 ? "+" : ""}${x.score}</span>`;
+    t.setAttribute("aria-label", `${x.ch}: ${x.keep ? "keep" : "reroll"}${x.pinned ? " (always kept)" : ""}, score ${x.score}`);
+    v.append(t);
+  }
+  out.append(v);
+  const t = el("table", "compare");
+  const fmt = (x) => (x === null || x === undefined ? "—" : x);
+  t.innerHTML = `<thead><tr><th scope="col">Option</th><th scope="col">${GOAL_VALUE[d.goal]}</th><th scope="col">Chance it beats keeping all</th></tr></thead><tbody>${
+    d.options.map((o) => `<tr${o.best ? ' class="best"' : ""}><th scope="row">${o.reroll ? `Keep ${[...o.keep].join(" ") || "nothing"}, reroll ${o.reroll}` : `Keep all ${o.keep.length} (no reroll)`}</th><td class="num">${fmt(o.value)}</td><td class="num">${fmt(o.chance)}</td></tr>`).join("")
+  }</tbody>`;
+  out.append(t);
+  if (d.odds === "estimated") {
+    const e = el("p", "est");
+    e.innerHTML = `${INFO_ICON}<span>Estimated odds: letters are drawn using Scrabble tile counts, not the game's own odds.</span>`;
+    out.append(e);
+  }
+  out.append(el("p", "help", "Score per letter: how much keeping it raises the expected result."));
+}
+
+// ---------------------------------------------------------------- tabs, mode, options fold
 
 // Options fold away on narrow screens and are always open on wide ones.
 // The summary counts the options that differ from their defaults, so a
 // folded setting is never a hidden surprise.
 const wide = window.matchMedia("(min-width: 600px)");
 function syncFold() {
-  if (wide.matches) {
-    $("more").open = true;
-    $("view").open = true;
-  }
+  if (wide.matches) $("more").open = true;
 }
 
 function countChanged() {
@@ -741,77 +1348,97 @@ function countChanged() {
       : c.defaultValue;
     if (c.value !== def) n++;
   }
-  if (source === "game") n += $("filter-rows").children.length;
+  if (tab === "solve") n += filterCount();
   $("changed").textContent = n ? `${n} changed` : "";
 }
 
 function syncMode() {
-  form.dataset.mode = mode();
-  $("go").textContent = mode() === "single" ? "Find words" : "Find combos";
-  renderTiles();
+  $("form-solve").dataset.mode = mode();
+  $("go-solve").textContent = mode() === "single" ? "Find words" : "Find combos";
+  homeFilters();
   countChanged();
-  syncArrange();
 }
 
-// Results from the other mode go: Arrange then always matches what is shown.
+// Switching mode searches again with the letters already typed.
 function switchMode() {
-  const searching = pending && !pending.arrange;
   if (pending) {
     restart();
     setBusy(false);
   }
   syncMode();
-  if (shown || searching) {
-    clearResults();
-    setStatus(mode() === "single"
-      ? "Switched to Single words. Press Find words to search."
-      : "Switched to Use every letter. Press Find combos to search.");
-  }
+  closePop();
+  if (cleanLetters($("letters").value) && wordCount) run(mode());
+  else render();
 }
 
-form.addEventListener("submit", (e) => {
+function selectTab(t, focus) {
+  if (t === tab) return;
+  closePop();
+  clearFieldErrors();
+  tab = t;
+  for (const b of document.querySelectorAll('[role="tab"]')) {
+    const on = b.dataset.tab === t;
+    b.setAttribute("aria-selected", String(on));
+    b.tabIndex = on ? 0 : -1;
+    if (on && focus) b.focus();
+  }
+  for (const f of document.querySelectorAll('form[role="tabpanel"]')) f.hidden = f.dataset.tab !== t;
+  homeFilters();
+  countChanged();
+  setBusy(Boolean(pending));
+  render();
+}
+
+const TABS = ["solve", "lookup", "reroll"];
+document.querySelector('[role="tablist"]').addEventListener("click", (e) => {
+  const b = e.target.closest('[role="tab"]');
+  if (b) selectTab(b.dataset.tab);
+});
+document.querySelector('[role="tablist"]').addEventListener("keydown", (e) => {
+  const i = TABS.indexOf(tab);
+  const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 }[e.key];
+  if (to === undefined) return;
   e.preventDefault();
-  run(mode());
+  selectTab(TABS[(to + TABS.length) % TABS.length], true);
 });
-$("stop").addEventListener("click", () => {
-  restart();
-  setStatus("Stopped.");
-  setBusy(false);
-});
-form.addEventListener("change", (e) => { if (e.target.name === "mode") switchMode(); });
+
+for (const f of document.querySelectorAll('form[role="tabpanel"]')) {
+  f.addEventListener("submit", (e) => {
+    e.preventDefault();
+    run();
+  });
+  f.querySelector(".stop").addEventListener("click", () => {
+    const k = pending ? pending.kind : activeKind();
+    restart();
+    setBusy(false);
+    setView(k, "Stopped.");
+  });
+}
+$("again").addEventListener("click", () => run());
+$("form-solve").addEventListener("change", (e) => { if (e.target.name === "mode") switchMode(); });
+$("form-reroll").addEventListener("change", (e) => { if (e.target.name === "goal") syncGoal(); });
 $("letters").addEventListener("input", renderTiles);
-$("req").addEventListener("input", renderTiles);
+$("rack").addEventListener("input", () => { pins = new Set(); renderRack(); });
 $("more").addEventListener("input", countChanged);
 $("more").addEventListener("change", countChanged);
+$("filters").addEventListener("input", (e) => { if (e.target.closest(".filter-row")) filtersChanged(); });
+$("filters").addEventListener("change", (e) => { if (e.target.closest(".filter-row")) filtersChanged(); });
 $("add-filter").addEventListener("click", addFilter);
-for (const id of ["group", "order1", "dir1", "order2", "dir2"]) $(id).addEventListener("change", rearrange);
-for (const id of ["show-details", "show-cursed", "show-blocked"]) $(id).addEventListener("change", render);
-out.addEventListener("click", (e) => {
-  const b = e.target.closest("button.sort");
-  if (!b) return;
-  // Keep focus on the same header after the table is rebuilt.
-  const field = b.dataset.sort;
-  const fold = b.closest("details.len");
-  const index = fold ? [...out.querySelectorAll("details.len")].indexOf(fold) : -1;
-  sortBy(field);
-  refocus = { field, index };
-});
 wide.addEventListener("change", syncFold);
 syncFold();
 
-// After a header click, the re-sorted table gets focus back on that header.
-let refocus = null;
-new MutationObserver(() => {
-  if (!refocus || pending) return;
-  const folds = [...out.querySelectorAll("details.len")];
-  const scope = refocus.index >= 0 ? folds[refocus.index] : out;
-  const b = scope && scope.querySelector(`button.sort[data-sort="${refocus.field}"]`);
-  if (b) {
-    b.focus();
-    refocus = null;
-  }
-}).observe(out, { childList: true });
+// Show settings (kept off-screen; the Show menu toggles them).
+for (const [id, on] of [["show-details", true], ["show-cursed", true], ["show-blocked", false]]) {
+  const c = document.createElement("input");
+  c.type = "checkbox";
+  c.id = id;
+  c.checked = on;
+  c.hidden = true;
+  document.body.append(c);
+}
 
 setBusy(false);
 syncMode();
+syncGoal();
+renderRack();
 startWorker();
