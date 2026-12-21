@@ -8,6 +8,8 @@ Find words in a pool of letters, or split the whole pool into multi-word combos 
 - has no letter limit, so a 25-letter pool works the same as a 7-letter rack
 - filters combos by a word that must appear, or by letters that some word must start with
 - groups and sorts results SQL-style (`--group-by`, `--order-by`)
+- looks up words by pattern (`*`, `?`) with the same filters and sorting
+- Keep or reroll: simulates rerolls and says which rack letters to keep
 - run on your own computer, reads *Towers of Babble*'s own word list and each word's game stats
 
 ## Use the game's word list (local only)
@@ -30,9 +32,10 @@ anagrammar is read only; Nothing from the game is copied into this repository or
 
 With game data loaded:
 - normal results use the game's words; cursed words and blocked words are left out of them and listed in their own sections at the end
-- `--attrs` shows each word's kind (tower, harvester, action, quality), budget, Scrabble score and effect
+- `--attrs` shows each word's kind (tower, harvester, mod), budget, Scrabble score and effect
+- stats use the game's own names, such as `attack speed aura` and `damage aura`; the data file's names (`firerate buff aura`) still work
 - `--order-by` takes any attribute, such as `armor`, `slow` or `burn aura`; words without it sort last
-- `--has` and `--where` filter by attribute
+- `--has` and `--where` filter by attribute, `--kinds` by kind
 
 ## Command line
 Needs Python 3.8 or later and no packages.
@@ -62,12 +65,29 @@ python anagrammar.py aelrstnodcipmughb --multi --near 3 --top 25
 python anagrammar.py aelrstnodcipmughb --multi --out combos.txt  # save every combo
 ```
 
-Arranging results, SQL-style (`FIELD:desc` sorts high to low; ties keep the default order):
+Arranging results, SQL-style (number fields sort high first, `word` A to Z; add `:asc` or `:desc` to choose; ties keep the default order):
 
 ```
-python anagrammar.py aelrstnodcipmughb --group-by first --order-by sc:desc
-python anagrammar.py aelrstnodcipmughb --multi --group-by none --order-by longest:desc,word
+python anagrammar.py aelrstnodcipmughb --group-by first --order-by sc
+python anagrammar.py aelrstnodcipmughb --multi --group-by none --order-by longest,word
 ```
+
+Looking up words (no letters needed):
+
+```
+python anagrammar.py --lookup "qu?z*"
+python anagrammar.py --lookup "*ing" --game "<game folder>" --kinds tower --order-by budget
+```
+
+Keep or reroll (which rack tiles to keep before rerolling the rest):
+
+```
+python anagrammar.py --reroll aeirqtx
+python anagrammar.py --reroll aeirqtx --keep q --goal every
+python anagrammar.py --reroll aeirqtx --game "<game folder>" --goal budget --trials 500
+```
+
+Rerolls are simulated with Scrabble tile counts ("Estimated odds"). A local `local/odds.json`, never committed, can hold finer odds; the output then says "Game odds".
 
 With the game's data:
 
@@ -82,7 +102,7 @@ python anagrammar.py aelrstnodcipmughb --game "<game folder>" --multi --has "bur
 |---|---|---|
 | `--min N` | both | Shortest word allowed (default 3) |
 | `--blanks N` | single | Wildcard tiles (ignored in multi mode) |
-| `--req LETTERS` | single | Letters every word must contain; added to the pool if missing |
+| `--req LETTERS` | single | Letters every word must contain; letters not in the pool are ignored, with a warning |
 | `--multi` | | Find combos that use every letter |
 | `--max-words N` | multi | Most words per combo (default 3) |
 | `--include WORD` | multi | A word every combo must contain |
@@ -93,10 +113,17 @@ python anagrammar.py aelrstnodcipmughb --game "<game folder>" --multi --has "bur
 | `--words FILE` | both | Use another word list, one word per line |
 | `--game DIR` | both | Read the word list and word stats from your *Towers of Babble* folder (default: `ANAGRAMMAR_GAME`) |
 | `--attrs` | both | With game data: show kind, budget, Scrabble score and effect per word |
-| `--group-by FIELD` | both | Single: `length` (default), `kind`, `first`, `none`. Multi: `words` (default), `left`, `none` |
-| `--order-by FIELD[:desc],...` | both | Single: `word` (default), `length`, `budget`, `sc`. Multi: `rank` (default), `word`, `budget`, `sc`, `longest`. With game data, any attribute too. Not with `--out` |
+| `--group-by FIELD` | both | Single: `length` (default), `kind`, `first`, `none`. Multi: `left` (default), `words`, `none` |
+| `--order-by FIELD[:asc\|:desc],...` | both | Single: `word` (default), `length`, `budget`, `sc`. Multi: `rank` (default), `word`, `budget`, `sc`, `longest`. With game data, any attribute too. Numbers sort high first. Not with `--out` |
 | `--has NAME` | both | With game data: keep words that have this attribute. Multi: a combo needs one such word. Repeatable |
 | `--where "NAME OP VALUE"` | both | With game data: keep matching words, e.g. `"armor>5"`, `kind=tower`. Ops `> >= < <= = !=`. Repeatable; all must match |
+| `--kinds LIST` | both | With game data: only these kinds, e.g. `tower,mod` (default all). Multi: every word must be one |
+| `--lookup [PATTERN]` | | List words matching PATTERN (`*` any letters, `?` one letter; blank = all). Takes the filter and arrange options |
+| `--reroll RACK` | | Keep or reroll advice for RACK |
+| `--keep LETTERS` | reroll | Letters always kept |
+| `--goal GOAL` | reroll | `longest` (default), `every` (uses every letter), `budget`, `filter` (a word matching `--has`/`--where`/`--kinds`); the last two need game data |
+| `--trials N`, `--seed N` | reroll | Simulated rerolls per keep set (default 200), random seed (default 1) |
+| `--odds FILE` | reroll | Letter odds file (default `local/odds.json` when present; `none` for Scrabble tile counts) |
 
 `kind`, `budget` and attributes need game data. `sc` is the word's Scrabble score and works on any list.
 
@@ -105,7 +132,6 @@ Sample output:
 ```
 $ python anagrammar.py aelrstnodcipmughb --multi --top 5
 
---- 2 words ---
 demographics blunt
 demographic blunts
 punchboards gimlet
@@ -124,7 +150,7 @@ Each letter maps to a prime, and a word's signature is the product of its letter
 `words.txt` is the ENABLE word list (172,823 words), which is in the public domain. Words the game accepts may be missing from it, and the other way round: the game's own list has about 27,000 words ENABLE lacks, such as `qi` and `za`. Use the game's list with `--game` (see above), swap in any list with `--words`, or replace `words.txt` to change the web version too.
 
 ## Tests
-`tests/cases.json` holds the CLI's output for 63 cases. Both versions must reproduce it byte for byte. The game cases use `tests/fixtures/fake_game`, a made-up folder in the game's file layout; it holds no data from the game.
+`tests/cases.json` holds the CLI's output for 130 cases. Both versions must reproduce it byte for byte. The game cases use `tests/fixtures/fake_game`, a made-up folder in the game's file layout; it holds no data from the game.
 
 ```
 python -m pytest tests
