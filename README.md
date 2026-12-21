@@ -87,7 +87,7 @@ python anagrammar.py --reroll aeirqtx --keep q --goal every
 python anagrammar.py --reroll aeirqtx --game "<game folder>" --goal budget --trials 500
 ```
 
-Rerolls are simulated with Scrabble tile counts ("Estimated odds"). A local `local/odds.json`, never committed, can hold finer odds; the output then says "Game odds".
+Rerolls are simulated with Scrabble tile counts ("Estimated odds"). A local `local/odds.json`, never committed, can hold finer odds and the reroll ore cost; the output then says "Game odds".
 
 With the game's data:
 
@@ -124,7 +124,9 @@ python anagrammar.py aelrstnodcipmughb --game "<game folder>" --multi --has "bur
 | `--lookup [PATTERN]` | | List words matching PATTERN (`*` any letters, `?` one letter; blank = all). Takes the filter and arrange options |
 | `--reroll RACK` | | Keep or reroll advice for RACK |
 | `--keep LETTERS` | reroll | Letters always kept |
-| `--goal GOAL` | reroll | `longest` (default), `every` (uses every letter), `budget`, `filter` (a word matching `--has`/`--where`/`--kinds`/`--filter`); the last two need game data |
+| `--toss LETTERS` | reroll | Letters always rerolled. A tile can't be both kept and tossed |
+| `--goal GOAL` | reroll | `longest` (default), `every` (uses every letter), `budget` (best word's budget), `filter` (a word matching `--has`/`--where`/`--kinds`/`--filter`); `budget` and `filter` need game data. `longest` and `budget` count only words that match those options, e.g. `--goal budget --kinds mod --has multishot` for the highest-budget multishot mod |
+| `--rerolls N` | reroll | Plan for up to N rerolls (1 to 4, default 1), keeping the same tiles each time. Chance goals give the chance of a hit within 1..N rerolls; `longest` and `budget` give the expected value when rerolling stops once the rack beats what more rerolls are expected to give. The figures are a floor, since choosing again after each reroll can only do better. With an odds file that has a reroll cost, the output also gives the total ore cost |
 | `--trials N`, `--seed N` | reroll | Simulated rerolls per keep set (default 200), random seed (default 1) |
 | `--odds FILE` | reroll | Letter odds file (default `local/odds.json` when present; `none` for Scrabble tile counts) |
 

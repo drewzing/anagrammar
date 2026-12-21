@@ -93,6 +93,10 @@ def test_mulberry32_known_values():
     {"weights": {ch: 0 for ch in "abcdefghijklmnopqrstuvwxyz"}},
     {"vowel_rule": RULE, "weights": {"a": 0, "e": 0, "i": 0, "o": 0, "u": 0}},
     [],
+    {"cost": {"normal": [0, 1, 2]}},           # fewer than 4 rerolls
+    {"cost": {"normal": [0, 1, 2, -4]}},
+    {"cost": {"normal": [0, 1, 2.5, 4]}},
+    {"cost": []},
 ])
 def test_bad_odds_files_are_refused(bad):
     with pytest.raises(ValueError):
@@ -179,3 +183,38 @@ def test_serve_odds_only_when_present(server):
     assert get(port, "/local/odds.json", host="evil.example:80")[0] == 403
     assert get(port, "/local/.odds.json")[0] == 404
     assert get(port, "/local/other.json")[0] == 404
+
+
+INVENTED = str(ROOT / "tests" / "fixtures" / "odds_invented.json")
+
+
+def cost_lines(out):
+    return [line for line in out.splitlines() if line.startswith("Ore cost")]
+
+
+def test_cost_line_sums_each_schedule_for_n_rerolls():
+    # The fixture's invented schedules: plain 2, 3, 5, 7; dear 2, 6, 11, 20.
+    for n, want in [(2, "5 (plain), 8 (dear)"), (3, "10 (plain), 19 (dear)"),
+                    (4, "17 (plain), 39 (dear)")]:
+        got = run_cli(["--reroll", "aeiqrtx", "--odds", INVENTED, "--rerolls", str(n),
+                       "--trials", "5"])
+        assert got.returncode == 0, got.stderr
+        assert cost_lines(got.stdout) == [f"Ore cost of {n} rerolls: {want}."]
+
+
+def test_no_cost_line_without_a_cost_entry_or_for_one_reroll(tmp_path):
+    base = ["--reroll", "aeiqrtx", "--trials", "5"]
+    no_cost = run_cli([*base, "--odds", str(odds_file(tmp_path)), "--rerolls", "3"])
+    estimated = run_cli([*base, "--rerolls", "3"], ANAGRAMMAR_ODDS="none")
+    one = run_cli([*base, "--odds", INVENTED])
+    for got in (no_cost, estimated, one):
+        assert got.returncode == 0, got.stderr
+        assert cost_lines(got.stdout) == []
+    assert "These figures are a floor" in estimated.stdout
+    assert "floor" not in one.stdout
+
+
+def test_one_reroll_is_unchanged_by_the_multi_reroll_code():
+    """--rerolls 1 is the default and gives the same text as leaving it out."""
+    base = ["--reroll", "listnox", "--trials", "20"]
+    assert run_cli([*base, "--rerolls", "1"]).stdout == run_cli(base).stdout

@@ -2,5 +2,6 @@
  "note": "Invented numbers for tests only; not any game's odds.",
  "weights": {"a": 5, "e": 5, "i": 5, "o": 5, "u": 5, "s": 7, "t": 7, "q": 3},
  "vowel_rule": {"vowels": "aeiou", "empty_share": 0.5, "target": 0.45,
-                "base": 0.5, "slope": 0.9, "min": 0.2, "max": 0.85}
+                "base": 0.5, "slope": 0.9, "min": 0.2, "max": 0.85},
+ "cost": {"plain": [2, 3, 5, 7], "dear": [2, 6, 11, 20]}
 }

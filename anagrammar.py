@@ -987,6 +987,7 @@ GAME_ODDS = "Game odds"
 RULE_KEYS = ("empty_share", "target", "base", "slope", "min", "max")
 DEFAULT_TRIALS = 200
 SETS_SHOWN = 10
+MAX_REROLLS = 4
 MASK = 0xFFFFFFFF
 
 
@@ -1030,8 +1031,21 @@ def parse_odds(data):
                 raise ValueError("the vowel rule needs vowels and consonants with weight")
     if not sum(weights):
         raise ValueError("weights are all 0")
+    # cost: {name: [ore for reroll 1, 2, ...]}, one list per schedule.
+    cost = data.get("cost")
+    if cost is not None:
+        if not isinstance(cost, dict) or not cost:
+            raise ValueError("cost must map names to lists of ore amounts")
+        out = []
+        for name, steps in cost.items():
+            if (not isinstance(steps, list) or len(steps) < MAX_REROLLS
+                    or any(not isinstance(x, int) or isinstance(x, bool) or x < 0
+                           for x in steps)):
+                raise ValueError(f"cost.{name} must list {MAX_REROLLS} or more whole ore amounts")
+            out.append((name, steps))
+        cost = out
     return {"weights": weights, "vowels": [chr(A + i) in vowels for i in range(26)],
-            "rule": rule}
+            "rule": rule, "cost": cost}
 
 
 def read_odds(path):
@@ -1216,20 +1230,33 @@ def fmt_fixed(x, places):
     return f"{sign}{whole}.{frac:0{places}d}"
 
 
-def reroll_plan(rack, pins, goal, trials, seed, scorer, drawer, vowels, tick=None):
+def reroll_plan(rack, pins, goal, trials, seed, scorer, drawer, vowels, tick=None, tosses="",
+                rerolls=1):
     """Find the keep set with the best expected goal value.
 
-    rack: the rack's letters; pins: letters always kept (a sub-multiset).
+    rack: the rack's letters; pins: letters always kept and tosses: letters
+    always rerolled (disjoint sub-multisets).
     Every keep set is scored with the same seed (common random numbers), so
     differences between sets come from the keep choice, not the luck of the draw.
     Search: from keeping everything, drop the one letter that helps most, down
     to the pins (greedy, not every subset); then take single-letter swaps that
-    still help. Returns (sets, best key, now total, tiles): sets maps a keep
-    key (sorted letters) to [total over trials, order evaluated]; tiles is
-    (letter, keep, pinned, score) per rack tile."""
+    still help.
+
+    rerolls: up to this many rerolls, keeping the same tiles each time. Chance
+    goals count the trials with a hit within r rerolls. Longest and budget
+    stop at the first rack worth more than rerolling on would be expected to
+    give (the racks are independent given the kept tiles, so that expected
+    value comes from all the racks drawn for the set).
+
+    Returns (sets, best key, now total, tiles): sets maps a keep key (sorted
+    letters) to [total over trials for `rerolls`, order evaluated, totals for
+    1..rerolls]; tiles is
+    (letter, keep, pinned, tossed, score) per rack tile."""
     n = len(rack)
     full = Counter(rack)
     pinned = Counter(pins)
+    tossed = Counter(tosses)
+    avail = full - tossed  # the most of each letter a keep set may hold
     memo = {}
     sets = {}
 
@@ -1250,28 +1277,52 @@ def reroll_plan(rack, pins, goal, trials, seed, scorer, drawer, vowels, tick=Non
             base[ord(ch) - A] = m
         kv = sum(m for ch, m in keep.items() if vowels[ord(ch) - A])
         kn = sum(keep.values())
-        total = 0.0 if goal == "budget" else 0
+        chance = goal in CHANCE_GOALS
+        hits = [0] * rerolls  # chance goals: trials with a hit within r + 1
+        samples = []          # longest and budget: every rack's value
         for _ in range(trials):
-            cnt = base[:]
-            hv, hn = kv, kn
-            for _ in range(n - kn):
-                c = drawer(rng, hv, hn)
-                cnt[c] += 1
-                hn += 1
-                if vowels[c]:
-                    hv += 1
-            total += value(cnt)
-        sets[key] = [total, len(sets)]
+            first = None
+            for r in range(rerolls):
+                cnt = base[:]
+                hv, hn = kv, kn
+                for _ in range(n - kn):
+                    c = drawer(rng, hv, hn)
+                    cnt[c] += 1
+                    hn += 1
+                    if vowels[c]:
+                        hv += 1
+                if not chance:
+                    samples.append(value(cnt))
+                elif first is None and value(cnt):
+                    first = r
+            if first is not None:
+                for r in range(first, rerolls):
+                    hits[r] += 1
+        if chance:
+            totals = hits
+        else:
+            # Expected value with r rerolls left: E[max(rack, value with r - 1 left)].
+            totals = []
+            prev = None
+            for r in range(rerolls):
+                acc = 0.0 if goal == "budget" else 0
+                for v in samples:
+                    acc += v if prev is None else max(v, prev)
+                total = acc / rerolls if rerolls > 1 else acc
+                totals.append(total)
+                prev = total / trials
+        sets[key] = [totals[-1], len(sets), totals]
         if tick:
             tick(len(sets))
-        return total
+        return totals[-1]
 
     def better(a, b):
         """Is keep key a better than b: higher total, then more kept, then found first."""
         ta, tb = sets[a], sets[b]
         return (ta[0], len(a), -ta[1]) > (tb[0], len(b), -tb[1])
 
-    cur = Counter(full)
+    evaluate(full)  # keeping everything: the rack's value now
+    cur = Counter(avail)
     evaluate(cur)
     best = "".join(sorted(cur.elements()))
     while any(cur[ch] > pinned[ch] for ch in cur):
@@ -1293,7 +1344,7 @@ def reroll_plan(rack, pins, goal, trials, seed, scorer, drawer, vowels, tick=Non
         for ch in sorted(full):
             if cur[ch] > pinned[ch]:
                 moves.append(cur - Counter(ch))
-            if cur[ch] < full[ch]:
+            if cur[ch] < avail[ch]:
                 moves.append(cur + Counter(ch))
         top = best
         for k in moves:
@@ -1305,22 +1356,26 @@ def reroll_plan(rack, pins, goal, trials, seed, scorer, drawer, vowels, tick=Non
             break
         best = top
 
-    # Per tile, in rack order: (letter, keep, pinned, score). The score is what
-    # keeping that tile adds to the goal's total, given the rest of the best set.
+    # Per tile, in rack order: (letter, keep, pinned, tossed, score). The score
+    # is what keeping that tile adds to the goal's total, given the rest of the
+    # best set. Pins take a letter's first tiles, tosses the next ones.
     keep = Counter(best)
     tiles = []
-    used, pin_used = Counter(), Counter()
+    used, pin_used, toss_used = Counter(), Counter(), Counter()
     for ch in rack:
         is_pin = pin_used[ch] < pinned[ch]
+        is_toss = not is_pin and toss_used[ch] < tossed[ch]
         if is_pin:
             pin_used[ch] += 1
-        kept = used[ch] < keep[ch]
+        if is_toss:
+            toss_used[ch] += 1
+        kept = not is_toss and used[ch] < keep[ch]
         if kept:
             used[ch] += 1
             diff = sets[best][0] - evaluate(keep - Counter(ch))
         else:
             diff = evaluate(keep + Counter(ch)) - sets[best][0]
-        tiles.append((ch, kept, is_pin, diff))
+        tiles.append((ch, kept, is_pin, is_toss, diff))
     return sets, best, sets["".join(sorted(rack))][0], tiles
 
 
@@ -1330,9 +1385,19 @@ def reroll_mode(args, words, game, odds, odds_label):
         sys.exit("--reroll: give the rack's letters, e.g. --reroll aeiqrtx")
     if args.trials < 1:
         sys.exit("--trials must be 1 or more.")
+    if not 1 <= args.rerolls <= MAX_REROLLS:
+        sys.exit(f"--rerolls: use 1 to {MAX_REROLLS}.")
     pins = letters_only(args.keep)
     if Counter(pins) - Counter(rack):
         sys.exit(f"--keep: {pins} isn't part of the rack {rack}.")
+    tosses = letters_only(args.toss)
+    if Counter(tosses) - Counter(rack):
+        sys.exit(f"--toss: {tosses} isn't part of the rack {rack}.")
+    over = Counter(pins) + Counter(tosses) - Counter(rack)
+    if over:
+        ch = min(over)
+        sys.exit(f"--keep and --toss: the rack {rack} has {rack.count(ch)} {ch}, "
+                 f"not {pins.count(ch) + tosses.count(ch)}.")
     goal = args.goal
     if goal in ("budget", "filter") and not game:
         sys.exit(f"--goal {goal} needs the game's data (--game).")
@@ -1344,17 +1409,24 @@ def reroll_mode(args, words, game, odds, odds_label):
     # --kinds has already narrowed the word list, so with no --has, --where
     # or --filter every word left matches.
     match = None
-    if goal == "filter":
+    if goal == "filter" or (goal != "every" and (args.match or args.filt)):
         has_where, filt = args.match, args.filt
         match = lambda w: ((has_where is None or has_where(w))
                            and (filt is None or filt(w, [w], "")))
+    if match and goal in ("longest", "budget"):
+        # The best length or budget among the words that match.
+        words = [w for w in words if match(w)]
+        match = None
     root = build_trie(words, args.min, budget_of, match)
     scorer = make_scorer(root, goal, args.min, args.max_words)
     drawer = make_drawer(odds)
     vowels = odds["vowels"] if odds and odds["rule"] else [False] * 26
     sets, best, now, tiles = reroll_plan(rack, pins, goal, args.trials, args.seed,
-                                         scorer, drawer, vowels)
-    print(format_reroll(rack, pins, goal, args, odds_label, sets, best, now, tiles))
+                                         scorer, drawer, vowels, tosses=tosses,
+                                         rerolls=args.rerolls)
+    cost = odds["cost"] if odds else None
+    print(format_reroll(rack, pins, goal, args, odds_label, sets, best, now, tiles, tosses,
+                        cost))
 
 
 def reroll_text(goal, total, trials, signed=False):
@@ -1368,21 +1440,25 @@ def reroll_text(goal, total, trials, signed=False):
     return s
 
 
-def format_reroll(rack, pins, goal, args, odds_label, sets, best, now, tiles):
+def format_reroll(rack, pins, goal, args, odds_label, sets, best, now, tiles, tosses="",
+                  cost=None):
     T = args.trials
+    N = args.rerolls
     out = []
     pin_note = f", always keeping {', '.join(pins)}" if pins else ""
+    pin_note += f", always rerolling {', '.join(tosses)}" if tosses else ""
     out.append(f"Rack: {rack} ({len(rack)} tiles{pin_note}).")
     if goal == "every":
         rule = f"at most {args.max_words} words of at least {args.min} letters"
     else:
         rule = f"words of at least {args.min} letters"
     out.append(f"Goal: {GOALS[goal]} ({rule}).")
-    out.append(f"{odds_label}. {T} trials per keep set, seed {args.seed}.")
+    up_to = f", up to {N} rerolls" if N > 1 else ""
+    out.append(f"{odds_label}. {T} trials per keep set{up_to}, seed {args.seed}.")
     out.append("\n--- letters ---")
-    for ch, kept, pinned, diff in tiles:
+    for ch, kept, pinned, tossed, diff in tiles:
         choice = "keep" if kept else "reroll"
-        note = "  pinned" if pinned else ""
+        note = "  pinned" if pinned else "  tossed" if tossed else ""
         out.append(f"{ch}  {choice:<6}  {reroll_text(goal, diff, T, True):>7}{note}")
     keep = Counter(best)
     rerolled = "".join(sorted((Counter(rack) - keep).elements()))
@@ -1392,18 +1468,42 @@ def format_reroll(rack, pins, goal, args, odds_label, sets, best, now, tiles):
     unit = {"longest": " letters", "budget": "", "every": "%", "filter": "%"}[goal]
     lead = {"longest": "Expected longest word", "budget": "Expected highest budget",
             "every": "Chance of using every letter", "filter": "Chance of a matching word"}[goal]
-    out.append(f"{lead}: {reroll_text(goal, sets[best][0], T)}{unit} after this reroll, "
+    after = "after this reroll" if N == 1 else f"within {N} rerolls"
+    out.append(f"{lead}: {reroll_text(goal, sets[best][0], T)}{unit} {after}, "
                f"{reroll_text(goal, now, T)}{unit} now.")
-    # Sets tried only to score a pinned tile are left out of the list.
-    ranked = sorted((k for k in sets if not Counter(pins) - Counter(k)),
+    if N > 1:
+        each = "%" if unit == "%" else ""
+        steps = " / ".join(reroll_text(goal, t, T) + each for t in sets[best][2])
+        out.append(f"After 1 to {N} rerolls: {steps}{'' if each else unit}.")
+        if goal not in CHANCE_GOALS:
+            out.append("Rerolling stops once the rack beats what more rerolls are expected to give.")
+        out.append("These figures are a floor: they keep the same tiles every time, and "
+                   "choosing again after each reroll can only do better.")
+        if cost:
+            out.append("Ore cost of " + str(N) + " rerolls: "
+                       + ", ".join(f"{sum(steps[:N])} ({name})" for name, steps in cost) + ".")
+    # Sets tried only to score a pinned or tossed tile (and keeping
+    # everything, when a tile is tossed) are left out of the list.
+    avail = Counter(rack) - Counter(tosses)
+    ranked = sorted((k for k in sets
+                     if not Counter(pins) - Counter(k) and not Counter(k) - avail),
                     key=lambda k: (-sets[k][0], -len(k), sets[k][1]))
     shown = ranked[:SETS_SHOWN]
     out.append(f"\n--- keep sets tried ({len(shown)} best of {len(ranked)}) ---")
     width = max(len(rack), 6)
-    out.append(f"{'keep':<{width}}  {'reroll':<{width}}  expected")
+    if N == 1:
+        out.append(f"{'keep':<{width}}  {'reroll':<{width}}  expected")
+    else:
+        heads = "".join(f"  {str(r) + (' rerolls' if r > 1 else ' reroll'):>9}"
+                        for r in range(1, N + 1))
+        out.append(f"{'keep':<{width}}  {'reroll':<{width}}{heads}")
     for k in shown:
         r = "".join(sorted((Counter(rack) - Counter(k)).elements()))
-        out.append(f"{k or '-':<{width}}  {r or '-':<{width}}  {reroll_text(goal, sets[k][0], T):>8}")
+        if N == 1:
+            figs = f"  {reroll_text(goal, sets[k][0], T):>8}"
+        else:
+            figs = "".join(f"  {reroll_text(goal, t, T):>9}" for t in sets[k][2])
+        out.append(f"{k or '-':<{width}}  {r or '-':<{width}}{figs}")
     return "\n".join(out)
 
 
@@ -1479,11 +1579,17 @@ def main():
                         "no LETTERS needed")
     p.add_argument("--keep", default="",
                    help="reroll: letters always kept (pinned)")
+    p.add_argument("--toss", default="",
+                   help="reroll: letters always rerolled")
     p.add_argument("--goal", default="longest", choices=list(GOALS),
                    help="reroll: longest (default), every (uses every letter, "
                         "with --max-words and --min), budget (best word's budget) "
-                        "or filter (a word matching --has/--where/--kinds); "
+                        "or filter (a word matching --has/--where/--kinds/--filter); "
+                        "longest and budget count only words matching those too; "
                         "budget and filter need game data")
+    p.add_argument("--rerolls", type=int, default=1,
+                   help=f"reroll: plan for up to N rerolls, keeping the same tiles "
+                        f"(1 to {MAX_REROLLS}, default 1)")
     p.add_argument("--trials", type=int, default=DEFAULT_TRIALS,
                    help=f"reroll: simulated rerolls per keep set (default {DEFAULT_TRIALS})")
     p.add_argument("--seed", type=int, default=1, help="reroll: random seed (default 1)")

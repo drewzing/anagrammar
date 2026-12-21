@@ -42,6 +42,8 @@ function parseArgs(args) {
       case "--contains-mode": o.containsMode = next(); break;
       case "--reroll": o.reroll = next(); break;
       case "--keep": o.keep = next(); break;
+      case "--toss": o.toss = next(); break;
+      case "--rerolls": o.rerolls = +next(); break;
       case "--goal": o.goal = next(); break;
       case "--trials": o.trials = +next(); break;
       case "--seed": o.seed = +next(); break;
@@ -135,5 +137,24 @@ for (const c of cases) {
     console.log(`ok   ${c.name} (${ms} ms)`);
   }
 }
-console.log(`\n${cases.length - fail}/${cases.length} cases match the CLI`);
+// Page-only options: pinned and tossed rack positions (no CLI twin).
+const checks = [];
+function check(name, ok) {
+  checks.push(name);
+  if (!ok) { fail++; console.log(`FAIL ${name}`); } else console.log(`ok   ${name}`);
+}
+{
+  const base = { reroll: "eeeeoo", trials: 20, seed: 2 };
+  const byLetters = reroll(words, { ...base, keep: "e", toss: "ee" });
+  const byPos = reroll(words, { ...base, pinned: [0], tossed: [1, 2] });
+  check("tossed positions match --toss", formatReroll(byLetters) === formatReroll(byPos));
+  // keep letters with tossed positions: the pin skips a tossed tile.
+  const mixed = reroll(words, { ...base, keep: "e", tossed: [0] });
+  check("pin skips a tossed tile", !mixed.tiles[0].pinned && mixed.tiles[0].tossed
+    && mixed.tiles[1].pinned && !mixed.tiles[0].keep);
+  let code = null;
+  try { reroll(words, { ...base, pinned: [3], tossed: [3] }); } catch (e) { code = e.code; }
+  check("same tile pinned and tossed", code === "toss-pinned");
+}
+console.log(`\n${cases.length + checks.length - fail}/${cases.length + checks.length} cases and checks pass`);
 process.exit(fail ? 1 : 0);
