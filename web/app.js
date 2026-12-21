@@ -458,8 +458,9 @@ function onMessage({ data }) {
   }
   if (!pending || data.id !== pending.id) return;
   if (data.type === "progress") {
+    const before = Math.round((pending.progress || 0) * 100);
     pending.progress = data.done / data.of;
-    if (activeKind() === "reroll") render();
+    if (activeKind() === "reroll" && Math.round(pending.progress * 100) !== before) render();
     return;
   }
   const job = pending;
@@ -503,6 +504,12 @@ function usageError({ code, message }, job) {
   if (code === "top") {
     fieldError("top", "Choose 1 or more combos per section.");
     return;
+  }
+  if (k === "reroll") {
+    if (code === "reroll-empty") { fieldError("rack", "Type your rack first."); return; }
+    if (code === "keep") { fieldError("rack", message); return; }
+    if (code === "trials") { fieldError("trials", "Choose 1 or more trials."); return; }
+    if (code === "goal-filter") { fieldError("trials", "Add a filter for this goal, or pick another goal."); return; }
   }
   if (code === "include-unbuildable" || code === "include-max-words") {
     const word = cleanLetters(job.opts.include);
@@ -577,6 +584,7 @@ function draw() {
   statusEl.className = "status";
   const list = v && v.data && k !== "reroll" && listed(v.data);
   rhead.classList.toggle("live", Boolean(list));
+  rhead.classList.toggle("result", Boolean(v && v.data && k === "reroll"));
   $("rtools").hidden = !list;
   $("sentence").hidden = !list;
   $("colhead").hidden = true;
@@ -589,7 +597,10 @@ function draw() {
     } else {
       statusEl.textContent = v ? v.status : loadedText;
     }
-    if (k === "reroll" && pending && pending.kind === "reroll") out.append(progressBar(pending.progress || 0));
+    if (k === "reroll" && pending && pending.kind === "reroll") {
+      statusEl.textContent = rerollStatus();
+      out.append(progressBar(pending.progress || 0));
+    }
     syncHeadTools();
     stickyTop();
     reanchorPop();
@@ -1260,25 +1271,67 @@ function runReroll() {
     return;
   }
   const g = goal();
+  let filters = { has: [], where: [] };
   if (g === "filter") {
-    if (!filterCount()) {
+    if (!filterCount() && !kindsOpt()) {
       fieldError("trials", "Add a filter for this goal, or pick another goal.");
       return;
     }
-    if (!readFilters()) return;
+    filters = readFilters();
+    if (!filters) return;
   }
-  if (pending) restart();
-  const keep = [...pins].sort((a, b) => a - b).map((i) => rack[i]).join("");
-  pending = { id: nextId++, kind: "reroll", progress: 0 };
+  stopPending();
+  const opts = {
+    reroll: rack, pinned: [...pins].sort((a, b) => a - b), goal: g,
+    trials: num("trials", 200), seed: 1, kinds: kindsOpt(), ...filters,
+  };
+  pending = { id: nextId++, kind: "reroll", opts, progress: 0, started: Date.now() };
   setBusy(true);
   setView("reroll", "Working…");
-  worker.postMessage({ type: "reroll", id: pending.id, rack, keep, goal: g, trials: num("trials", 500) });
+  worker.postMessage({ type: "reroll", id: pending.id, opts });
+  tickReroll();
+}
+
+// While a reroll search runs, the status shows progress and time taken, once a second.
+let rerollTimer = null;
+function tickReroll() {
+  clearInterval(rerollTimer);
+  rerollTimer = setInterval(() => {
+    if (!pending || pending.kind !== "reroll") {
+      clearInterval(rerollTimer);
+      return;
+    }
+    if (activeKind() === "reroll") render();
+  }, 1000);
+}
+
+function rerollStatus() {
+  const secs = Math.floor((Date.now() - pending.started) / 1000);
+  const pct = Math.round((pending.progress || 0) * 100);
+  return `Working… ${pct}% · ${secs} s`;
+}
+
+// Stop what is running: a reroll search is cancelled between slices (the
+// worker keeps its word list); anything else restarts the worker.
+function stopPending() {
+  if (!pending) return;
+  if (pending.kind === "reroll") {
+    worker.postMessage({ type: "cancel", target: pending.id });
+    pending = null;
+  } else {
+    restart();
+  }
+}
+
+// Long racks make Uses every letter slow; say so before it is run.
+function syncSlowNote() {
+  $("slow-note").hidden = rackLetters().length < 15;
 }
 
 function progressBar(fraction) {
   const p = el("div", "progress");
   p.setAttribute("role", "progressbar");
-  p.setAttribute("aria-label", "Trials done");
+  p.setAttribute("aria-label", "Keep or reroll progress");
   p.setAttribute("aria-valuemin", "0");
   p.setAttribute("aria-valuemax", "100");
   p.setAttribute("aria-valuenow", String(Math.round(fraction * 100)));
@@ -1293,39 +1346,44 @@ const GOAL_VALUE = {
   every: "Chance to use every letter", filter: "Chance of a matching word",
 };
 
+const spaced = (letters) => [...letters].join(" ");
+function setLabel(x, rackLength) {
+  if (!x.reroll) return `Keep all ${rackLength} (no reroll)`;
+  return `Keep ${x.keep ? spaced(x.keep) : "nothing"}, reroll ${spaced(x.reroll)}`;
+}
+
 function renderReroll(d) {
-  const keep = d.letters.filter((x) => x.keep).map((x) => x.ch);
-  const reroll = d.letters.filter((x) => !x.keep).map((x) => x.ch);
-  setStatus(reroll.length
-    ? `Keep ${keep.join(", ") || "nothing"} · reroll ${reroll.join(", ")}`
-    : "Keep every letter.");
-  if (d.stub) {
-    const n = el("p", "stub-note");
-    n.innerHTML = `${INFO_ICON}<span><strong>Placeholder result.</strong> The keep-or-reroll engine isn't wired up yet, so these marks and scores aren't real estimates.</span>`;
-    out.append(n);
-  }
+  const { best, now } = d;
+  setStatus(best.reroll
+    ? `Keep ${[...best.keep].join(", ") || "nothing"} · reroll ${[...best.reroll].join(", ")}`
+    : "Keep every letter: no reroll beats this rack.");
   const v = el("div", "verdict");
   v.setAttribute("role", "list");
-  for (const x of d.letters) {
+  for (const x of d.tiles) {
     const t = el("div", `vtile ${x.keep ? "keep" : "reroll"}`);
     t.setAttribute("role", "listitem");
-    t.innerHTML = `<span class="rtile" aria-hidden="true">${x.ch}</span><span class="lab">${x.keep ? PIN : ""}${x.keep ? "Keep" : "Reroll"}</span><span class="sc">${x.score > 0 ? "+" : ""}${x.score}</span>`;
-    t.setAttribute("aria-label", `${x.ch}: ${x.keep ? "keep" : "reroll"}${x.pinned ? " (always kept)" : ""}, score ${x.score}`);
+    t.innerHTML = `<span class="rtile" aria-hidden="true">${x.letter}</span><span class="lab">${x.keep ? PIN : ""}${x.keep ? "Keep" : "Reroll"}</span><span class="sc">${esc(x.text)}</span>`;
+    t.setAttribute("aria-label", `${x.letter}: ${x.keep ? "keep" : "reroll"}${x.pinned ? " (always kept)" : ""}, score ${x.text}`);
+    if (x.pinned) t.classList.add("pinned");
     v.append(t);
   }
   out.append(v);
+  const label = GOAL_VALUE[d.goal];
+  const val = (x) => `${x.text}${d.unit}`;
+  out.append(el("p", "rr-sum", best.reroll
+    ? `${label}: ${val(best)} after this reroll, against ${val(now)} keeping all ${d.rack.length}.`
+    : `${label}: ${val(now)} keeping all ${d.rack.length}.`));
   const t = el("table", "compare");
-  const fmt = (x) => (x === null || x === undefined ? "—" : x);
-  t.innerHTML = `<thead><tr><th scope="col">Option</th><th scope="col">${GOAL_VALUE[d.goal]}</th><th scope="col">Chance it beats keeping all</th></tr></thead><tbody>${
-    d.options.map((o) => `<tr${o.best ? ' class="best"' : ""}><th scope="row">${o.reroll ? `Keep ${[...o.keep].join(" ") || "nothing"}, reroll ${o.reroll}` : `Keep all ${o.keep.length} (no reroll)`}</th><td class="num">${fmt(o.value)}</td><td class="num">${fmt(o.chance)}</td></tr>`).join("")
+  t.innerHTML = `<caption class="sr-only">Keep sets tried, best first</caption><thead><tr><th scope="col">Option</th><th scope="col">${label}</th></tr></thead><tbody>${
+    d.sets.map((x) => `<tr${x.best ? ' class="best"' : ""}><th scope="row">${esc(setLabel(x, d.rack.length))}${x.best ? ' <span class="tag">best</span>' : ""}</th><td class="num">${esc(val(x))}</td></tr>`).join("")
   }</tbody>`;
   out.append(t);
-  if (d.odds === "estimated") {
-    const e = el("p", "est");
-    e.innerHTML = `${INFO_ICON}<span>Estimated odds: letters are drawn using Scrabble tile counts, not the game's own odds.</span>`;
-    out.append(e);
-  }
-  out.append(el("p", "help", "Score per letter: how much keeping it raises the expected result."));
+  const e = el("p", "est");
+  e.innerHTML = `${INFO_ICON}<span></span>`;
+  e.lastChild.textContent = `${d.oddsLabel}. ${d.trials.toLocaleString()} trials per keep set, seed ${d.seed}`
+    + (d.ms !== undefined ? `; took ${(d.ms / 1000).toFixed(1)} s.` : ".");
+  out.append(e);
+  out.append(el("p", "help", "Score per letter: how much keeping it adds to the result, given the rest of the best keep set."));
 }
 
 // ---------------------------------------------------------------- tabs, mode, options fold
@@ -1409,7 +1467,7 @@ for (const f of document.querySelectorAll('form[role="tabpanel"]')) {
   });
   f.querySelector(".stop").addEventListener("click", () => {
     const k = pending ? pending.kind : activeKind();
-    restart();
+    stopPending();
     setBusy(false);
     setView(k, "Stopped.");
   });
@@ -1418,7 +1476,7 @@ $("again").addEventListener("click", () => run());
 $("form-solve").addEventListener("change", (e) => { if (e.target.name === "mode") switchMode(); });
 $("form-reroll").addEventListener("change", (e) => { if (e.target.name === "goal") syncGoal(); });
 $("letters").addEventListener("input", renderTiles);
-$("rack").addEventListener("input", () => { pins = new Set(); renderRack(); });
+$("rack").addEventListener("input", () => { pins = new Set(); renderRack(); syncSlowNote(); });
 $("more").addEventListener("input", countChanged);
 $("more").addEventListener("change", countChanged);
 $("filters").addEventListener("input", (e) => { if (e.target.closest(".filter-row")) filtersChanged(); });

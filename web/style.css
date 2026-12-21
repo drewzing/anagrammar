@@ -214,8 +214,6 @@ body[data-source="game"] .enable-only { display: none; }
   .card .cols .filter-row { grid-template-columns: minmax(0, 1fr) 5.5rem minmax(0, 6rem) auto; }
 }
 .card .zone.game-only:empty { display: none; }
-.stub-note { display: flex; gap: .5rem; align-items: flex-start; font-size: 15px; color: var(--text); background: var(--code-bg); border-left: 3px solid var(--info); border-radius: 4px; padding: .5rem .75rem; margin: 0 0 1rem; }
-.stub-note svg { color: var(--info); flex: none; margin-top: .25rem; }
 
 /* ---------- Results header block (sticky) ---------- */
 .rhead { background: var(--bg); padding-top: .5rem; z-index: 20; }
@@ -224,7 +222,7 @@ body[data-source="game"] .enable-only { display: none; }
 .rtitle { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .75rem; }
 .rtitle .status { margin: 0; font-size: 17px; }
 .rtitle .rtools { margin-left: auto; }
-.rhead.live .rtitle .status { color: var(--text); font-weight: 600; font-size: 18px; }
+.rhead.live .rtitle .status, .rhead.result .rtitle .status { color: var(--text); font-weight: 600; font-size: 18px; }
 .rtitle .status:empty { display: block; }
 .rtools { display: flex; flex-wrap: wrap; gap: .4rem; }
 .rtools[hidden] { display: none; }
@@ -359,6 +357,9 @@ button.rtile:hover { background: var(--pop-hover); }
 .compare td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .compare thead th { color: var(--text-3); font-size: 14px; border-bottom: 1px solid var(--disabled); }
 .compare tr.best th { color: var(--text); }
+.compare .tag { font-size: 12px; font-weight: 600; background: var(--pop); color: var(--chip-text); border-radius: 9px; padding: 0 .45rem; margin-left: .3rem; }
+.rr-sum { margin: 0 0 .5rem; }
+.slow-note { margin-top: .4rem; }
 .est { display: flex; align-items: flex-start; gap: .4rem; font-size: 14px; color: var(--text-2); margin: 0 0 .5rem; }
 .est svg { color: var(--info); flex: none; margin-top: .2rem; }
 .progress { height: 6px; background: var(--surface); border-radius: 3px; overflow: hidden; margin: .4rem 0; }

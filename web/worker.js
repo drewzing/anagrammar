@@ -1,7 +1,7 @@
 // Runs searches off the main thread. Loads the word list once per worker.
 
 import {
-  parseWords, parseGame, singleWords, multiSearch, multiTop, lookup, checkArrange,
+  parseWords, parseGame, singleWords, multiSearch, multiTop, lookup, checkArrange, rerollJob, parseOdds,
   attrNames, canonical, UsageError, MULTI_ORDERS, KIND_ORDER,
 } from "./engine.js";
 
@@ -164,38 +164,42 @@ function more(limit) {
   return last.kind === "single" ? single(last.opts, limit) : look(last.opts, limit);
 }
 
-// ---------------------------------------------------------------- Keep or reroll (stub)
+// ---------------------------------------------------------------- Keep or reroll
 
-// NOT WIRED YET: the reroll engine (plan stage 3) isn't built. This stub returns
-// the result shape the page draws, with placeholder numbers, so the tab can be
-// built and tested. The page labels every result from it as a placeholder.
-// Scrabble tile counts (the stub's stand-in for letter odds).
-const TILES = { a: 9, b: 2, c: 2, d: 4, e: 12, f: 2, g: 3, h: 2, i: 9, j: 1, k: 1, l: 4, m: 2, n: 6, o: 8, p: 2, q: 1, r: 6, s: 4, t: 6, u: 4, v: 2, w: 2, x: 1, y: 2, z: 1 };
-async function rerollStub({ id, rack, keep, goal, trials }) {
-  const steps = 8;
-  for (let i = 1; i <= steps; i++) {
-    await new Promise((r) => setTimeout(r, 120));
-    postMessage({ type: "progress", id, done: i, of: steps });
+// The game's letter odds, read once from the local server (local/odds.json).
+// Only on localhost: the public page never asks for local/. null = estimated odds.
+let odds;
+async function loadOdds() {
+  if (odds !== undefined) return odds;
+  odds = null;
+  if (!LOCAL || !game) return odds;
+  try {
+    const r = await fetch(new URL("../local/odds.json", import.meta.url));
+    if (r.status === 200) odds = parseOdds(await r.text());
+  } catch {
+    odds = null; // a missing or bad file falls back to estimated odds
   }
-  const pins = [...keep];
-  const count = (c) => TILES[c] || 0;
-  const letters = [...rack].map((ch) => {
-    const i = pins.indexOf(ch);
-    const pinned = i >= 0;
-    if (pinned) pins.splice(i, 1);
-    const score = Math.round((count(ch) - 4) * 10) / 10;
-    return { ch, keep: pinned || score >= 0, pinned, score };
-  });
-  const kept = letters.filter((s) => s.keep).map((s) => s.ch).join("");
-  return {
-    type: "result", kind: "reroll", stub: true, rack, goal, trials,
-    letters, keepSet: kept,
-    options: [
-      { keep: kept, reroll: rack.length - kept.length, value: null, chance: null, best: true },
-      { keep: rack, reroll: 0, value: null, chance: null },
-    ],
-    odds: "estimated",
-  };
+  return odds;
+}
+
+const cancelled = new Set(); // reroll ids the page stopped
+const pause = () => new Promise((r) => setTimeout(r, 0));
+
+// Runs the reroll search in short slices, posting progress after each, so the
+// page can show it and Stop takes effect between slices.
+async function rerollRun({ id, opts }) {
+  const started = Date.now();
+  const job = rerollJob(words, { ...opts, game, odds: await loadOdds() });
+  while (!job.done) {
+    const r = job.step(40);
+    postMessage({ type: "progress", id, done: r.progress, of: 1, ms: Date.now() - started });
+    await pause();
+    if (cancelled.has(id)) {
+      cancelled.delete(id);
+      return { type: "stopped" };
+    }
+  }
+  return { type: "result", kind: "reroll", ...job.result, ms: Date.now() - started };
 }
 
 onmessage = async ({ data }) => {
@@ -211,8 +215,11 @@ onmessage = async ({ data }) => {
         return;
       }
       r = data.type === "arrange" ? rearrange(data) : more(data.limit);
+    } else if (data.type === "cancel") {
+      cancelled.add(data.target);
+      return;
     } else if (data.type === "reroll") {
-      r = await rerollStub(data);
+      r = await rerollRun(data);
     } else {
       r = search(data.kind, { ...data.opts, game }, data.limit || 500);
     }

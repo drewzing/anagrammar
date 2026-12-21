@@ -124,7 +124,6 @@
   </form>
 
   <form id="form-reroll" class="card" role="tabpanel" aria-labelledby="tab-reroll" data-tab="reroll" novalidate hidden>
-    <p class="stub-note"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.5"/><line x1="8" y1="7" x2="8" y2="11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="4.7" r="0.9" fill="currentColor"/></svg><span><strong>Not wired yet.</strong> The keep-or-reroll engine isn't built, so results here are placeholders, not estimates.</span></p>
     <div class="cols">
       <div class="zone">
         <div class="field">
@@ -143,13 +142,15 @@
           <label class="choice"><input type="radio" name="goal" value="every"> Uses every letter</label>
           <label class="choice game-only"><input type="radio" name="goal" value="filter"> Word matching a filter</label>
         </fieldset>
+        <p id="slow-note" class="help slow-note" hidden>Uses every letter is slow on long racks: it can take minutes. Stop works at any time.</p>
         <div class="filter-home game-only" data-home="reroll" hidden></div>
         <div class="field trials">
           <label for="trials">Trials per keep set</label>
           <select id="trials">
             <option>100</option>
-            <option selected>500</option>
-            <option>2000</option>
+            <option selected>200</option>
+            <option>500</option>
+            <option>1000</option>
           </select>
         </div>
       </div>
