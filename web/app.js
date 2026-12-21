@@ -14,6 +14,7 @@ const CHEV = '<svg class="chev" width="16" height="16" viewBox="0 0 16 16" fill=
 const DOWN = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ARROW = '<svg class="arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13V3M4 7L8 3L12 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const REMOVE = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const TOSS = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13 8A5 5 0 1 1 11.5 4.5M13 2.5V5.5H10" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const PIN = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8.5L6.5 12L13 4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 let worker = null;
@@ -370,6 +371,7 @@ function syncFilterButtons() {
 // Any filter edit: results made with the old filters say so and offer Search again.
 function filtersChanged() {
   filterVersion++;
+  $("every-note").hidden = goal() !== "every" || !filterCount();
   syncFilterButtons();
   countChanged();
   syncHeadTools();
@@ -647,6 +649,7 @@ function usageError({ code, message, pos, reason }, job) {
   if (k === "reroll") {
     if (code === "reroll-empty") { fieldError("rack", "Type your rack first."); return; }
     if (code === "keep") { fieldError("rack", message); return; }
+    if (code === "rerolls") { fieldError("rerolls", "Choose 1 to 4 rerolls."); return; }
     if (code === "trials") { fieldError("trials", "Choose 1 or more trials."); return; }
     if (code === "goal-filter") { fieldError("trials", "Add a filter for this goal, or pick another goal."); return; }
   }
@@ -1429,6 +1432,7 @@ addEventListener("resize", placePop);
 // ---------------------------------------------------------------- Keep or reroll
 
 let pins = new Set(); // rack positions the user always keeps
+let tosses = new Set(); // rack positions the user always rerolls
 
 function rackLetters() {
   return cleanLetters($("rack").value);
@@ -1439,14 +1443,23 @@ function renderRack() {
   box.textContent = "";
   const letters = rackLetters();
   pins = new Set([...pins].filter((i) => i < letters.length));
+  tosses = new Set([...tosses].filter((i) => i < letters.length));
+  // Each select moves a tile on: search decides -> always keep -> always reroll -> search decides.
   [...letters].forEach((ch, i) => {
-    const b = el("button", "rtile", ch);
+    const state = pins.has(i) ? "keep" : tosses.has(i) ? "toss" : "";
+    const b = el("button", `rbtn ${state}`);
     b.type = "button";
-    b.setAttribute("aria-pressed", String(pins.has(i)));
-    b.setAttribute("aria-label", `${ch}${pins.has(i) ? ", always kept" : ""}`);
-    if (pins.has(i)) b.insertAdjacentHTML("beforeend", `<span class="pin">${PIN}</span>`);
+    const tile = el("span", "rtile", ch);
+    if (state === "keep") tile.insertAdjacentHTML("beforeend", `<span class="pin">${PIN}</span>`);
+    if (state === "toss") tile.insertAdjacentHTML("beforeend", `<span class="pin">${TOSS}</span>`);
+    b.append(tile, el("span", "rstate", state === "keep" ? "Keep" : state === "toss" ? "Reroll" : ""));
+    b.setAttribute("aria-label", {
+      keep: `${ch}: always keep. Select to always reroll it.`,
+      toss: `${ch}: always reroll. Select to let the search decide.`,
+      "": `${ch}: the search decides. Select to always keep it.`,
+    }[state]);
     b.addEventListener("click", () => {
-      if (pins.has(i)) pins.delete(i); else pins.add(i);
+      if (state === "keep") { pins.delete(i); tosses.add(i); } else if (state === "toss") tosses.delete(i); else pins.add(i);
       renderRack();
       box.children[i].focus();
     });
@@ -1459,9 +1472,12 @@ function goal() {
   return g ? g.value : "longest";
 }
 
+// Every goal but Uses every letter counts only words that pass the filter.
 function syncGoal() {
   const home = document.querySelector('.filter-home[data-home="reroll"]');
-  home.hidden = goal() !== "filter";
+  const g = goal();
+  home.hidden = g === "every";
+  $("every-note").hidden = g !== "every" || !filterCount();
 }
 
 function runReroll() {
@@ -1471,18 +1487,19 @@ function runReroll() {
     return;
   }
   const g = goal();
-  let filters = { has: [], where: [] };
-  if (g === "filter") {
-    if (!filterCount() && !kindsOpt()) {
-      fieldError("trials", "Add a filter for this goal, or pick another goal.");
-      return;
-    }
+  let filters = { has: [], where: [], filter: "" };
+  if (g === "filter" && !filterCount() && !kindsOpt()) {
+    fieldError("trials", "Add a filter for this goal, or pick another goal.");
+    return;
+  }
+  if (g !== "every") {
     filters = readFilters();
     if (!filters) return;
   }
   stopPending();
+  const byPos = (s) => [...s].sort((a, b) => a - b);
   const opts = {
-    reroll: rack, pinned: [...pins].sort((a, b) => a - b), goal: g,
+    reroll: rack, pinned: byPos(pins), tossed: byPos(tosses), goal: g, rerolls: num("rerolls", 1),
     trials: num("trials", 200), seed: 1, kinds: kindsOpt(), ...filters,
   };
   pending = { id: nextId++, kind: "reroll", opts, progress: 0, started: Date.now() };
@@ -1543,7 +1560,7 @@ function progressBar(fraction) {
 
 const GOAL_VALUE = {
   budget: "Expected highest budget", longest: "Expected longest word",
-  every: "Chance to use every letter", filter: "Chance of a matching word",
+  every: "Chance of using every letter", filter: "Chance of a matching word",
 };
 
 const spaced = (letters) => [...letters].join(" ");
@@ -1563,24 +1580,48 @@ function renderReroll(d) {
     const t = el("div", `vtile ${x.keep ? "keep" : "reroll"}`);
     t.setAttribute("role", "listitem");
     t.innerHTML = `<span class="rtile" aria-hidden="true">${x.letter}</span><span class="lab">${x.keep ? PIN : ""}${x.keep ? "Keep" : "Reroll"}</span><span class="sc">${esc(x.text)}</span>`;
-    t.setAttribute("aria-label", `${x.letter}: ${x.keep ? "keep" : "reroll"}${x.pinned ? " (always kept)" : ""}, score ${x.text}`);
+    t.setAttribute("aria-label", `${x.letter}: ${x.keep ? "keep" : "reroll"}${x.pinned ? " (always kept)" : x.tossed ? " (always rerolled)" : ""}, score ${x.text}`);
     if (x.pinned) t.classList.add("pinned");
+    if (x.tossed) t.classList.add("tossed");
     v.append(t);
   }
   out.append(v);
   const label = GOAL_VALUE[d.goal];
   const val = (x) => `${x.text}${d.unit}`;
+  const n = d.rerolls || 1;
+  const after = n > 1 ? `within ${n} rerolls` : "after this reroll";
   out.append(el("p", "rr-sum", best.reroll
-    ? `${label}: ${val(best)} after this reroll, against ${val(now)} keeping all ${d.rack.length}.`
+    ? `${label}: ${val(best)} ${after}, against ${val(now)} keeping all ${d.rack.length}.`
     : `${label}: ${val(now)} keeping all ${d.rack.length}.`));
+  // Several rerolls: the figure after each one, how the plan stops, and that it is a floor (CLI wording).
+  if (n > 1) {
+    const notes = el("div", "rr-notes");
+    // "%" goes on every figure; a word unit (" letters") only after the last, as in the CLI.
+    const per = d.unit === "%" ? best.byReroll.map(val).join(" / ") : `${best.byReroll.map((y) => y.text).join(" / ")}${d.unit}`;
+    notes.append(el("p", "", `After 1 to ${n} rerolls: ${per}.`));
+    if (d.goal === "budget" || d.goal === "longest") {
+      notes.append(el("p", "", "Rerolling stops once the rack beats what more rerolls are expected to give."));
+    }
+    notes.append(el("p", "", "These figures are a floor: they keep the same tiles every time, and choosing again after each reroll can only do better."));
+    if (d.cost) {
+      notes.append(el("p", "", `Ore cost of ${n} rerolls: ${d.cost.map((c) => `${c.total.toLocaleString()} (${c.name})`).join(", ")}.`));
+    }
+    out.append(notes);
+  }
+  const heads = n > 1
+    ? Array.from({ length: n }, (_, r) => `<th scope="col" class="num">${r + 1} ${r ? "rerolls" : "reroll"}</th>`).join("")
+    : `<th scope="col" class="num">${label}</th>`;
+  const cells = (x) => (n > 1 ? x.byReroll : [x]).map((y) => `<td class="num">${esc(val(y))}</td>`).join("");
   const t = el("table", "compare");
-  t.innerHTML = `<caption class="sr-only">Keep sets tried, best first</caption><thead><tr><th scope="col">Option</th><th scope="col">${label}</th></tr></thead><tbody>${
-    d.sets.map((x) => `<tr${x.best ? ' class="best"' : ""}><th scope="row">${esc(setLabel(x, d.rack.length))}${x.best ? ' <span class="tag">best</span>' : ""}</th><td class="num">${esc(val(x))}</td></tr>`).join("")
+  t.innerHTML = `<caption class="sr-only">Keep sets tried, best first${n > 1 ? `: ${label.toLowerCase()} after 1 to ${n} rerolls` : ""}</caption><thead><tr><th scope="col">Option</th>${heads}</tr></thead><tbody>${
+    d.sets.map((x) => `<tr${x.best ? ' class="best"' : ""}><th scope="row">${esc(setLabel(x, d.rack.length))}${x.best ? ' <span class="tag">best</span>' : ""}</th>${cells(x)}</tr>`).join("")
   }</tbody>`;
-  out.append(t);
+  const wrap = el("div", "compare-wrap");
+  wrap.append(t);
+  out.append(wrap);
   const e = el("p", "est");
   e.innerHTML = `${INFO_ICON}<span></span>`;
-  e.lastChild.textContent = `${d.oddsLabel}. ${d.trials.toLocaleString()} trials per keep set, seed ${d.seed}`
+  e.lastChild.textContent = `${d.oddsLabel}. ${d.trials.toLocaleString()} trials per keep set${n > 1 ? `, up to ${n} rerolls` : ""}, seed ${d.seed}`
     + (d.ms !== undefined ? `; took ${(d.ms / 1000).toFixed(1)} s.` : ".");
   out.append(e);
   out.append(el("p", "help", "Score per letter: how much keeping it adds to the result, given the rest of the best keep set."));
@@ -1676,7 +1717,7 @@ $("again").addEventListener("click", () => { run(); focusStatus(); });
 $("form-solve").addEventListener("change", (e) => { if (e.target.name === "mode") switchMode(); });
 $("form-reroll").addEventListener("change", (e) => { if (e.target.name === "goal") syncGoal(); });
 $("letters").addEventListener("input", renderTiles);
-$("rack").addEventListener("input", () => { pins = new Set(); renderRack(); syncSlowNote(); });
+$("rack").addEventListener("input", () => { pins = new Set(); tosses = new Set(); renderRack(); syncSlowNote(); });
 $("more").addEventListener("input", countChanged);
 $("more").addEventListener("change", countChanged);
 $("filters").addEventListener("input", (e) => { if (e.target.closest(".filter-row")) filtersChanged(); });

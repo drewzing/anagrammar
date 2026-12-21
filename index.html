@@ -158,7 +158,7 @@
           <label for="rack">Your rack</label>
           <input id="rack" class="mono-input" type="text" autocomplete="off" autocapitalize="none"
                  spellcheck="false" placeholder="e.g. aeirqtx" aria-describedby="rack-help">
-          <p id="rack-help" class="help">Select a tile to always keep it.</p>
+          <p id="rack-help" class="help">Select a tile to always keep it, again to always reroll it, and again to let the search decide.</p>
         </div>
         <div id="rack-tiles" class="rack" role="group" aria-label="Rack tiles"></div>
       </div>
@@ -171,7 +171,18 @@
           <label class="choice game-only"><input type="radio" name="goal" value="filter"> Word matching a filter</label>
         </fieldset>
         <p id="slow-note" class="help slow-note" hidden>Uses every letter is slow on long racks: it can take minutes. Stop works at any time.</p>
-        <div class="filter-home game-only" data-home="reroll" hidden></div>
+        <p id="every-note" class="help" hidden>Uses every letter ignores the filter.</p>
+        <div class="filter-home" data-home="reroll" hidden></div>
+        <div class="field trials">
+          <label for="rerolls">Rerolls</label>
+          <select id="rerolls" aria-describedby="rerolls-help">
+            <option selected>1</option>
+            <option>2</option>
+            <option>3</option>
+            <option>4</option>
+          </select>
+          <p id="rerolls-help" class="help">Plan for up to this many rerolls, keeping the same tiles each time.</p>
+        </div>
         <div class="field trials">
           <label for="trials">Trials per keep set</label>
           <select id="trials">

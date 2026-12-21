@@ -194,6 +194,8 @@ body[data-source="game"] .enable-only { display: none; }
 .add-filter svg { color: var(--pop); }
 .field[hidden], .contains-note[hidden] { display: none; }
 .contains-note { grid-column: 1 / -1; margin-top: -.4rem; }
+/* Contains letters and its menu each take a full row, so "As a run in one word" is never cut. */
+.options .contains-field, .options .contains-mode { grid-column: 1 / -1; }
 .filter-btns { display: flex; flex-wrap: wrap; gap: .5rem; }
 .expr-field { display: flex; flex-direction: column; gap: .3rem; margin-top: .9rem; min-width: 0; }
 .expr-input { width: 100%; min-width: 0; font-family: var(--mono); font-size: 16px; }
@@ -356,8 +358,14 @@ details.crow .sub .row { padding: .2rem .6rem; }
   background: var(--text); color: var(--bg); font-family: var(--mono); font-weight: 700; font-size: 22px;
   box-shadow: 0 2px 0 var(--disabled);
 }
-button.rtile:hover { background: var(--pop-hover); }
-.rtile[aria-pressed="true"] { outline: 3px solid var(--pop); outline-offset: 2px; }
+.rbtn { display: flex; flex-direction: column; align-items: center; gap: .3rem; background: none; border: 0; padding: 0; min-height: 0; color: var(--text-2); border-radius: 6px; }
+.rbtn:hover .rtile { background: var(--pop-hover); }
+.rbtn .rstate { font-size: 13px; font-weight: 600; min-height: 1.2em; line-height: 1.2; }
+.rbtn.keep .rtile { outline: 3px solid var(--pop); outline-offset: 2px; }
+.rbtn.keep .rstate { color: var(--text); }
+.rbtn.toss .rtile { background: var(--disabled); color: var(--text); box-shadow: none; outline: 2px dashed var(--text-3); outline-offset: 2px; }
+.rbtn.toss .rtile .pin { background: var(--text-3); color: var(--bg); }
+.rbtn.toss .rstate { color: var(--text); }
 .rtile .pin { position: absolute; top: -8px; right: -8px; width: 20px; height: 20px; border-radius: 50%; background: var(--pop); color: var(--chip-text); display: grid; place-items: center; }
 .verdict { display: flex; flex-wrap: wrap; gap: .75rem; margin: .75rem 0 1rem; }
 .vtile { display: grid; justify-items: center; gap: .2rem; width: 4rem; }
@@ -367,11 +375,14 @@ button.rtile:hover { background: var(--pop-hover); }
 .vtile .sc { font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .compare { border-collapse: collapse; font-size: 15px; margin: .25rem 0 1rem; }
 .compare th, .compare td { padding: .3rem .9rem .3rem 0; text-align: left; vertical-align: top; }
-.compare td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.compare td.num, .compare th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .compare thead th { color: var(--text-3); font-size: 14px; border-bottom: 1px solid var(--disabled); }
 .compare tr.best th { color: var(--text); }
 .compare .tag { font-size: 12px; font-weight: 600; background: var(--pop); color: var(--chip-text); border-radius: 9px; padding: 0 .45rem; margin-left: .3rem; }
 .rr-sum { margin: 0 0 .5rem; }
+.rr-notes { margin: 0 0 .75rem; font-size: 15px; color: var(--text-2); }
+.rr-notes p { margin: 0 0 .25rem; }
+.compare-wrap { overflow-x: auto; max-width: 100%; }
 .slow-note { margin-top: .4rem; }
 .est { display: flex; align-items: flex-start; gap: .4rem; font-size: 14px; color: var(--text-2); margin: 0 0 .5rem; }
 .est svg { color: var(--info); flex: none; margin-top: .2rem; }
@@ -431,7 +442,6 @@ button.rtile:hover { background: var(--pop-hover); }
   .card { padding: 1rem; }
   .options { grid-template-columns: 1fr 1fr; gap: .75rem; }
   .find button { flex: 1 1 100%; }
-  .options .contains-field, .options .contains-mode { grid-column: 1 / -1; }
 }
 
 /* Four menus on one pinned line: drop the chevrons on the narrowest screens. */
