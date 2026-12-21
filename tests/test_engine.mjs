@@ -36,6 +36,10 @@ function parseArgs(args) {
       case "--group-by": o.group = next(); break;
       case "--order-by": o.order = next(); break;
       case "--kinds": o.kinds = next(); break;
+      case "--filter": o.filter = next(); break;
+      case "--prefix": o.prefix = next(); break;
+      case "--contains": o.contains = next(); break;
+      case "--contains-mode": o.containsMode = next(); break;
       case "--reroll": o.reroll = next(); break;
       case "--keep": o.keep = next(); break;
       case "--goal": o.goal = next(); break;

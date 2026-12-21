@@ -7,13 +7,14 @@ No letter limit. Each letter in the input can be used once
 Usage:
     python anagrammar.py LETTERS [--min N] [--req LETTERS] [--words FILE] [--blanks N]
     python anagrammar.py LETTERS --multi [--max-words N] [--include WORD] [--top N] [--out FILE]
-    python anagrammar.py --lookup PATTERN [--has/--where/--group-by/--order-by/--attrs/--kinds]
+    python anagrammar.py --lookup PATTERN [--has/--where/--filter/--group-by/--order-by/--attrs/--kinds]
 
 Single-word mode examples:
     python anagrammar.py aelrstnodcipmughb
     python anagrammar.py aelrstnodcipmughb --min 5
     python anagrammar.py aelrstnodcipmughb --blanks 1   (one wildcard tile)
     python anagrammar.py aelrstnodcipmughb --req g      (every word contains g)
+    python anagrammar.py aelrstnodcipmughb --prefix pre (words that start with pre)
   --req letters your letters don't have are ignored, with a warning.
 
 Multi-word mode (every letter used exactly once):
@@ -21,6 +22,8 @@ Multi-word mode (every letter used exactly once):
     python anagrammar.py aelrstnodcipmughb --multi --max-words 4
     python anagrammar.py aelrstnodcipmughb --multi --include trouble
     python anagrammar.py aelrstnodcipmughb --multi --starts p   (a word starts with p)
+    python anagrammar.py aelrstnodcipmughb --multi --contains ght  (a word has g, h and t)
+    python anagrammar.py aelrstnodcipmughb --multi --contains ght --contains-mode run
     python anagrammar.py aelrstnodcipmughb --multi --near       (also 1-2 letters short)
     python anagrammar.py aelrstnodcipmughb --multi --near 3     (up to 3 letters short)
     python anagrammar.py aelrstnodcipmughb --multi --out combos.txt
@@ -46,6 +49,7 @@ Towers of Babble data, read from your own install (see README; nothing is copied
     python anagrammar.py aelrstnodcipmughb --game "<game folder>" --order-by armor
     python anagrammar.py aelrstnodcipmughb --game "<game folder>" --where kind=tower --has "burn aura"
     python anagrammar.py aelrstnodcipmughb --game "<game folder>" --kinds tower,mod
+    python anagrammar.py aelrstnodcipmughb --game "<game folder>" --filter "kind = tower AND budget > 40"
   Attributes use the game's labels (attack speed aura); the older names
   (firerate buff aura) still work, as do the kinds action and quality (now mod).
   Set ANAGRAMMAR_GAME to the game folder to skip --game.
@@ -246,6 +250,347 @@ def make_filter(game, has, where):
     return lambda w: all(t(w) for t in tests)
 
 
+# ---------------------------------------------------------------- --filter
+#
+# An SQL-style expression, parsed by hand (web/engine.js has a twin written to
+# the same grammar, so errors match word for word):
+#
+#   expr    := and (OR and)*
+#   and     := not (AND not)*
+#   not     := NOT not | primary
+#   primary := "(" expr ")" | ALL "(" expr ")" | COMBO "(" expr ")"
+#            | HAS name | field compare
+#   compare := op value | LIKE value | CONTAINS value | IN "(" value ("," value)* ")"
+#
+# Keywords are case-insensitive. A field or value is a bare word or a quoted
+# string ('...' or "..."); numbers may have a sign and a decimal point.
+# Multi: a combo is kept when any word matches; ALL(e) needs every word,
+# COMBO(e) tests the combo's own fields.
+
+FILTER_KEYWORDS = {"and", "or", "not", "like", "in", "contains", "has", "all", "combo"}
+COMPARE_OPS = {"=", "!=", "<", "<=", ">", ">="}
+
+
+class FilterError(Exception):
+    """A --filter problem at a 1-based character position."""
+
+    def __init__(self, pos, reason):
+        super().__init__(f"--filter: position {pos}: {reason}.")
+        self.pos = pos
+        self.reason = reason
+
+
+def is_digit(c):
+    return "0" <= c <= "9"
+
+
+def is_name_start(c):
+    return "a" <= c <= "z" or "A" <= c <= "Z" or c == "_"
+
+
+def filter_tokens(text):
+    """Tokens as (type, source text, 1-based position, value). Types: ( ) ,
+    op, num, str, name, kw, end."""
+    toks = []
+    i, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        nxt = text[i + 1] if i + 1 < n else ""
+        if c in " \t\r\n":
+            i += 1
+        elif c in "(),":
+            toks.append((c, c, i + 1, c))
+            i += 1
+        elif c in "<>!=":
+            two = text[i:i + 2]
+            if two in ("<=", ">=", "!="):
+                toks.append(("op", two, i + 1, two))
+                i += 2
+            elif c == "!":
+                raise FilterError(i + 1, 'unexpected "!" (use != or NOT)')
+            else:
+                toks.append(("op", c, i + 1, c))
+                i += 1
+        elif c in "'\"":
+            j = text.find(c, i + 1)
+            if j < 0:
+                raise FilterError(i + 1, "this quote is never closed")
+            toks.append(("str", text[i:j + 1], i + 1, text[i + 1:j].lower()))
+            i = j + 1
+        elif (is_digit(c) or (c == "." and is_digit(nxt))
+              or (c == "-" and (is_digit(nxt) or (nxt == "." and is_digit(text[i + 2:i + 3]))))):
+            j = i + 1
+            while j < n and is_digit(text[j]):
+                j += 1
+            if j < n and text[j] == ".":
+                j += 1
+                while j < n and is_digit(text[j]):
+                    j += 1
+            toks.append(("num", text[i:j], i + 1, float(text[i:j])))
+            i = j
+        elif is_name_start(c):
+            j = i + 1
+            while j < n and (is_name_start(text[j]) or is_digit(text[j]) or text[j] == "-"):
+                j += 1
+            word = text[i:j]
+            kind = "kw" if word.lower() in FILTER_KEYWORDS else "name"
+            toks.append((kind, word, i + 1, word.lower()))
+            i = j
+        else:
+            raise FilterError(i + 1, f'unexpected "{c}"')
+    toks.append(("end", "", n + 1, None))
+    return toks
+
+
+def describe(tok):
+    if tok[0] == "end":
+        return "the end"
+    return tok[1] if tok[0] == "str" else f'"{tok[1]}"'
+
+
+def glob_match(pattern, text):
+    """* matches any run, ? one character, anything else itself."""
+    pi = ti = 0
+    star, mark = -1, 0
+    while ti < len(text):
+        if pi < len(pattern) and (pattern[pi] == "?" or pattern[pi] == text[ti]):
+            pi += 1
+            ti += 1
+        elif pi < len(pattern) and pattern[pi] == "*":
+            star, mark = pi, ti
+            pi += 1
+        elif star >= 0:
+            pi = star + 1
+            mark += 1
+            ti = mark
+        else:
+            return False
+    while pi < len(pattern) and pattern[pi] == "*":
+        pi += 1
+    return pi == len(pattern)
+
+
+def contains_all(text, letters):
+    """Does text hold every character of letters, counting repeats, in any order?"""
+    have = Counter(text)
+    return all(have[c] >= k for c, k in Counter(letters).items())
+
+
+def sorted_letters(s):
+    return "".join(sorted(s))
+
+
+class FilterParser:
+    """Compiles an expression to test(w, ws, left) -> bool. w is the word being
+    tested (None inside COMBO), ws the combo's words, left its letters left over."""
+
+    def __init__(self, text, game, names, multi):
+        self.toks = filter_tokens(text)
+        self.i = 0
+        self.game = game
+        self.names = names
+        self.multi = multi
+        self.inside = None          # None, "all" or "combo"
+
+    def peek(self):
+        return self.toks[self.i]
+
+    def take(self):
+        t = self.toks[self.i]
+        self.i += 1
+        return t
+
+    def is_kw(self, word):
+        t = self.peek()
+        return t[0] == "kw" and t[3] == word
+
+    def expect(self, kind):
+        t = self.peek()
+        if t[0] != kind:
+            raise FilterError(t[2], f'expected "{kind}", found {describe(t)}')
+        return self.take()
+
+    def parse(self):
+        e = self.parse_or()
+        t = self.peek()
+        if t[0] != "end":
+            raise FilterError(t[2], f"expected AND, OR or the end, found {describe(t)}")
+        return e
+
+    def parse_or(self):
+        left = self.parse_and()
+        while self.is_kw("or"):
+            self.take()
+            right = self.parse_and()
+            left = (lambda a, b: lambda w, ws, lo: a(w, ws, lo) or b(w, ws, lo))(left, right)
+        return left
+
+    def parse_and(self):
+        left = self.parse_not()
+        while self.is_kw("and"):
+            self.take()
+            right = self.parse_not()
+            left = (lambda a, b: lambda w, ws, lo: a(w, ws, lo) and b(w, ws, lo))(left, right)
+        return left
+
+    def parse_not(self):
+        if self.is_kw("not"):
+            self.take()
+            e = self.parse_not()
+            return lambda w, ws, lo: not e(w, ws, lo)
+        return self.parse_primary()
+
+    def parse_primary(self):
+        t = self.peek()
+        if t[0] == "(":
+            self.take()
+            e = self.parse_or()
+            self.expect(")")
+            return e
+        if t[0] == "kw" and t[3] in ("all", "combo"):
+            word = t[3].upper()
+            if not self.multi:
+                raise FilterError(t[2], f"{word}(...) needs --multi")
+            if self.inside:
+                raise FilterError(t[2], f"{word}(...) can't go inside ALL(...) or COMBO(...)")
+            self.take()
+            self.expect("(")
+            self.inside = t[3]
+            e = self.parse_or()
+            self.inside = None
+            self.expect(")")
+            if t[3] == "all":
+                return lambda w, ws, lo: all(e(x, ws, lo) for x in ws)
+            return lambda w, ws, lo: e(None, ws, lo)
+        if t[0] == "kw" and t[3] == "has":
+            return self.parse_has()
+        if t[0] in ("name", "str"):
+            return self.parse_compare()
+        raise FilterError(t[2], f"expected a field name, found {describe(t)}")
+
+    def parse_has(self):
+        t = self.take()
+        if self.inside == "combo":
+            raise FilterError(t[2], "HAS can't be used inside COMBO(...)")
+        if not self.game:
+            raise FilterError(t[2], "HAS needs the game's data (--game)")
+        n = self.peek()
+        if n[0] not in ("name", "str"):
+            raise FilterError(n[2], f"expected an attribute name after HAS, found {describe(n)}")
+        self.take()
+        name = canonical(n[3], self.names)
+        if name not in self.names:
+            raise FilterError(n[2], f"no word has an attribute called {n[3]}")
+        game = self.game
+        return lambda w, ws, lo: w in game and name in game[w]["attrs"]
+
+    def field(self, t):
+        """(type, getter(w, ws, left)) for a field token. Types: num, text, set."""
+        name, pos, game = t[3], t[2], self.game
+        if self.inside == "combo":
+            if name == "budget" and not game:
+                raise FilterError(pos, "budget needs the game's data (--game)")
+            fields = {
+                "words": ("num", lambda w, ws, lo: len(ws)),
+                "left": ("set", lambda w, ws, lo: sorted_letters(lo)),
+                "budget": ("num", lambda w, ws, lo: sum(float(game[x]["budget"])
+                                                        for x in ws if x in game)),
+                "scrabble": ("num", lambda w, ws, lo: sum(sc(x) for x in ws)),
+                "sc": ("num", lambda w, ws, lo: sum(sc(x) for x in ws)),
+                "letters": ("set", lambda w, ws, lo: sorted_letters("".join(ws))),
+            }
+            if name in fields:
+                return fields[name]
+            raise FilterError(pos, f"unknown COMBO field {name}: use words, left, budget, "
+                                   "scrabble or letters")
+        fields = {
+            "word": ("text", lambda w, ws, lo: w),
+            "length": ("num", lambda w, ws, lo: len(w)),
+            "scrabble": ("num", lambda w, ws, lo: sc(w)),
+            "sc": ("num", lambda w, ws, lo: sc(w)),
+            "letters": ("set", lambda w, ws, lo: sorted_letters(w)),
+        }
+        if name in fields:
+            return fields[name]
+        if name in ("kind", "cat", "budget"):
+            if not game:
+                raise FilterError(pos, f"{name} needs the game's data (--game)")
+            typ = "num" if name == "budget" else "text"
+            return typ, lambda w, ws, lo: word_value(game, w, name)
+        attr = canonical(name, self.names)
+        if attr in self.names:
+            return "num", lambda w, ws, lo: word_value(game, w, attr)
+        if game:
+            raise FilterError(pos, f"unknown field {name}: use word, length, scrabble, "
+                                   "letters, kind, cat, budget or an attribute name")
+        raise FilterError(pos, f"unknown field {name}: use word, length, scrabble or letters")
+
+    def value(self, typ, fname, after):
+        """One value for a field of type typ; after names what came before it."""
+        t = self.peek()
+        if t[0] not in ("num", "str", "name"):
+            raise FilterError(t[2], f"expected a value{after}, found {describe(t)}")
+        self.take()
+        if typ == "num":
+            if t[0] != "num":
+                raise FilterError(t[2], f"{fname} needs a number, found {describe(t)}")
+            return t[3]
+        if t[0] == "num":
+            raise FilterError(t[2], f"{fname} needs text, found {describe(t)}")
+        v = t[3]
+        if fname == "kind":
+            v = babble.KIND_ALIASES.get(v, v)
+        return sorted_letters(v) if typ == "set" else v
+
+    def parse_compare(self):
+        ft = self.take()
+        fname = ft[3]
+        typ, get = self.field(ft)
+        op = self.peek()
+        if op[0] == "op":
+            self.take()
+            if typ != "num" and op[3] not in ("=", "!="):
+                raise FilterError(op[2], f"{fname} is text: use =, !=, LIKE, IN or CONTAINS")
+            want = self.value(typ, fname, f" after {op[1]}")
+            test = {"=": lambda a, b: a == b, "!=": lambda a, b: a != b,
+                    "<": lambda a, b: a < b, "<=": lambda a, b: a <= b,
+                    ">": lambda a, b: a > b, ">=": lambda a, b: a >= b}[op[3]]
+        elif op[0] == "kw" and op[3] in ("like", "contains"):
+            self.take()
+            if typ == "num":
+                raise FilterError(op[2], f"{op[3].upper()} needs a text field, and {fname} is a number")
+            want = self.value("text", fname, f" after {op[3].upper()}")
+            test = (lambda a, b: glob_match(b, a)) if op[3] == "like" else contains_all
+        elif op[0] == "kw" and op[3] == "in":
+            self.take()
+            self.expect("(")
+            wants = [self.value(typ, fname, " in the IN list")]
+            while self.peek()[0] == ",":
+                self.take()
+                wants.append(self.value(typ, fname, " in the IN list"))
+            self.expect(")")
+            want = wants
+            test = lambda a, b: a in b
+        else:
+            raise FilterError(op[2], f"expected an operator after {fname} (=, !=, <, <=, >, >=, "
+                                     f"LIKE, IN or CONTAINS), found {describe(op)}")
+
+        def check(w, ws, lo, get=get, test=test, want=want):
+            v = get(w, ws, lo)
+            return v is not None and test(v, want)
+        return check
+
+
+def compile_filter(text, game, names, multi):
+    """--filter EXPR -> test(w, ws, left), or None for a blank expression."""
+    if not text.strip():
+        return None
+    try:
+        return FilterParser(text, game, names, multi).parse()
+    except FilterError as e:
+        sys.exit(str(e))
+
+
 def grouped(items, key, group_sort):
     """Split items into (group, items) pairs, groups sorted by group_sort."""
     groups = {}
@@ -315,10 +660,12 @@ def single_mode(args, letters, pool, must, words, game):
 
     def fits(w):
         return (args.min <= len(w) <= max_len
+                and w.startswith(args.prefix)
                 and all(w.count(ch) >= n for ch, n in must.items())
                 and can_build(Counter(w), pool, args.blanks)
                 and (args.match is None or args.match(w))
-                and (args.kind_ok is None or args.kind_ok(w)))
+                and (args.kind_ok is None or args.kind_ok(w))
+                and (args.filt is None or args.filt(w, [w], "")))
 
     hits = [w for w in words if w.isalpha() and fits(w)]
     list_words(args, hits, game, fits, lambda n: f"{n} words from {len(letters)} letters.")
@@ -338,8 +685,10 @@ def lookup_mode(args, words, game):
 
     def fits(w):
         return (rx.match(w) is not None
+                and w.startswith(args.prefix)
                 and (args.match is None or args.match(w))
-                and (args.kind_ok is None or args.kind_ok(w)))
+                and (args.kind_ok is None or args.kind_ok(w))
+                and (args.filt is None or args.filt(w, [w], "")))
 
     hits = [w for w in words if w.isalpha() and fits(w)]
     list_words(args, hits, game, fits,
@@ -354,10 +703,27 @@ def multi_mode(args, letters, pool, words, game):
     total = len(letters)
     show = (lambda w: row(w, game[w])) if args.attrs else (lambda w: w)
 
+    contains = letters_only(args.contains)
+    mode = args.contains_mode
+
+    def combo_ok(ws, left):
+        """--contains and --filter for one combo (a word list and its letters left)."""
+        if contains:
+            if mode == "word" and not any(contains_all(w, contains) for w in ws):
+                return False
+            if mode == "run" and not any(contains in w for w in ws):
+                return False
+            if mode == "combo" and not contains_all("".join(ws), contains):
+                return False
+        # --filter: kept when any word matches (ALL and COMBO look at the whole combo).
+        return args.filt is None or any(args.filt(w, ws, left) for w in ws)
+
     def extra_fits(w):
+        # A cursed or blocked word is checked as a one-word combo.
         return (args.min <= len(w) <= len(letters) and pool_sig % sig(w) == 0
                 and (args.match is None or args.match(w))
-                and (args.kind_ok is None or args.kind_ok(w)))
+                and (args.kind_ok is None or args.kind_ok(w))
+                and combo_ok([w], ""))
 
     # Handle --include: take that word out of the pool up front.
     prefix = []
@@ -480,6 +846,8 @@ def multi_mode(args, letters, pool, words, game):
                 continue
             # --has / --where: at least one word must match.
             if args.match and not any(args.match(w) for w in ws):
+                continue
+            if not combo_ok(ws, out):
                 continue
             yield ws, out, " ".join(ws) + tail
 
@@ -968,14 +1336,18 @@ def reroll_mode(args, words, game, odds, odds_label):
     goal = args.goal
     if goal in ("budget", "filter") and not game:
         sys.exit(f"--goal {goal} needs the game's data (--game).")
-    if goal == "filter" and args.match is None and args.kind_ok is None:
-        sys.exit("--goal filter needs --has, --where or --kinds.")
+    if goal == "filter" and args.match is None and args.kind_ok is None and args.filt is None:
+        sys.exit("--goal filter needs --has, --where, --kinds or --filter.")
 
     def budget_of(w):
         return float(game[w]["budget"]) if w in game else 0.0
-    # --kinds has already narrowed the word list, so with no --has/--where
-    # every word left matches.
-    match = (args.match or (lambda w: True)) if goal == "filter" else None
+    # --kinds has already narrowed the word list, so with no --has, --where
+    # or --filter every word left matches.
+    match = None
+    if goal == "filter":
+        has_where, filt = args.match, args.filt
+        match = lambda w: ((has_where is None or has_where(w))
+                           and (filt is None or filt(w, [w], "")))
     root = build_trie(words, args.min, budget_of, match)
     scorer = make_scorer(root, goal, args.min, args.max_words)
     drawer = make_drawer(odds)
@@ -1061,6 +1433,18 @@ def main():
     p.add_argument("--where", action="append", default=[], metavar="EXPR",
                    help='with game data: keep words that match, e.g. --where "armor>5" '
                         "or --where kind=tower (ops > >= < <= = !=)")
+    p.add_argument("--filter", default="", metavar="EXPR",
+                   help='an SQL-style filter, e.g. --filter "kind = tower AND budget > 40"; '
+                        "see README, Advanced filter. Multi: a combo needs one matching "
+                        "word; ALL(...) needs every word, COMBO(...) tests the combo")
+    p.add_argument("--prefix", default="", metavar="TEXT",
+                   help="single and --lookup: keep words that start with TEXT")
+    p.add_argument("--contains", default="", metavar="LETTERS",
+                   help="multi: keep combos with these letters, per --contains-mode")
+    p.add_argument("--contains-mode", default="word", metavar="MODE",
+                   help="multi: word (default: one word has all the letters, any order), "
+                        "run (one word has them together, in order) or combo "
+                        "(the combo uses them: none left over)")
     p.add_argument("--kinds", default="",
                    help="with game data: show only these kinds, e.g. --kinds tower,mod "
                         "(tower, harvester, mod; default all). Multi: every word "
@@ -1124,6 +1508,15 @@ def main():
             sys.exit("--lookup can't be used with --multi.")
     elif args.letters is None:
         p.error("give LETTERS, --lookup PATTERN or --reroll RACK")
+    args.prefix = letters_only(args.prefix)
+    if args.prefix and args.multi:
+        sys.exit("--prefix can't be used with --multi; use --starts.")
+    if args.prefix and args.reroll is not None:
+        sys.exit("--prefix can't be used with --reroll.")
+    if letters_only(args.contains) and not args.multi:
+        sys.exit("--contains only works with --multi.")
+    if args.contains_mode not in ("word", "run", "combo"):
+        sys.exit("--contains-mode: use word, run or combo.")
 
     letters = letters_only(args.letters or "")
     pool = Counter(letters)
@@ -1167,6 +1560,7 @@ def main():
     if (args.has or args.where) and not game:
         sys.exit("--has and --where need the game's data (--game).")
     args.match = make_filter(game, args.has, args.where)
+    args.filt = compile_filter(args.filter, game, attr_names, args.multi)
     needs_game = GAME_FIELDS & ({args.group} | {f for f, _ in args.order})
     if needs_game and not game:
         sys.exit(f"--group-by/--order-by {sorted(needs_game)[0]} needs the game's data (--game).")

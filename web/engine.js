@@ -149,7 +149,7 @@ export const DEFAULTS = {
   letters: "", min: 3, blanks: 0, req: "", multi: false, maxWords: 3,
   include: "", near: 0, starts: "", top: 10, out: "",
   game: null, attrs: false, group: "", order: "", has: [], where: [],
-  kinds: "", lookup: null,
+  kinds: "", lookup: null, filter: "", prefix: "", contains: "", containsMode: "word",
   reroll: null, keep: "", pinned: null, goal: "longest", trials: 200, seed: 1, odds: null,
 };
 
@@ -200,6 +200,15 @@ export function checkArrange(opts) {
   } else if (o.lookup !== null && o.lookup !== undefined) {
     if (cleanLetters(o.letters)) throw new UsageError("lookup-letters", "Give LETTERS or --lookup PATTERN, not both.");
     if (o.multi) throw new UsageError("lookup-multi", "--lookup can't be used with --multi.");
+  }
+  const prefix = cleanLetters(o.prefix);
+  if (prefix && o.multi) throw new UsageError("prefix-multi", "--prefix can't be used with --multi; use --starts.");
+  if (prefix && o.reroll !== null && o.reroll !== undefined) {
+    throw new UsageError("prefix-reroll", "--prefix can't be used with --reroll.");
+  }
+  if (cleanLetters(o.contains) && !o.multi) throw new UsageError("contains-single", "--contains only works with --multi.");
+  if (!["word", "run", "combo"].includes(o.containsMode ?? "word")) {
+    throw new UsageError("contains-mode", "--contains-mode: use word, run or combo.");
   }
   const [groups, orders] = o.multi ? [MULTI_GROUPS, MULTI_ORDERS] : [SINGLE_GROUPS, SINGLE_ORDERS];
   const arranged = Boolean(o.group || o.order);
@@ -301,6 +310,335 @@ export function parseKinds(kinds) {
   return out.size ? out : null;
 }
 
+
+// ---------------------------------------------------------------- --filter
+//
+// An SQL-style expression, parsed by hand. anagrammar.py has a twin written to
+// the same grammar, so errors match word for word:
+//
+//   expr    := and (OR and)*
+//   and     := not (AND not)*
+//   not     := NOT not | primary
+//   primary := "(" expr ")" | ALL "(" expr ")" | COMBO "(" expr ")"
+//            | HAS name | field compare
+//   compare := op value | LIKE value | CONTAINS value | IN "(" value ("," value)* ")"
+//
+// Keywords are case-insensitive. A field or value is a bare word or a quoted
+// string ('...' or "..."); numbers may have a sign and a decimal point.
+// Multi: a combo is kept when any word matches; ALL(e) needs every word,
+// COMBO(e) tests the combo's own fields.
+
+const FILTER_KEYWORDS = new Set(["and", "or", "not", "like", "in", "contains", "has", "all", "combo"]);
+
+// A --filter problem. pos is the 1-based character position, reason the
+// message without the "--filter: position N: " lead and the final period.
+export class FilterError extends UsageError {
+  constructor(pos, reason) {
+    super("filter", `--filter: position ${pos}: ${reason}.`);
+    this.pos = pos;
+    this.reason = reason;
+  }
+}
+
+const isDigit = (c) => c >= "0" && c <= "9" && c.length === 1;
+const isNameStart = (c) => c.length === 1 && ((c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || c === "_");
+
+// Tokens as { type, text, pos (1-based), value }. Types: ( ) , op num str name kw end.
+export function filterTokens(text) {
+  const toks = [];
+  let i = 0;
+  const n = text.length;
+  while (i < n) {
+    const c = text[i];
+    const nxt = i + 1 < n ? text[i + 1] : "";
+    if (" \t\r\n".includes(c)) {
+      i++;
+    } else if ("(),".includes(c)) {
+      toks.push({ type: c, text: c, pos: i + 1, value: c });
+      i++;
+    } else if ("<>!=".includes(c)) {
+      const two = text.slice(i, i + 2);
+      if (two === "<=" || two === ">=" || two === "!=") {
+        toks.push({ type: "op", text: two, pos: i + 1, value: two });
+        i += 2;
+      } else if (c === "!") {
+        throw new FilterError(i + 1, 'unexpected "!" (use != or NOT)');
+      } else {
+        toks.push({ type: "op", text: c, pos: i + 1, value: c });
+        i++;
+      }
+    } else if (c === "'" || c === '"') {
+      const j = text.indexOf(c, i + 1);
+      if (j < 0) throw new FilterError(i + 1, "this quote is never closed");
+      toks.push({ type: "str", text: text.slice(i, j + 1), pos: i + 1, value: text.slice(i + 1, j).toLowerCase() });
+      i = j + 1;
+    } else if (isDigit(c) || (c === "." && isDigit(nxt))
+      || (c === "-" && (isDigit(nxt) || (nxt === "." && isDigit(text.slice(i + 2, i + 3)))))) {
+      let j = i + 1;
+      while (j < n && isDigit(text[j])) j++;
+      if (j < n && text[j] === ".") {
+        j++;
+        while (j < n && isDigit(text[j])) j++;
+      }
+      toks.push({ type: "num", text: text.slice(i, j), pos: i + 1, value: Number(text.slice(i, j)) });
+      i = j;
+    } else if (isNameStart(c)) {
+      let j = i + 1;
+      while (j < n && (isNameStart(text[j]) || isDigit(text[j]) || text[j] === "-")) j++;
+      const word = text.slice(i, j);
+      const low = word.toLowerCase();
+      toks.push({ type: FILTER_KEYWORDS.has(low) ? "kw" : "name", text: word, pos: i + 1, value: low });
+      i = j;
+    } else {
+      throw new FilterError(i + 1, `unexpected "${c}"`);
+    }
+  }
+  toks.push({ type: "end", text: "", pos: n + 1, value: null });
+  return toks;
+}
+
+function describe(t) {
+  if (t.type === "end") return "the end";
+  return t.type === "str" ? t.text : `"${t.text}"`;
+}
+
+// * matches any run, ? one character, anything else itself.
+export function globMatch(pattern, text) {
+  let pi = 0, ti = 0, star = -1, mark = 0;
+  while (ti < text.length) {
+    if (pi < pattern.length && (pattern[pi] === "?" || pattern[pi] === text[ti])) { pi++; ti++; }
+    else if (pi < pattern.length && pattern[pi] === "*") { star = pi; mark = ti; pi++; }
+    else if (star >= 0) { pi = star + 1; mark++; ti = mark; }
+    else return false;
+  }
+  while (pi < pattern.length && pattern[pi] === "*") pi++;
+  return pi === pattern.length;
+}
+
+function charCounts(s) {
+  const m = new Map();
+  for (const c of s) m.set(c, (m.get(c) || 0) + 1);
+  return m;
+}
+
+// Does text hold every character of letters, counting repeats, in any order?
+export function containsAll(text, letters) {
+  const have = charCounts(text);
+  for (const [c, k] of charCounts(letters)) if ((have.get(c) || 0) < k) return false;
+  return true;
+}
+
+// Sorted by UTF-16 code unit, like Python's sorted() for the ASCII text used here.
+const sortedLetters = (s) => [...s].sort(cmp).join("");
+
+const COMPARE = {
+  "=": (a, b) => a === b, "!=": (a, b) => a !== b, "<": (a, b) => a < b,
+  "<=": (a, b) => a <= b, ">": (a, b) => a > b, ">=": (a, b) => a >= b,
+};
+
+// Compiles an expression to test(w, ws, left) -> boolean. w is the word being
+// tested (null inside COMBO), ws the combo's words, left its letters left over.
+class FilterParser {
+  constructor(text, game, names, multi) {
+    this.toks = filterTokens(text);
+    this.i = 0;
+    this.game = game;
+    this.names = names;
+    this.multi = multi;
+    this.inside = null;
+  }
+
+  peek() { return this.toks[this.i]; }
+  take() { return this.toks[this.i++]; }
+  isKw(word) { const t = this.peek(); return t.type === "kw" && t.value === word; }
+
+  expect(type) {
+    const t = this.peek();
+    if (t.type !== type) throw new FilterError(t.pos, `expected "${type}", found ${describe(t)}`);
+    return this.take();
+  }
+
+  parse() {
+    const e = this.parseOr();
+    const t = this.peek();
+    if (t.type !== "end") throw new FilterError(t.pos, `expected AND, OR or the end, found ${describe(t)}`);
+    return e;
+  }
+
+  parseOr() {
+    let left = this.parseAnd();
+    while (this.isKw("or")) {
+      this.take();
+      const a = left, b = this.parseAnd();
+      left = (w, ws, lo) => a(w, ws, lo) || b(w, ws, lo);
+    }
+    return left;
+  }
+
+  parseAnd() {
+    let left = this.parseNot();
+    while (this.isKw("and")) {
+      this.take();
+      const a = left, b = this.parseNot();
+      left = (w, ws, lo) => a(w, ws, lo) && b(w, ws, lo);
+    }
+    return left;
+  }
+
+  parseNot() {
+    if (this.isKw("not")) {
+      this.take();
+      const e = this.parseNot();
+      return (w, ws, lo) => !e(w, ws, lo);
+    }
+    return this.parsePrimary();
+  }
+
+  parsePrimary() {
+    const t = this.peek();
+    if (t.type === "(") {
+      this.take();
+      const e = this.parseOr();
+      this.expect(")");
+      return e;
+    }
+    if (t.type === "kw" && (t.value === "all" || t.value === "combo")) {
+      const word = t.value.toUpperCase();
+      if (!this.multi) throw new FilterError(t.pos, `${word}(...) needs --multi`);
+      if (this.inside) throw new FilterError(t.pos, `${word}(...) can't go inside ALL(...) or COMBO(...)`);
+      this.take();
+      this.expect("(");
+      this.inside = t.value;
+      const e = this.parseOr();
+      this.inside = null;
+      this.expect(")");
+      if (t.value === "all") return (w, ws, lo) => ws.every((x) => e(x, ws, lo));
+      return (w, ws, lo) => e(null, ws, lo);
+    }
+    if (t.type === "kw" && t.value === "has") return this.parseHas();
+    if (t.type === "name" || t.type === "str") return this.parseCompare();
+    throw new FilterError(t.pos, `expected a field name, found ${describe(t)}`);
+  }
+
+  parseHas() {
+    const t = this.take();
+    if (this.inside === "combo") throw new FilterError(t.pos, "HAS can't be used inside COMBO(...)");
+    if (!this.game) throw new FilterError(t.pos, "HAS needs the game's data (--game)");
+    const n = this.peek();
+    if (n.type !== "name" && n.type !== "str") {
+      throw new FilterError(n.pos, `expected an attribute name after HAS, found ${describe(n)}`);
+    }
+    this.take();
+    const name = canonical(n.value, this.names);
+    if (!this.names.has(name)) throw new FilterError(n.pos, `no word has an attribute called ${n.value}`);
+    const game = this.game;
+    return (w) => { const g = game.get(w); return g !== undefined && g.attrs.has(name); };
+  }
+
+  // [type, getter(w, ws, left)] for a field token. Types: num, text, set.
+  field(t) {
+    const name = t.value, pos = t.pos, game = this.game;
+    const own = (obj, k) => Object.prototype.hasOwnProperty.call(obj, k);
+    if (this.inside === "combo") {
+      if (name === "budget" && !game) throw new FilterError(pos, "budget needs the game's data (--game)");
+      const sum = (ws, f) => ws.reduce((s, x) => s + f(x), 0);
+      const fields = {
+        words: ["num", (w, ws) => ws.length],
+        left: ["set", (w, ws, lo) => sortedLetters(lo)],
+        budget: ["num", (w, ws) => sum(ws, (x) => (game.has(x) ? Number(game.get(x).budget) : 0))],
+        scrabble: ["num", (w, ws) => sum(ws, sc)],
+        sc: ["num", (w, ws) => sum(ws, sc)],
+        letters: ["set", (w, ws) => sortedLetters(ws.join(""))],
+      };
+      if (own(fields, name)) return fields[name];
+      throw new FilterError(pos, `unknown COMBO field ${name}: use words, left, budget, scrabble or letters`);
+    }
+    const fields = {
+      word: ["text", (w) => w],
+      length: ["num", (w) => w.length],
+      scrabble: ["num", (w) => sc(w)],
+      sc: ["num", (w) => sc(w)],
+      letters: ["set", (w) => sortedLetters(w)],
+    };
+    if (own(fields, name)) return fields[name];
+    if (name === "kind" || name === "cat" || name === "budget") {
+      if (!game) throw new FilterError(pos, `${name} needs the game's data (--game)`);
+      return [name === "budget" ? "num" : "text", (w) => wordValue(game, w, name)];
+    }
+    const attr = canonical(name, this.names);
+    if (this.names.has(attr)) return ["num", (w) => wordValue(game, w, attr)];
+    if (game) {
+      throw new FilterError(pos, `unknown field ${name}: use word, length, scrabble, `
+        + "letters, kind, cat, budget or an attribute name");
+    }
+    throw new FilterError(pos, `unknown field ${name}: use word, length, scrabble or letters`);
+  }
+
+  // One value for a field of type typ; after names what came before it.
+  value(typ, fname, after) {
+    const t = this.peek();
+    if (t.type !== "num" && t.type !== "str" && t.type !== "name") {
+      throw new FilterError(t.pos, `expected a value${after}, found ${describe(t)}`);
+    }
+    this.take();
+    if (typ === "num") {
+      if (t.type !== "num") throw new FilterError(t.pos, `${fname} needs a number, found ${describe(t)}`);
+      return t.value;
+    }
+    if (t.type === "num") throw new FilterError(t.pos, `${fname} needs text, found ${describe(t)}`);
+    let v = t.value;
+    if (fname === "kind" && Object.prototype.hasOwnProperty.call(KIND_ALIASES, v)) v = KIND_ALIASES[v];
+    return typ === "set" ? sortedLetters(v) : v;
+  }
+
+  parseCompare() {
+    const ft = this.take();
+    const fname = ft.value;
+    const [typ, get] = this.field(ft);
+    const op = this.peek();
+    let want, test;
+    if (op.type === "op") {
+      this.take();
+      if (typ !== "num" && op.value !== "=" && op.value !== "!=") {
+        throw new FilterError(op.pos, `${fname} is text: use =, !=, LIKE, IN or CONTAINS`);
+      }
+      want = this.value(typ, fname, ` after ${op.text}`);
+      test = COMPARE[op.value];
+    } else if (op.type === "kw" && (op.value === "like" || op.value === "contains")) {
+      this.take();
+      const word = op.value.toUpperCase();
+      if (typ === "num") throw new FilterError(op.pos, `${word} needs a text field, and ${fname} is a number`);
+      want = this.value("text", fname, ` after ${word}`);
+      test = op.value === "like" ? (a, b) => globMatch(b, a) : containsAll;
+    } else if (op.type === "kw" && op.value === "in") {
+      this.take();
+      this.expect("(");
+      const wants = [this.value(typ, fname, " in the IN list")];
+      while (this.peek().type === ",") {
+        this.take();
+        wants.push(this.value(typ, fname, " in the IN list"));
+      }
+      this.expect(")");
+      want = wants;
+      test = (a, b) => b.includes(a);
+    } else {
+      throw new FilterError(op.pos, `expected an operator after ${fname} (=, !=, <, <=, >, >=, `
+        + `LIKE, IN or CONTAINS), found ${describe(op)}`);
+    }
+    return (w, ws, lo) => {
+      const v = get(w, ws, lo);
+      return v !== null && v !== undefined && test(v, want);
+    };
+  }
+}
+
+// --filter EXPR -> test(w, ws, left), or null for a blank expression.
+// Throws FilterError (a UsageError with code "filter" and pos).
+export function compileFilter(text, game, names, multi) {
+  if (!text || !String(text).trim()) return null;
+  return new FilterParser(String(text), game, names || attrNames(game), Boolean(multi)).parse();
+}
+
 // Every option check, in the CLI's order (after the word list is read).
 function prepare(o) {
   const checked = checkArrange(o);
@@ -318,6 +656,7 @@ function prepare(o) {
     throw new UsageError("filter-needs-game", "--has and --where need the game's data (--game).");
   }
   const match = makeFilter(game, has, where);
+  const filt = compileFilter(o.filter, game, names, o.multi);
   const needs = [group, ...order.map(([f]) => f)].filter((f) => GAME_FIELDS.has(f)).sort();
   if (needs.length && !game) {
     throw new UsageError("arrange-needs-game", `--group-by/--order-by ${needs[0]} needs the game's data (--game).`);
@@ -331,7 +670,7 @@ function prepare(o) {
     throw new UsageError("out-arranged", "--out saves every combo in rank order; it can't be used with "
       + "--group-by, --order-by or --attrs.");
   }
-  return { game, group, order, match, kinds, kindOk, attrs: Boolean(o.attrs) };
+  return { game, group, order, match, filt, kinds, kindOk, attrs: Boolean(o.attrs) };
 }
 
 // ---------------------------------------------------------------- arranging
@@ -465,12 +804,14 @@ function listWords(words, p, fits) {
 export function singleWords(words, opts) {
   const o = { ...DEFAULTS, ...opts, multi: false };
   const p = prepare(o);
-  const { match, kindOk } = p;
+  const { match, kindOk, filt } = p;
   const { letters, pool, must, ignored, warning } = resolveInput(o);
   const maxLen = letters.length + o.blanks;
+  const prefix = cleanLetters(o.prefix);
 
   function fits(w) {
     if (w.length < o.min || w.length > maxLen) return false;
+    if (!w.startsWith(prefix)) return false;
     const c = counts(w);
     let short = 0;
     for (let i = 0; i < 26; i++) {
@@ -480,7 +821,7 @@ export function singleWords(words, opts) {
         if (short > o.blanks) return false;
       }
     }
-    return (!match || match(w)) && (!kindOk || kindOk(w));
+    return (!match || match(w)) && (!kindOk || kindOk(w)) && (!filt || filt(w, [w], ""));
   }
 
   return { letters, ignored, warning, ...listWords(words, p, fits) };
@@ -519,10 +860,12 @@ function patternRegex(pattern) {
 export function lookup(words, opts) {
   const o = { ...DEFAULTS, ...opts, multi: false, letters: "", lookup: opts.lookup ?? "" };
   const p = prepare(o);
-  const { match, kindOk } = p;
+  const { match, kindOk, filt } = p;
   const pattern = cleanPattern(o.lookup);
   const rx = patternRegex(pattern);
-  const fits = (w) => rx.test(w) && (!match || match(w)) && (!kindOk || kindOk(w));
+  const prefix = cleanLetters(o.prefix);
+  const fits = (w) => rx.test(w) && w.startsWith(prefix) && (!match || match(w))
+    && (!kindOk || kindOk(w)) && (!filt || filt(w, [w], ""));
   return { pattern, ...listWords(words, p, fits) };
 }
 
@@ -542,9 +885,22 @@ export function formatLookup(result) {
 export function multiSearch(words, opts) {
   const o = { ...DEFAULTS, ...opts, multi: true };
   const p = prepare(o);
-  const { game, match, kindOk } = p;
+  const { game, match, kindOk, filt } = p;
   const { letters, ignored, warning } = resolveInput(o);
   let poolSig = sig(letters);
+  const contains = cleanLetters(o.contains);
+  const mode = o.containsMode || "word";
+
+  // --contains and --filter for one combo (its words and letters left over).
+  function comboOk(ws, left) {
+    if (contains) {
+      if (mode === "word" && !ws.some((w) => containsAll(w, contains))) return false;
+      if (mode === "run" && !ws.some((w) => w.includes(contains))) return false;
+      if (mode === "combo" && !containsAll(ws.join(""), contains)) return false;
+    }
+    // --filter: kept when any word matches (ALL and COMBO look at the whole combo).
+    return !filt || ws.some((w) => filt(w, ws, left));
+  }
   let total = letters.length;
   let prefix = [];
   let maxWords = o.maxWords;
@@ -563,9 +919,10 @@ export function multiSearch(words, opts) {
   }
 
   // Cursed and blocked words are checked against the pool left after
-  // --include, as the CLI's extra_fits does.
+  // --include, as the CLI's extra_fits does, each as a one-word combo.
   const ex = extras(game, (w) => o.min <= w.length && w.length <= letters.length
-    && poolSig % sig(w) === 0n && (!match || match(w)) && (!kindOk || kindOk(w)));
+    && poolSig % sig(w) === 0n && (!match || match(w)) && (!kindOk || kindOk(w))
+    && comboOk([w], ""));
 
   const groups = new Map();
   if (done === null) {
@@ -665,6 +1022,7 @@ export function multiSearch(words, opts) {
         if (starts.length && !starts.every((c) => ws.some((w) => w[0] === c))) return;
         // --has / --where: at least one word must match.
         if (match && !ws.some(match)) return;
+        if (!comboOk(ws, out)) return;
         yield { words: ws, left: out };
         return;
       }
@@ -1105,7 +1463,7 @@ let trieCache = null;
 function* rerollSteps(words, opts) {
   const o = { ...DEFAULTS, ...opts, multi: false, letters: opts.letters ?? "", reroll: opts.reroll ?? "" };
   const p = prepare(o);
-  const { game, match, kindOk } = p;
+  const { game, match, kindOk, filt } = p;
   const rack = cleanLetters(o.reroll);
   if (!rack) throw new UsageError("reroll-empty", "--reroll: give the rack's letters, e.g. --reroll aeiqrtx");
   const trials = o.trials;
@@ -1125,15 +1483,15 @@ function* rerollSteps(words, opts) {
   if ((goal === "budget" || goal === "filter") && !game) {
     throw new UsageError("goal-needs-game", `--goal ${goal} needs the game's data (--game).`);
   }
-  if (goal === "filter" && !match && !kindOk) {
-    throw new UsageError("goal-filter", "--goal filter needs --has, --where or --kinds.");
+  if (goal === "filter" && !match && !kindOk && !filt) {
+    throw new UsageError("goal-filter", "--goal filter needs --has, --where, --kinds or --filter.");
   }
   const odds = o.odds ? (o.odds.weights ? o.odds : parseOdds(o.odds)) : null;
   const seed = o.seed;
   const n = rack.length;
 
   // The trie depends on the word list, --min, --kinds and, for filter, the filter.
-  const tkey = JSON.stringify([o.min, goal === "filter" ? [o.has, o.where] : null, o.kinds,
+  const tkey = JSON.stringify([o.min, goal === "filter" ? [o.has, o.where, o.filter] : null, o.kinds,
     goal === "budget" || goal === "filter"]);
   let trie;
   if (trieCache && trieCache.words === words && trieCache.game === game && trieCache.key === tkey) {
@@ -1141,8 +1499,9 @@ function* rerollSteps(words, opts) {
   } else {
     const list = kindOk ? words.filter(kindOk) : words;
     const budgetOf = (w) => (game && game.has(w) ? Number(game.get(w).budget) : 0);
-    // --kinds has already narrowed the list, so with no --has/--where every word matches.
-    const m = goal === "filter" ? (match || (() => true)) : null;
+    // --kinds has already narrowed the list, so with no --has, --where or
+    // --filter every word matches.
+    const m = goal === "filter" ? (w) => (!match || match(w)) && (!filt || filt(w, [w], "")) : null;
     trie = buildTrie(list, o.min, budgetOf, m);
     trieCache = { words, game, key: tkey, trie };
   }

@@ -103,10 +103,12 @@ python anagrammar.py aelrstnodcipmughb --game "<game folder>" --multi --has "bur
 | `--min N` | both | Shortest word allowed (default 3) |
 | `--blanks N` | single | Wildcard tiles (ignored in multi mode) |
 | `--req LETTERS` | single | Letters every word must contain; letters not in the pool are ignored, with a warning |
+| `--prefix TEXT` | single | Words that start with TEXT, e.g. `pre` keeps `preset`. Also works with `--lookup` |
 | `--multi` | | Find combos that use every letter |
 | `--max-words N` | multi | Most words per combo (default 3) |
 | `--include WORD` | multi | A word every combo must contain |
 | `--starts LETTERS` | multi | Each letter must start some word in the combo |
+| `--contains LETTERS [--contains-mode MODE]` | multi | Keep combos with these letters. `word` (default): one word has them all, any order; `run`: one word has them together, in order; `combo`: the combo uses them (none left over) |
 | `--near [N]` | multi | Also show combos that leave up to N letters unused (bare `--near` means 2) |
 | `--top N` | multi | Combos to print per section (default 10) |
 | `--out FILE` | multi | Write every combo to FILE instead of printing the top N |
@@ -118,10 +120,11 @@ python anagrammar.py aelrstnodcipmughb --game "<game folder>" --multi --has "bur
 | `--has NAME` | both | With game data: keep words that have this attribute. Multi: a combo needs one such word. Repeatable |
 | `--where "NAME OP VALUE"` | both | With game data: keep matching words, e.g. `"armor>5"`, `kind=tower`. Ops `> >= < <= = !=`. Repeatable; all must match |
 | `--kinds LIST` | both | With game data: only these kinds, e.g. `tower,mod` (default all). Multi: every word must be one |
+| `--filter "EXPR"` | both | An SQL-style filter; see [Advanced filter](#advanced-filter). Combines with the other options by AND |
 | `--lookup [PATTERN]` | | List words matching PATTERN (`*` any letters, `?` one letter; blank = all). Takes the filter and arrange options |
 | `--reroll RACK` | | Keep or reroll advice for RACK |
 | `--keep LETTERS` | reroll | Letters always kept |
-| `--goal GOAL` | reroll | `longest` (default), `every` (uses every letter), `budget`, `filter` (a word matching `--has`/`--where`/`--kinds`); the last two need game data |
+| `--goal GOAL` | reroll | `longest` (default), `every` (uses every letter), `budget`, `filter` (a word matching `--has`/`--where`/`--kinds`/`--filter`); the last two need game data |
 | `--trials N`, `--seed N` | reroll | Simulated rerolls per keep set (default 200), random seed (default 1) |
 | `--odds FILE` | reroll | Letter odds file (default `local/odds.json` when present; `none` for Scrabble tile counts) |
 
@@ -141,6 +144,25 @@ campgrounds blithe
 Showing top 5. Use --top N to show more, or --out FILE to save them all.
 ```
 
+### Advanced filter
+`--filter` takes an expression, like an SQL `WHERE` clause:
+
+```
+python anagrammar.py aelrstnodcipmughb --game "<game folder>" --filter "kind = tower AND budget > 40"
+python anagrammar.py aelrstnodcipmughb --filter "word LIKE 'pro*' OR word CONTAINS 'qu'"
+python anagrammar.py aelrstnodcipmughb --game "<game folder>" --filter "HAS \"attack speed aura\" AND NOT kind IN (mod, harvester)"
+python anagrammar.py aelrstnodcipmughb --game "<game folder>" --multi --filter "ALL(kind = tower)"
+python anagrammar.py aelrstnodcipmughb --game "<game folder>" --multi --filter "COMBO(budget > 120 AND words = 2)"
+python anagrammar.py --lookup --game "<game folder>" --filter "'damage aura' > 30"
+```
+
+- Fields: `word`, `length`, `scrabble` (or `sc`), `letters` (the word's letters, any order) and, with game data, `kind`, `cat` (`normal`, `cursed`, `blocked`), `budget` and any attribute. Quote names with spaces. The older attribute names (`firerate buff aura`) and kinds (`action`, `quality`) still work.
+- Operators: `= != < <= > >=`, `LIKE 'pattern'` (`*` any run, `?` one letter, as in `--lookup`), `IN (a, b)`, `CONTAINS 'letters'` (all of them, any order), `HAS "attribute"`, `AND`, `OR`, `NOT` and parentheses. `NOT` binds tightest, then `AND`, then `OR`. Keywords can be any case.
+- Multi: a combo is kept when any of its words matches. `ALL(...)` needs every word to match. `COMBO(...)` tests the combo itself, with `words` (how many), `left` (letters left over), `budget`, `scrabble` and `letters`.
+- Mistakes are reported with the position, e.g. `--filter: position 7: expected a value after =, found the end.`
+
+`--filter` also works with `--lookup` and as the `--goal filter` target in Keep or reroll.
+
 ## How the search works
 Each letter maps to a prime, and a word's signature is the product of its letters' primes. Anagrams share a signature, and a word fits in a pool when the pool's product divides by the word's with no remainder. The search groups the word list by signature, orders groups longest first, and builds combos depth-first, so each combo is found once and results come out already ranked. Near misses try every way of leaving out N letters before matching the last word.
 
@@ -150,7 +172,7 @@ Each letter maps to a prime, and a word's signature is the product of its letter
 `words.txt` is the ENABLE word list (172,823 words), which is in the public domain. Words the game accepts may be missing from it, and the other way round: the game's own list has about 27,000 words ENABLE lacks, such as `qi` and `za`. Use the game's list with `--game` (see above), swap in any list with `--words`, or replace `words.txt` to change the web version too.
 
 ## Tests
-`tests/cases.json` holds the CLI's output for 130 cases. Both versions must reproduce it byte for byte. The game cases use `tests/fixtures/fake_game`, a made-up folder in the game's file layout; it holds no data from the game.
+`tests/cases.json` holds the CLI's output for 221 cases. Both versions must reproduce it byte for byte. The game cases use `tests/fixtures/fake_game`, a made-up folder in the game's file layout; it holds no data from the game.
 
 ```
 python -m pytest tests

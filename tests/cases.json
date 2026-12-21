@@ -1583,7 +1583,1281 @@
    "filter"
   ],
   "stdout": "",
-  "stderr": "--goal filter needs --has, --where or --kinds.\n",
+  "stderr": "--goal filter needs --has, --where, --kinds or --filter.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "filter eq",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "kind = tower",
+   "--group-by",
+   "none"
+  ],
+  "stdout": "\ninlets\nion\nlent\nlisten\noil\npins\npiston\nplot\nsplit\nspoil\nten\ntens\ntiles\ntip\ntone\ntops\n\n16 words from 9 letters.\n\n--- cursed words ---\nspit\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter ne",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "kind != tower AND length >= 6"
+  ],
+  "stdout": "\n--- 6 letters ---\nenlist\npilots\npoints\npolite\nsilent\ntinsel\n\n6 words from 9 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter lt",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "budget < 15",
+   "--attrs"
+  ],
+  "stdout": "\n--- 4 letters ---\nnote            mod          13.7   4  +56.4 damage aura\nplot            tower        13.5   6  armor 2.5, slow 10.11\npots            harvester    13.9   6  ore+wood 3.5 every 3.2s, range 5.5\nsent            mod            14   4  +10.08 armor\ntens            tower        12.3   4  hp 150, crit 48.58\n\n--- 3 letters ---\nits             mod            13   3  +47.4 damage aura\nlip             harvester    11.6   5  ore 3.5 every 3.2s, range 5.5\n\n7 words from 9 letters.\n\n--- blocked words ---\nslop            mod          13.4   6  +13 toughness\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter le",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "budget <= 19.2",
+   "--attrs"
+  ],
+  "stdout": "\n--- 6 letters ---\npilots          mod          18.9   8  +34.91 armor\n\n--- 5 letters ---\npoint           mod          17.4   7  +9.74 armor\nsplit           tower        18.7   7  crit 28.75\nspoil           tower        15.8   7  armor 2.5, crit 75.24\n\n--- 4 letters ---\nnote            mod          13.7   4  +56.4 damage aura\nplot            tower        13.5   6  armor 2.5, slow 10.11\npost            mod          19.2   6  x2.76 damage aura\npots            harvester    13.9   6  ore+wood 3.5 every 3.2s, range 5.5\nsent            mod            14   4  +10.08 armor\nstop            mod          18.9   6  +2.67 damage aura\ntens            tower        12.3   4  hp 150, crit 48.58\ntops            tower          16   6  armor 12\n\n--- 3 letters ---\nion             tower        15.4   3  burn aura 62.63\nits             mod            13   3  +47.4 damage aura\nlip             harvester    11.6   5  ore 3.5 every 3.2s, range 5.5\noil             tower          17   3  -\nopt             mod          19.2   5  +27.27 damage aura\npit             harvester    15.4   5  ore+wood 2 every 3.2s, range 5.5\n\n18 words from 9 letters.\n\n--- blocked words ---\nslop            mod          13.4   6  +13 toughness\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter gt",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "armor > 5",
+   "--attrs"
+  ],
+  "stdout": "\n--- 6 letters ---\npilots          mod          18.9   8  +34.91 armor\n\n--- 5 letters ---\nnotes           mod          29.8   5  +44.94 armor\npoint           mod          17.4   7  +9.74 armor\ntiles           tower        44.8   5  armor 12, crit 59.5\ntoils           mod            39   5  +29.23 armor\n\n--- 4 letters ---\nlent            tower        30.7   4  hp 60, armor 12\nlips            mod          31.9   6  +28.56 armor\nlisp            mod          22.4   6  +48.7 armor\nsent            mod            14   4  +10.08 armor\ntile            mod          23.1   4  +42.11 armor\ntone            tower        28.7   4  armor 6\ntops            tower          16   6  armor 12\n\n--- 3 letters ---\nten             tower        22.3   3  hp 150, armor 12, heal aura 79.62\n\n13 words from 9 letters.\n\n--- cursed words ---\nsnot            mod          24.8   4  +51.73 armor\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter ge",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "length >= 7"
+  ],
+  "stdout": "\n0 words from 9 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter like",
+  "args": [
+   "listenpot",
+   "--filter",
+   "word LIKE 'p*t'"
+  ],
+  "stdout": "\n--- 8 letters ---\npolitest\n\n--- 7 letters ---\nplenist\n\n--- 6 letters ---\npiolet\npotent\n\n--- 5 letters ---\npetit\npilot\npinot\npoint\nposit\n\n--- 4 letters ---\npelt\npent\npest\npint\nplot\npoet\npost\n\n--- 3 letters ---\npet\npit\npot\n\n19 words from 9 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter like question",
+  "args": [
+   "listenpot",
+   "--filter",
+   "word like '?o?'"
+  ],
+  "stdout": "\n--- 3 letters ---\neon\nion\nlop\nlot\nnos\nnot\npoi\npol\npot\nsol\nson\nsop\nsot\ntoe\nton\ntop\ntot\n\n17 words from 9 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter in",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "kind IN (harvester, 'mod') AND budget > 30",
+   "--attrs"
+  ],
+  "stdout": "\n--- 6 letters ---\nenlist          mod          47.8   6  +56.58 toughness\npoints          mod          30.2   8  x2.29 toughness\n\n--- 5 letters ---\ninlet           harvester    38.5   5  wood 2 every 3.2s, range 5.5\nonset           harvester    39.7   5  ore+wood 3.5 every 3.2s, range 5.5\npilot           harvester      32   7  ore+wood 2 every 3.2s, range 5.5\nposit           mod          32.5   7  x2.67 armor\nspilt           mod            34   7  grants damage aura 2.24\ntoils           mod            39   5  +29.23 armor\n\n--- 4 letters ---\ninto            harvester      35   4  ore 3.5 every 3.2s, range 5.5\nlips            mod          31.9   6  +28.56 armor\nslip            mod          34.8   6  grants toughness 1.38\nslot            mod          32.6   4  +24.68 damage aura\nspin            mod          34.6   6  grants armor 2.85\n\n13 words from 9 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter in numbers",
+  "args": [
+   "listenpot",
+   "--filter",
+   "length IN (4, 7)",
+   "--group-by",
+   "none"
+  ],
+  "stdout": "\nenol\nentoils\neons\nepos\nepsilon\ninto\nions\nisle\nleis\nleno\nlens\nlent\nlept\nleptons\nlest\nlets\nlien\nlies\nline\nlino\nlins\nlint\nlion\nlips\nlisp\nlist\nlite\nlitotes\nlits\nloin\nlone\nlope\nlops\nlose\nlost\nloti\nlots\nnest\nnets\nnett\nnils\nnips\nnite\nnits\nnoel\nnoes\nnoil\nnope\nnose\nnote\noils\noles\nones\nopen\nopes\nopts\npein\npelt\npens\npent\npeon\npeso\npest\npets\npies\npile\npine\npinoles\npins\npint\npintles\npintoes\npiolets\npion\npiso\npistole\npits\nplenist\nplie\nplot\npoet\npointes\npois\npole\npols\npone\npons\npontils\npose\npost\npotline\npots\npotties\npottles\nsent\nsept\nsett\nsilo\nsilt\nsine\nsipe\nsite\nslip\nslit\nsloe\nslop\nslot\nsnip\nsnit\nsnot\nsoil\nsole\nsoli\nsone\nspin\nspit\nspittle\nspot\nspotlit\nstep\nstet\nstop\ntels\ntens\ntent\ntest\ntets\nties\ntile\ntils\ntilt\ntine\ntins\ntint\ntips\ntiptoes\ntits\ntoes\ntoil\ntoilets\ntoit\ntole\ntone\ntoniest\ntonlets\ntons\ntope\ntopi\ntopline\ntops\ntost\ntote\ntots\n\n153 words from 9 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter contains",
+  "args": [
+   "listenpot",
+   "--filter",
+   "word CONTAINS 'pt'"
+  ],
+  "stdout": "\n--- 8 letters ---\nnepotist\nplotties\npolitest\npotlines\ntoplines\n\n--- 7 letters ---\nleptons\npintles\npintoes\npiolets\npistole\nplenist\npointes\npontils\npotline\npotties\npottles\nspittle\nspotlit\ntiptoes\ntopline\n\n--- 6 letters ---\ninstep\nlepton\nnetops\npilots\npinots\npintle\npintos\npiolet\npistol\npiston\npitons\npointe\npoints\npolite\npontes\npontil\npostin\npotent\npotsie\npottle\nsopite\nspinet\nspinto\nsplent\nsplint\nspoilt\nstipel\ntiptoe\n\n--- 5 letters ---\nestop\ninept\nnetop\npelts\npesto\npetit\npetti\npetto\npilot\npinot\npinto\npints\npiste\npiton\nplots\npoets\npoint\nposit\nslept\nslipt\nspelt\nspent\nspilt\nspite\nsplit\nstipe\nstope\nstopt\ntopes\ntopis\n\n--- 4 letters ---\nlept\nopts\npelt\npent\npest\npets\npint\npits\nplot\npoet\npost\npots\nsept\nspit\nspot\nstep\nstop\ntips\ntope\ntopi\ntops\n\n--- 3 letters ---\nopt\npet\npit\npot\ntip\ntop\n\n105 words from 9 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter letters",
+  "args": [
+   "listenpot",
+   "--filter",
+   "letters = 'stop'"
+  ],
+  "stdout": "\n--- 4 letters ---\nopts\npost\npots\nspot\nstop\ntops\n\n6 words from 9 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter letters in",
+  "args": [
+   "listenpot",
+   "--filter",
+   "letters IN (pots, 'nets')"
+  ],
+  "stdout": "\n--- 4 letters ---\nnest\nnets\nopts\npost\npots\nsent\nspot\nstop\ntens\ntops\n\n10 words from 9 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter has",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "HAS slow OR HAS 'heal aura'",
+   "--attrs"
+  ],
+  "stdout": "\n--- 6 letters ---\nlisten          tower        29.7   6  hp 220, slow 81.96\npiston          tower        35.3   8  slow 81.97\n\n--- 4 letters ---\npins            tower        22.6   6  armor 2.5, heal aura 70.77\nplot            tower        13.5   6  armor 2.5, slow 10.11\n\n--- 3 letters ---\nten             tower        22.3   3  hp 150, armor 12, heal aura 79.62\ntip             tower        22.6   5  heal aura 81.84\n\n6 words from 9 letters.\n\n--- cursed words ---\nspit            tower        26.6   6  hp 60, slow 50.53\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter not",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "NOT kind = mod AND NOT HAS slow"
+  ],
+  "stdout": "\n--- 6 letters ---\ninlets\npolite\nsilent\n\n--- 5 letters ---\ninlet\nonset\npilot\nsplit\nspoil\ntiles\n\n--- 4 letters ---\ninto\nlent\npins\npots\nsoil\nspot\ntens\ntoil\ntone\ntops\n\n--- 3 letters ---\nion\nlip\nlot\nnet\noil\npit\npot\nten\ntip\n\n28 words from 9 letters.\n\n--- blocked words ---\npelt\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter not twice",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "NOT NOT kind = tower"
+  ],
+  "stdout": "\n--- 6 letters ---\ninlets\nlisten\npiston\n\n--- 5 letters ---\nsplit\nspoil\ntiles\n\n--- 4 letters ---\nlent\npins\nplot\ntens\ntone\ntops\n\n--- 3 letters ---\nion\noil\nten\ntip\n\n16 words from 9 letters.\n\n--- cursed words ---\nspit\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter and before or",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "kind = tower OR kind = harvester AND budget > 30",
+   "--attrs"
+  ],
+  "stdout": "\n--- 6 letters ---\ninlets          tower        38.8   6  hp 60, armor 2.5, burn aura 49.12\nlisten          tower        29.7   6  hp 220, slow 81.96\npiston          tower        35.3   8  slow 81.97\n\n--- 5 letters ---\ninlet           harvester    38.5   5  wood 2 every 3.2s, range 5.5\nonset           harvester    39.7   5  ore+wood 3.5 every 3.2s, range 5.5\npilot           harvester      32   7  ore+wood 2 every 3.2s, range 5.5\nsplit           tower        18.7   7  crit 28.75\nspoil           tower        15.8   7  armor 2.5, crit 75.24\ntiles           tower        44.8   5  armor 12, crit 59.5\n\n--- 4 letters ---\ninto            harvester      35   4  ore 3.5 every 3.2s, range 5.5\nlent            tower        30.7   4  hp 60, armor 12\npins            tower        22.6   6  armor 2.5, heal aura 70.77\nplot            tower        13.5   6  armor 2.5, slow 10.11\ntens            tower        12.3   4  hp 150, crit 48.58\ntone            tower        28.7   4  armor 6\ntops            tower          16   6  armor 12\n\n--- 3 letters ---\nion             tower        15.4   3  burn aura 62.63\noil             tower          17   3  -\nten             tower        22.3   3  hp 150, armor 12, heal aura 79.62\ntip             tower        22.6   5  heal aura 81.84\n\n20 words from 9 letters.\n\n--- cursed words ---\nspit            tower        26.6   6  hp 60, slow 50.53\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter parens",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "(kind = tower OR kind = harvester) AND budget > 30",
+   "--attrs"
+  ],
+  "stdout": "\n--- 6 letters ---\ninlets          tower        38.8   6  hp 60, armor 2.5, burn aura 49.12\npiston          tower        35.3   8  slow 81.97\n\n--- 5 letters ---\ninlet           harvester    38.5   5  wood 2 every 3.2s, range 5.5\nonset           harvester    39.7   5  ore+wood 3.5 every 3.2s, range 5.5\npilot           harvester      32   7  ore+wood 2 every 3.2s, range 5.5\ntiles           tower        44.8   5  armor 12, crit 59.5\n\n--- 4 letters ---\ninto            harvester      35   4  ore 3.5 every 3.2s, range 5.5\nlent            tower        30.7   4  hp 60, armor 12\n\n8 words from 9 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter not before and",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "NOT kind = tower OR length = 3"
+  ],
+  "stdout": "\n--- 6 letters ---\nenlist\npilots\npoints\npolite\nsilent\ntinsel\n\n--- 5 letters ---\ninlet\nislet\nnotes\nonset\npilot\npoint\nposit\nspilt\nstone\ntoils\n\n--- 4 letters ---\ninto\nlens\nlint\nlips\nlisp\nlost\nnest\nnote\npost\npots\nsent\nslip\nslot\nsoil\nspin\nspot\nstop\ntile\ntoil\n\n--- 3 letters ---\nion\nits\nlip\nlot\nnet\noil\nopt\npin\npit\npot\nsit\nten\ntip\ntop\n\n49 words from 9 letters.\n\n--- cursed words ---\nsnot\n\n--- blocked words ---\npelt\nslop\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter keywords any case",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "Kind = Tower and NOT has SLOW"
+  ],
+  "stdout": "\n--- 6 letters ---\ninlets\n\n--- 5 letters ---\nsplit\nspoil\ntiles\n\n--- 4 letters ---\nlent\npins\ntens\ntone\ntops\n\n--- 3 letters ---\nion\noil\nten\ntip\n\n13 words from 9 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter quoted field",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "\"burn aura\" > 40 OR 'heal aura' > 0",
+   "--attrs"
+  ],
+  "stdout": "\n--- 6 letters ---\ninlets          tower        38.8   6  hp 60, armor 2.5, burn aura 49.12\n\n--- 4 letters ---\npins            tower        22.6   6  armor 2.5, heal aura 70.77\n\n--- 3 letters ---\nion             tower        15.4   3  burn aura 62.63\nten             tower        22.3   3  hp 150, armor 12, heal aura 79.62\ntip             tower        22.6   5  heal aura 81.84\n\n5 words from 9 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter double quoted value",
+  "args": [
+   "listenpot",
+   "--filter",
+   "word = \"pots\" OR word = 'tops'"
+  ],
+  "stdout": "\n--- 4 letters ---\npots\ntops\n\n2 words from 9 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter attr alias",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "'dmg buff aura' > 20",
+   "--attrs"
+  ],
+  "stdout": "\n--- 4 letters ---\nnote            mod          13.7   4  +56.4 damage aura\nslot            mod          32.6   4  +24.68 damage aura\n\n--- 3 letters ---\nits             mod            13   3  +47.4 damage aura\nopt             mod          19.2   5  +27.27 damage aura\npin             mod          24.1   5  +22.08 damage aura\n\n5 words from 9 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter attr label",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "'damage aura' > 20",
+   "--attrs"
+  ],
+  "stdout": "\n--- 4 letters ---\nnote            mod          13.7   4  +56.4 damage aura\nslot            mod          32.6   4  +24.68 damage aura\n\n--- 3 letters ---\nits             mod            13   3  +47.4 damage aura\nopt             mod          19.2   5  +27.27 damage aura\npin             mod          24.1   5  +22.08 damage aura\n\n5 words from 9 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter has alias",
+  "args": [
+   "rate",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "HAS 'firerate buff aura'"
+  ],
+  "stdout": "\n--- 4 letters ---\nrate\ntear\n\n2 words from 4 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter unquoted hyphen",
+  "args": [
+   "rate",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "multi-harvest > 1",
+   "--attrs"
+  ],
+  "stdout": "\n--- 3 letters ---\ntar             harvester      14   3  ore 2 every 3.2s, multi-harvest 2\n\n1 words from 4 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter kind alias",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "kind = quality AND length = 6"
+  ],
+  "stdout": "\n--- 6 letters ---\nenlist\npilots\npoints\ntinsel\n\n4 words from 9 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter kind in alias",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "kind IN (action, tower) AND length = 6"
+  ],
+  "stdout": "\n--- 6 letters ---\nenlist\ninlets\nlisten\npilots\npiston\npoints\ntinsel\n\n7 words from 9 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter scrabble",
+  "args": [
+   "listenpot",
+   "--filter",
+   "scrabble >= 10"
+  ],
+  "stdout": "\n--- 8 letters ---\nnepotist\nplotties\npolitest\npotlines\ntoplines\n\n5 words from 9 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter sc alias",
+  "args": [
+   "listenpot",
+   "--filter",
+   "sc >= 10"
+  ],
+  "stdout": "\n--- 8 letters ---\nnepotist\nplotties\npolitest\npotlines\ntoplines\n\n5 words from 9 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter negative number",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "armor > -1.5 AND budget > .5",
+   "--group-by",
+   "none"
+  ],
+  "stdout": "\ninlets\nion\nlent\nlips\nlisp\nlisten\nnest\nnotes\noil\npilots\npins\npiston\nplot\npoint\nposit\nsent\nspin\nsplit\nspoil\nten\ntens\ntile\ntiles\ntip\ntoils\ntone\ntops\n\n27 words from 9 letters.\n\n--- cursed words ---\nsnot\nspit\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter cat",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "cat = cursed"
+  ],
+  "stdout": "\n0 words from 9 letters.\n\n--- cursed words ---\nsnot\nspit\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter blank",
+  "args": [
+   "listenpot",
+   "--filter",
+   "  "
+  ],
+  "stdout": "\n--- 8 letters ---\nnepotist\nplotties\npolitest\npotlines\ntoplines\n\n--- 7 letters ---\nentoils\nepsilon\nleptons\nlitotes\npinoles\npintles\npintoes\npiolets\npistole\nplenist\npointes\npontils\npotline\npotties\npottles\nspittle\nspotlit\ntiptoes\ntoilets\ntoniest\ntonlets\ntopline\n\n--- 6 letters ---\nelints\neloins\nenlist\nentoil\ninlets\ninsole\ninstep\nlentos\nlepton\nlesion\nlisten\nlitten\nlottes\nnetops\noleins\nopines\npensil\npilose\npilots\npinole\npinots\npintle\npintos\npiolet\npistol\npiston\npitons\npointe\npoints\npoleis\npolite\nponies\npontes\npontil\npostin\npotent\npotsie\npottle\nsilent\nsitten\nsopite\nspinel\nspinet\nspinto\nsplent\nspline\nsplint\nspoilt\nstipel\nstolen\ntelson\nteston\ntinsel\ntiptoe\ntitles\ntoiles\ntoilet\ntonlet\ntonsil\n\n--- 5 letters ---\nelint\neloin\nenols\neosin\nestop\ninept\ninlet\ninset\nislet\nistle\nlenis\nlenos\nlento\nliens\nlines\nlinos\nlints\nlions\nloins\nlopes\nlotte\nneist\nnetop\nnetts\nnites\nnoels\nnoils\nnoise\nnotes\nolein\nonset\nopens\nopine\nopsin\npeins\npelon\npelts\npenis\npeons\npesto\npetit\npetti\npetto\npiles\npilot\npines\npinot\npinto\npints\npions\npiste\npiton\nplies\nplots\npoets\npoint\npoise\npoles\npolis\npones\nposit\nsenti\nseton\nslept\nslipe\nslipt\nslope\nsnipe\nsolei\nspeil\nspelt\nspent\nspiel\nspile\nspilt\nspine\nspite\nsplit\nspoil\nstein\nsteno\nstile\nstilt\nstint\nstipe\nstole\nstone\nstope\nstopt\nteloi\ntelos\ntents\ntiles\ntilts\ntines\ntints\ntitle\ntoile\ntoils\ntoits\ntoles\ntones\ntopes\ntopis\ntotes\n\n--- 4 letters ---\nenol\neons\nepos\ninto\nions\nisle\nleis\nleno\nlens\nlent\nlept\nlest\nlets\nlien\nlies\nline\nlino\nlins\nlint\nlion\nlips\nlisp\nlist\nlite\nlits\nloin\nlone\nlope\nlops\nlose\nlost\nloti\nlots\nnest\nnets\nnett\nnils\nnips\nnite\nnits\nnoel\nnoes\nnoil\nnope\nnose\nnote\noils\noles\nones\nopen\nopes\nopts\npein\npelt\npens\npent\npeon\npeso\npest\npets\npies\npile\npine\npins\npint\npion\npiso\npits\nplie\nplot\npoet\npois\npole\npols\npone\npons\npose\npost\npots\nsent\nsept\nsett\nsilo\nsilt\nsine\nsipe\nsite\nslip\nslit\nsloe\nslop\nslot\nsnip\nsnit\nsnot\nsoil\nsole\nsoli\nsone\nspin\nspit\nspot\nstep\nstet\nstop\ntels\ntens\ntent\ntest\ntets\nties\ntile\ntils\ntilt\ntine\ntins\ntint\ntips\ntits\ntoes\ntoil\ntoit\ntole\ntone\ntons\ntope\ntopi\ntops\ntost\ntote\ntots\n\n--- 3 letters ---\nels\nens\neon\nins\nion\nits\nlei\nlet\nlie\nlin\nlip\nlis\nlit\nlop\nlot\nnet\nnil\nnip\nnit\nnos\nnot\noes\noil\nole\none\nons\nope\nops\nopt\nose\npen\npes\npet\npie\npin\npis\npit\npoi\npol\npot\npsi\nsei\nsel\nsen\nset\nsin\nsip\nsit\nsol\nson\nsop\nsot\ntel\nten\ntet\ntie\ntil\ntin\ntip\ntis\ntit\ntoe\nton\ntop\ntot\n\n387 words from 9 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter with where",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--where",
+   "kind=tower",
+   "--filter",
+   "length = 4"
+  ],
+  "stdout": "\n--- 4 letters ---\nlent\npins\nplot\ntens\ntone\ntops\n\n6 words from 9 letters.\n\n--- cursed words ---\nspit\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "filter prefix",
+  "args": [
+   "listenpot",
+   "--prefix",
+   "po",
+   "--filter",
+   "length > 4"
+  ],
+  "stdout": "\n--- 8 letters ---\npolitest\npotlines\n\n--- 7 letters ---\npointes\npontils\npotline\npotties\npottles\n\n--- 6 letters ---\npointe\npoints\npoleis\npolite\nponies\npontes\npontil\npostin\npotent\npotsie\npottle\n\n--- 5 letters ---\npoets\npoint\npoise\npoles\npolis\npones\nposit\n\n25 words from 9 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "multi filter any",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--multi",
+   "--filter",
+   "kind = tower",
+   "--top",
+   "6"
+  ],
+  "stdout": "\ninlets opt\ninlets pot\ninlets top\nlisten opt\nlisten pot\nlisten top\n\nShowing top 6. Use --top N to show more, or --out FILE to save them all.\n\n--- cursed words ---\nspit\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "multi filter all",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--multi",
+   "--filter",
+   "ALL(kind IN (tower, harvester))",
+   "--attrs"
+  ],
+  "stdout": "\ninlets pot\nlisten pot\nsilent pot\ninlet pots\ninlet spot\ninlet tops\npilot tens\nsplit tone\n\n8 combinations found.\n\n--- word details ---\ninlet           harvester    38.5   5  wood 2 every 3.2s, range 5.5\ninlets          tower        38.8   6  hp 60, armor 2.5, burn aura 49.12\nlisten          tower        29.7   6  hp 220, slow 81.96\npilot           harvester      32   7  ore+wood 2 every 3.2s, range 5.5\npot             harvester    19.3   5  ore+wood 2 every 3.2s\npots            harvester    13.9   6  ore+wood 3.5 every 3.2s, range 5.5\nsilent          harvester    25.7   6  ore 2 every 3.2s, range 5.5\nsplit           tower        18.7   7  crit 28.75\nspot            harvester    28.8   6  ore+wood 2 every 3.2s\ntens            tower        12.3   4  hp 150, crit 48.58\ntone            tower        28.7   4  armor 6\ntops            tower          16   6  armor 12\n\n--- cursed words ---\nspit            tower        26.6   6  hp 60, slow 50.53\n\n--- blocked words ---\npelt            harvester    19.8   6  ore+wood 3.5 every 3.2s\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "multi filter combo",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--multi",
+   "--filter",
+   "COMBO(budget > 60 AND words = 2)",
+   "--order-by",
+   "budget"
+  ],
+  "stdout": "\ninlet spot\nenlist pot\nenlist top\nenlist opt\nposit lent\nspilt tone\npilot nest\n\n7 combinations found.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "multi filter combo left",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--multi",
+   "--near",
+   "1",
+   "--filter",
+   "COMBO(left = 'n' OR left = '')",
+   "--top",
+   "4"
+  ],
+  "stdout": "\n=== All 9 letters used ===\nenlist opt\nenlist pot\nenlist top\ninlets opt\n\n=== 8 of 9 letters used (1 left over) ===\n--- left: n ---\nislet opt   [left: n]\nislet pot   [left: n]\nislet top   [left: n]\ntiles opt   [left: n]\n\nShowing top 4 per section. Use --top N to show more, or --out FILE to save them all.\n\n--- cursed words ---\nsnot\nspit\n\n--- blocked words ---\npelt\nslop\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "multi filter combo letters",
+  "args": [
+   "listenpot",
+   "--multi",
+   "--near",
+   "1",
+   "--filter",
+   "COMBO(NOT letters CONTAINS 'e')",
+   "--top",
+   "5"
+  ],
+  "stdout": "\n=== All 9 letters used ===\n(none)\n\n=== 8 of 9 letters used (1 left over) ===\n--- left: e ---\nlints opt   [left: e]\nlints pot   [left: e]\nlints top   [left: e]\nslipt not   [left: e]\nslipt ton   [left: e]\n\nShowing top 5 per section. Use --top N to show more, or --out FILE to save them all.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "multi filter combo or word",
+  "args": [
+   "listenpot",
+   "--multi",
+   "--filter",
+   "COMBO(words = 1) OR word LIKE 'pi*'",
+   "--top",
+   "6"
+  ],
+  "stdout": "\npintle sot\nlentos pit\nstolen pit\ntelson pit\ntonlet pis\nlottes pin\n\nShowing top 6. Use --top N to show more, or --out FILE to save them all.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "multi filter combo scrabble",
+  "args": [
+   "listenpot",
+   "--multi",
+   "--filter",
+   "COMBO(scrabble > 13 AND sc < 15)",
+   "--top",
+   "4"
+  ],
+  "stdout": "No combinations found. Try raising --max-words, lowering --min, or adding --near.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "multi filter mixed",
+  "args": [
+   "listenpot",
+   "--multi",
+   "--filter",
+   "ALL(length >= 4) AND word LIKE 's*'",
+   "--top",
+   "6"
+  ],
+  "stdout": "\nelint spot\nelint stop\ninlet spot\ninlet stop\ninept slot\nsenti plot\n\nShowing top 6. Use --top N to show more, or --out FILE to save them all.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "multi filter out",
+  "args": [
+   "listenpot",
+   "--multi",
+   "--filter",
+   "ALL(length = 3)",
+   "--out",
+   "OUT"
+  ],
+  "stdout": "Wrote 188 combinations to OUT\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": "pen lis tot\npen lit sot\npen til sot\npen its lot\npen sit lot\npen tis lot\npen tit sol\nels nip tot\nels pin tot\nsel nip tot\nsel pin tot\nels nit opt\nels nit pot\nels nit top\nels tin opt\nels tin pot\nels tin top\nsel nit opt\nsel nit pot\nsel nit top\nsel tin opt\nsel tin pot\nsel tin top\nels pit not\nels pit ton\nels tip not\nels tip ton\nsel pit not\nsel pit ton\nsel tip not\nsel tip ton\nlet nip sot\nlet pin sot\ntel nip sot\ntel pin sot\nlet ins opt\nlet ins pot\nlet ins top\nlet sin opt\nlet sin pot\nlet sin top\ntel ins opt\ntel ins pot\ntel ins top\ntel sin opt\ntel sin pot\ntel sin top\nlet nit ops\nlet nit sop\nlet tin ops\nlet tin sop\ntel nit ops\ntel nit sop\ntel tin ops\ntel tin sop\nlet pis not\nlet pis ton\nlet psi not\nlet psi ton\nlet sip not\nlet sip ton\ntel pis not\ntel pis ton\ntel psi not\ntel psi ton\ntel sip not\ntel sip ton\nlet pit nos\nlet pit ons\nlet pit son\nlet tip nos\nlet tip ons\nlet tip son\ntel pit nos\ntel pit ons\ntel pit son\ntel tip nos\ntel tip ons\ntel tip son\nens lip tot\nsen lip tot\nens lit opt\nens lit pot\nens lit top\nens til opt\nens til pot\nens til top\nsen lit opt\nsen lit pot\nsen lit top\nsen til opt\nsen til pot\nsen til top\nens pit lot\nens tip lot\nsen pit lot\nsen tip lot\nens lop tit\nens pol tit\nsen lop tit\nsen pol tit\nnet lip sot\nten lip sot\nnet lis opt\nnet lis pot\nnet lis top\nten lis opt\nten lis pot\nten lis top\nnet lit ops\nnet lit sop\nnet til ops\nnet til sop\nten lit ops\nten lit sop\nten til ops\nten til sop\nnet pis lot\nnet psi lot\nnet sip lot\nten pis lot\nten psi lot\nten sip lot\nnet pit sol\nnet tip sol\nten pit sol\nten tip sol\nnet lop its\nnet lop sit\nnet lop tis\nnet pol its\nnet pol sit\nnet pol tis\nten lop its\nten lop sit\nten lop tis\nten pol its\nten pol sit\nten pol tis\nlin pes tot\nnil pes tot\nlin pet sot\nnil pet sot\nlin set opt\nlin set pot\nlin set top\nnil set opt\nnil set pot\nnil set top\nlin tet ops\nlin tet sop\nnil tet ops\nnil tet sop\npes lit not\npes lit ton\npes til not\npes til ton\npes nit lot\npes tin lot\npet lis not\npet lis ton\npet lit nos\npet lit ons\npet lit son\npet til nos\npet til ons\npet til son\npet ins lot\npet sin lot\npet nit sol\npet tin sol\nlip set not\nlip set ton\nlip tet nos\nlip tet ons\nlip tet son\nset nip lot\nset pin lot\nset nit lop\nset nit pol\nset tin lop\nset tin pol\nnip tet sol\npin tet sol\ntet ins lop\ntet ins pol\ntet sin lop\ntet sin pol\n"
+ },
+ {
+  "name": "multi filter all mod",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--multi",
+   "--filter",
+   "ALL(kind = mod)"
+  ],
+  "stdout": "\nenlist opt\nenlist top\ntinsel opt\ntinsel top\nspilt note\n\n5 combinations found.\n\n--- cursed words ---\nsnot\n\n--- blocked words ---\nslop\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "multi filter finds none",
+  "args": [
+   "listenpot",
+   "--multi",
+   "--filter",
+   "ALL(length = 9) AND COMBO(words = 2)"
+  ],
+  "stdout": "No combinations found. Try raising --max-words, lowering --min, or adding --near.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "multi contains word",
+  "args": [
+   "aelrstnodcipmughb",
+   "--multi",
+   "--contains",
+   "ght",
+   "--top",
+   "5"
+  ],
+  "stdout": "\nheadstrong plumbic\nheadstrong upclimb\nsplotching rumbaed\ngemutlich probands\ndespatching lob rum\n\nShowing top 5. Use --top N to show more, or --out FILE to save them all.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "multi contains run",
+  "args": [
+   "aelrstnodcipmughb",
+   "--multi",
+   "--contains",
+   "ght",
+   "--contains-mode",
+   "run",
+   "--top",
+   "5"
+  ],
+  "stdout": "\ndraughtsmen cob lip\ndraughtsmen lib cop\ndraughtsmen lob pic\nnightclubs dame pro\nnightclubs made pro\n\nShowing top 5. Use --top N to show more, or --out FILE to save them all.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "multi contains combo",
+  "args": [
+   "listenpot",
+   "--multi",
+   "--near",
+   "2",
+   "--contains",
+   "po",
+   "--contains-mode",
+   "combo",
+   "--top",
+   "3"
+  ],
+  "stdout": "\n=== All 9 letters used ===\npensil tot\nspinel tot\nspline tot\n\n=== 8 of 9 letters used (1 left over) ===\n--- left: l ---\nnepotist   [left: l]\n--- left: n ---\nplotties   [left: n]\npolitest   [left: n]\n\n=== 7 of 9 letters used (2 left over) ===\n--- left: en ---\nspotlit   [left: en]\n--- left: et ---\npontils   [left: et]\n--- left: in ---\npottles   [left: in]\n\nShowing top 3 per section. Use --top N to show more, or --out FILE to save them all.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "multi contains word near",
+  "args": [
+   "listenpot",
+   "--multi",
+   "--near",
+   "1",
+   "--contains",
+   "ps",
+   "--top",
+   "4"
+  ],
+  "stdout": "\n=== All 9 letters used ===\npensil tot\nspinel tot\nspline tot\nlitten ops\n\n=== 8 of 9 letters used (1 left over) ===\n--- left: l ---\nnepotist   [left: l]\n--- left: n ---\nplotties   [left: n]\npolitest   [left: n]\n--- left: t ---\npotlines   [left: t]\n\nShowing top 4 per section. Use --top N to show more, or --out FILE to save them all.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "single prefix",
+  "args": [
+   "aelrstnodcipmughb",
+   "--prefix",
+   "pro"
+  ],
+  "stdout": "\n--- 12 letters ---\nproblematics\n\n--- 11 letters ---\nproblematic\nprognathism\npromulgated\npromulgates\nprosecuting\n\n--- 10 letters ---\nproclaimed\nprocumbent\nproducible\nprolactins\nprolamines\npromulgate\nproscenium\nprosecting\nprotamines\n\n--- 9 letters ---\nprobating\nprocaines\nproclaims\nprodigals\nproducing\nprogestin\nprolactin\nprolamine\nprolamins\npromulged\npromulges\npronuclei\nprotamine\nprotamins\n\n--- 8 letters ---\nprobands\nprobangs\nprobated\nprobates\nproblems\nprocaine\nprochain\nprochein\nproclaim\nprodigal\nproduces\nproducts\nproemial\nprolamin\nprolines\npromines\npromised\npromulge\npronated\npronates\nprotamin\nproteans\nproteids\nproteins\nprotends\nprotiums\nproudest\n\n--- 7 letters ---\nproband\nprobang\nprobate\nprobing\nprobits\nproblem\nproduce\nproduct\nprolans\nprolate\nprolegs\nproline\npromine\npromise\npronate\npronged\nprosaic\nprosect\nprosing\nprostie\nprotean\nproteas\nproteid\nprotein\nprotend\nproteus\nprotium\n\n--- 6 letters ---\nprobed\nprobes\nprobit\nproems\nprolan\nproleg\nproles\nprongs\nprosed\nprosit\nprotea\nprotei\n\n--- 5 letters ---\nproas\nprobe\nprods\nproem\nprogs\nprole\nproms\nprone\nprong\nprose\nprost\nproud\n\n--- 4 letters ---\nproa\nprod\nprog\nprom\npros\n\n--- 3 letters ---\npro\n\n113 words from 17 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "single prefix none",
+  "args": [
+   "listenpot",
+   "--prefix",
+   "xyz"
+  ],
+  "stdout": "\n0 words from 9 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "lookup prefix",
+  "args": [
+   "--lookup",
+   "*ing",
+   "--prefix",
+   "zo"
+  ],
+  "stdout": "\n--- 10 letters ---\nzombifying\n\n--- 7 letters ---\nzonking\nzooming\n\n--- 6 letters ---\nzoning\n\n4 words match *ing.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "lookup filter",
+  "args": [
+   "--lookup",
+   "q*",
+   "--filter",
+   "length = 5 AND NOT word CONTAINS 'u'"
+  ],
+  "stdout": "\n--- 5 letters ---\nqaids\nqanat\nqophs\n\n3 words match q*.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "lookup filter game",
+  "args": [
+   "--lookup",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "budget > 40",
+   "--attrs"
+  ],
+  "stdout": "\n--- 6 letters ---\nenlist          mod          47.8   6  +56.58 toughness\n\n--- 5 letters ---\ntiles           tower        44.8   5  armor 12, crit 59.5\n\n2 words match *.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "reroll game filter expr",
+  "args": [
+   "--reroll",
+   "lisnqx",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--goal",
+   "filter",
+   "--filter",
+   "kind = tower AND budget > 30",
+   "--trials",
+   "40",
+   "--seed",
+   "9"
+  ],
+  "stdout": "Rack: lisnqx (6 tiles).\nGoal: attribute target (words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 40 trials per keep set, seed 9.\n\n--- letters ---\nl  keep      +10.0\ni  reroll     -7.5\ns  reroll     -7.5\nn  keep      +15.0\nq  reroll     -7.5\nx  reroll     -7.5\n\nKeep l, n; reroll i, q, s, x.\nChance of a matching word: 15.0% after this reroll, 0.0% now.\n\n--- keep sets tried (10 best of 24) ---\nkeep    reroll  expected\nln      iqsx        15.0\nlnx     iqs          7.5\nlns     iqx          7.5\niln     qsx          7.5\nlnq     isx          7.5\nlnsx    iq           5.0\nlnqx    is           5.0\nlnqs    ix           5.0\nnx      ilqs         5.0\nn       ilqsx        5.0\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "reroll game filter expr has",
+  "args": [
+   "--reroll",
+   "lisnqx",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--goal",
+   "filter",
+   "--has",
+   "burn aura",
+   "--filter",
+   "length >= 4",
+   "--trials",
+   "40",
+   "--seed",
+   "9"
+  ],
+  "stdout": "Rack: lisnqx (6 tiles).\nGoal: attribute target (words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 40 trials per keep set, seed 9.\n\n--- letters ---\nl  keep        0.0\ni  keep        0.0\ns  keep        0.0\nn  keep        0.0\nq  keep        0.0\nx  keep        0.0\n\nKeep i, l, n, q, s, x; reroll nothing.\nChance of a matching word: 0.0% after this reroll, 0.0% now.\n\n--- keep sets tried (10 best of 22) ---\nkeep    reroll  expected\nilnqsx  -            0.0\nlnqsx   i            0.0\ninqsx   l            0.0\nilqsx   n            0.0\nilnsx   q            0.0\nilnqx   s            0.0\nilnqs   x            0.0\nnqsx    il           0.0\nlqsx    in           0.0\nlnsx    iq           0.0\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "err filter end",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "kind ="
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 7: expected a value after =, found the end.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter close paren",
+  "args": [
+   "listenpot",
+   "--filter",
+   "(word = a"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 10: expected \")\", found the end.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter quote",
+  "args": [
+   "listenpot",
+   "--filter",
+   "word = 'abc"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 8: this quote is never closed.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter bang",
+  "args": [
+   "listenpot",
+   "--filter",
+   "word ! a"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 6: unexpected \"!\" (use != or NOT).\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter character",
+  "args": [
+   "listenpot",
+   "--filter",
+   "word = a;"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 9: unexpected \";\".\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter unknown field game",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "flight > 2"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 1: unknown field flight: use word, length, scrabble, letters, kind, cat, budget or an attribute name.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter unknown field",
+  "args": [
+   "listenpot",
+   "--filter",
+   "armor > 2"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 1: unknown field armor: use word, length, scrabble or letters.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter needs game",
+  "args": [
+   "listenpot",
+   "--filter",
+   "length = 3 OR kind = tower"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 15: kind needs the game's data (--game).\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter number",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "budget > lots"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 10: budget needs a number, found \"lots\".\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter text op",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "kind > tower"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 6: kind is text: use =, !=, LIKE, IN or CONTAINS.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter like number",
+  "args": [
+   "listenpot",
+   "--filter",
+   "length LIKE '3'"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 8: LIKE needs a text field, and length is a number.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter contains number",
+  "args": [
+   "listenpot",
+   "--filter",
+   "sc CONTAINS 'a'"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 4: CONTAINS needs a text field, and sc is a number.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter text gets number",
+  "args": [
+   "listenpot",
+   "--filter",
+   "word = 5"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 8: word needs text, found \"5\".\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter operator",
+  "args": [
+   "listenpot",
+   "--filter",
+   "word 'a'"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 6: expected an operator after word (=, !=, <, <=, >, >=, LIKE, IN or CONTAINS), found 'a'.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter trailing",
+  "args": [
+   "listenpot",
+   "--filter",
+   "word = a b"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 10: expected AND, OR or the end, found \"b\".\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter field",
+  "args": [
+   "listenpot",
+   "--filter",
+   "AND word = a"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 1: expected a field name, found \"AND\".\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter empty parens",
+  "args": [
+   "listenpot",
+   "--filter",
+   "()"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 2: expected a field name, found \")\".\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter has unknown",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "HAS flight"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 5: no word has an attribute called flight.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter has no game",
+  "args": [
+   "listenpot",
+   "--filter",
+   "HAS slow"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 1: HAS needs the game's data (--game).\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter has name",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--filter",
+   "HAS ("
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 5: expected an attribute name after HAS, found \"(\".\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter all single",
+  "args": [
+   "listenpot",
+   "--filter",
+   "ALL(word = a)"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 1: ALL(...) needs --multi.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter nested",
+  "args": [
+   "listenpot",
+   "--multi",
+   "--filter",
+   "ALL(COMBO(words = 2))"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 5: COMBO(...) can't go inside ALL(...) or COMBO(...).\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter combo field",
+  "args": [
+   "listenpot",
+   "--multi",
+   "--filter",
+   "COMBO(word = a)"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 7: unknown COMBO field word: use words, left, budget, scrabble or letters.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter combo has",
+  "args": [
+   "listenpot",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--multi",
+   "--filter",
+   "COMBO(HAS slow)"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 7: HAS can't be used inside COMBO(...).\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter combo budget",
+  "args": [
+   "listenpot",
+   "--multi",
+   "--filter",
+   "COMBO(budget > 3)"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 7: budget needs the game's data (--game).\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter all paren",
+  "args": [
+   "listenpot",
+   "--multi",
+   "--filter",
+   "ALL word = a"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 5: expected \"(\", found \"word\".\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter in comma",
+  "args": [
+   "listenpot",
+   "--filter",
+   "length IN (3,)"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 14: expected a value in the IN list, found \")\".\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter in paren",
+  "args": [
+   "listenpot",
+   "--filter",
+   "length IN 3"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 11: expected \"(\", found \"3\".\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter lookup",
+  "args": [
+   "--lookup",
+   "a*",
+   "--filter",
+   "word LIKE"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 10: expected a value after LIKE, found the end.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err filter reroll",
+  "args": [
+   "--reroll",
+   "abc",
+   "--filter",
+   "COMBO(words = 1)"
+  ],
+  "stdout": "",
+  "stderr": "--filter: position 1: COMBO(...) needs --multi.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err prefix multi",
+  "args": [
+   "listenpot",
+   "--multi",
+   "--prefix",
+   "p"
+  ],
+  "stdout": "",
+  "stderr": "--prefix can't be used with --multi; use --starts.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err prefix reroll",
+  "args": [
+   "--reroll",
+   "abc",
+   "--prefix",
+   "a"
+  ],
+  "stdout": "",
+  "stderr": "--prefix can't be used with --reroll.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err contains single",
+  "args": [
+   "listenpot",
+   "--contains",
+   "p"
+  ],
+  "stdout": "",
+  "stderr": "--contains only works with --multi.\n",
+  "code": 1,
+  "out_file": null
+ },
+ {
+  "name": "err contains mode",
+  "args": [
+   "listenpot",
+   "--multi",
+   "--contains",
+   "p",
+   "--contains-mode",
+   "all"
+  ],
+  "stdout": "",
+  "stderr": "--contains-mode: use word, run or combo.\n",
   "code": 1,
   "out_file": null
  },
