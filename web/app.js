@@ -574,7 +574,7 @@ function render() {
     }
   }
   if (keep) {
-    const b = rhead.querySelector(keep);
+    const b = rhead.querySelector(keep) || $("colhead").querySelector(keep);
     if (b && document.activeElement !== b) b.focus();
   }
 }
@@ -582,7 +582,7 @@ function render() {
 // The header control that has focus, as a selector that finds its rebuilt twin.
 function focusKey() {
   const f = document.activeElement;
-  if (!f || !rhead.contains(f) || f.tagName !== "BUTTON") return null;
+  if (!f || !(rhead.contains(f) || $("colhead").contains(f)) || f.tagName !== "BUTTON") return null;
   if (f.dataset.sort) return `button[data-sort="${CSS.escape(f.dataset.sort)}"]`;
   if (f.dataset.menu) return `button.${f.classList[0]}[data-menu="${f.dataset.menu}"]`;
   return null;
@@ -591,6 +591,7 @@ function focusKey() {
 function draw() {
   const k = activeKind();
   const v = views[k];
+  rhead.append($("colhead")); // back from the results (narrow screens), before they are cleared
   out.textContent = "";
   $("actions").textContent = "";
   $("actions").hidden = true;
@@ -687,6 +688,9 @@ function syncHeadTools() {
   $("filter-n").hidden = !n;
   $("filter-n").textContent = n;
   $("filter-btn").setAttribute("aria-label", n ? `Filter, ${n} set` : "Filter");
+  // Narrow game lists: the Kind column header scrolls away, so its checklist is here too.
+  const list = v && v.data && activeKind() !== "reroll" && listed(v.data);
+  $("kinds-btn").hidden = !(list && source === "game" && narrow.matches && kinds.length > 1);
 }
 
 // The sentence under the title: each bold part opens a menu that changes it.
@@ -754,7 +758,8 @@ function renderColhead(k) {
       b.type = "button";
       b.dataset.sort = field;
       const dir = lead ? a.d1 : then ? a.d2 : !LOW_FIRST.has(field);
-      b.innerHTML = `${esc(label)} <span class="${dir ? "down" : "up"}">${ARROW}</span>${then ? '<span class="rank2" aria-hidden="true">2</span>' : ""}`;
+      const text = field === "sc" ? '<span class="lab-long">Scrabble</span><span class="lab-short">Sc</span>' : esc(label);
+      b.innerHTML = `${text} <span class="${dir ? "down" : "up"}">${ARROW}</span>${then ? '<span class="rank2" aria-hidden="true">2</span>' : ""}`;
       const name = field === "sc" ? "Scrabble score" : label;
       if (field === "sc") b.title = "Scrabble score";
       b.setAttribute("aria-label", lead
@@ -907,12 +912,20 @@ function comboItem(c, info) {
   return li;
 }
 
-function comboGroup(heading, combos, info, empty) {
+// short: the heading's distinguishing part first, shown instead on narrow screens.
+function comboGroup(heading, combos, info, empty, short) {
   const sec = el("section", "grp");
   if (heading) {
-    const h = el("h3", "sec-h", `${heading} `);
-    if (!empty) h.append(el("small", "", plural(combos.length, "combo")));
-    h.title = h.textContent;
+    const h = el("h3", "sec-h");
+    const count = empty ? "" : plural(combos.length, "combo");
+    if (short) {
+      h.append(el("span", "h-long", `${heading} `), el("span", "h-short", `${short} `));
+      h.setAttribute("aria-label", count ? `${heading}, ${count}` : heading);
+    } else {
+      h.append(`${heading} `);
+    }
+    if (count) h.append(el("small", "", count));
+    h.title = count ? `${heading} · ${count}` : heading;
     sec.append(h);
   }
   if (empty) {
@@ -944,7 +957,10 @@ function renderMulti(d, opts) {
     }
     for (const g of sec.groups) {
       const heading = [label, g.heading].filter(Boolean).join(" · ") || null;
-      out.append(comboGroup(heading, g.combos, info));
+      const short = !sections ? null
+        : g.heading ? `${n - sec.left}/${n} · ${g.heading}`
+          : sec.left === 0 ? `All ${n} used` : `${n - sec.left}/${n} used`;
+      out.append(comboGroup(heading, g.combos, info, false, short));
     }
   }
   if (total) {
@@ -1016,11 +1032,14 @@ function renderExtras(d) {
 // Group headings stick just below it (--rhead-h).
 const narrow = window.matchMedia("(max-width: 600px)");
 function stickyTop() {
-  // Narrow: the sentence sits above the tools, so it scrolls away with the status
-  // line and only the tools, column headers and group heading stay pinned.
-  const rt = rhead.querySelector(".rtitle"), sentence = $("sentence");
-  if (narrow.matches && sentence.parentNode !== rt) rt.insertBefore(sentence, $("rtools"));
-  if (!narrow.matches && sentence.parentNode === rt) rt.after(sentence);
+  // Narrow: the column headers sit at the top of the results and scroll with them;
+  // the tools, the sentence and the group heading stay pinned.
+  const colhead = $("colhead");
+  if (narrow.matches && colhead.parentNode === rhead && !colhead.hidden) {
+    out.insertBefore(colhead, out.querySelector(".grp"));
+  } else if ((!narrow.matches || colhead.hidden) && colhead.parentNode !== rhead) {
+    rhead.append(colhead);
+  }
   let cut = 0;
   if (narrow.matches && rhead.classList.contains("live")) {
     cut = Math.max(0, $("rtools").getBoundingClientRect().top - rhead.getBoundingClientRect().top - 4);
@@ -1029,12 +1048,15 @@ function stickyTop() {
   document.documentElement.style.setProperty("--rhead-h", `${rhead.offsetHeight - cut}px`);
 }
 new ResizeObserver(stickyTop).observe(rhead);
-narrow.addEventListener("change", stickyTop);
+narrow.addEventListener("change", () => { syncHeadTools(); stickyTop(); });
 addEventListener("scroll", () => {
   rhead.classList.toggle("stuck", rhead.classList.contains("live") && rhead.getBoundingClientRect().top <= 0.5);
   if (pop.hidden || !popAnchor) return;
   const r = popAnchor.getBoundingClientRect();
-  if (r.bottom < 0 || r.top > window.innerHeight) {
+  // A button outside the pinned header (the column headers on narrow screens) is
+  // hidden once it passes under it.
+  const under = rhead.contains(popAnchor) ? 0 : rhead.getBoundingClientRect().bottom;
+  if (r.top < under || r.bottom < 0 || r.top > window.innerHeight) {
     const had = pop.contains(document.activeElement);
     closePop();
     if (had) focusStatus();
@@ -1051,7 +1073,8 @@ let popAnchor = null;
 function reanchorPop() {
   if (!popAnchor || document.contains(popAnchor)) return;
   const cls = popAnchor.classList[0];
-  const next = rhead.querySelector(`.${cls}[data-menu="${popAnchor.dataset.menu}"]`);
+  const sel = `.${cls}[data-menu="${popAnchor.dataset.menu}"]`;
+  const next = rhead.querySelector(sel) || $("colhead").querySelector(sel);
   if (next) {
     popAnchor = next;
     next.setAttribute("aria-expanded", "true");
@@ -1239,8 +1262,10 @@ function menuFor(button) {
 $("show-btn").dataset.menu = "show";
 $("filter-btn").dataset.menu = "filter";
 $("sort-btn").dataset.menu = "sort1";
+$("kinds-btn").dataset.menu = "kinds";
 
-rhead.addEventListener("click", (e) => {
+// The header's buttons, and the column headers wherever they sit (in the results on narrow screens).
+const headClick = (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   if (b.dataset.sort) {
@@ -1249,7 +1274,9 @@ rhead.addEventListener("click", (e) => {
   }
   const m = menuFor(b);
   if (m) openPop(b, m[0], m[1]);
-});
+};
+rhead.addEventListener("click", headClick);
+out.addEventListener("click", (e) => { if (e.target.closest("#colhead")) headClick(e); });
 document.addEventListener("pointerdown", (e) => {
   if (!popAnchor || pop.contains(e.target) || popAnchor.contains(e.target)) return;
   closePop();
