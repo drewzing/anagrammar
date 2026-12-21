@@ -367,8 +367,9 @@ details.crow .sub .row { padding: .2rem .6rem; }
 .rbtn.toss .rtile .pin { background: var(--text-3); color: var(--bg); }
 .rbtn.toss .rstate { color: var(--text); }
 .rtile .pin { position: absolute; top: -8px; right: -8px; width: 20px; height: 20px; border-radius: 50%; background: var(--pop); color: var(--chip-text); display: grid; place-items: center; }
-.verdict { display: flex; flex-wrap: wrap; gap: .75rem; margin: .75rem 0 1rem; }
-.vtile { display: grid; justify-items: center; gap: .2rem; width: 4rem; }
+.verdict { display: flex; flex-wrap: wrap; gap: .9rem .75rem; margin: .75rem 0 1rem; }
+/* --sc-ch: characters in the longest score, set per result; 1ch here is one 12px digit. */
+.vtile { display: grid; justify-items: center; gap: .2rem; font-size: 12px; width: max(4rem, calc(var(--sc-ch, 5) * 1ch + .3rem)); }
 .vtile .lab { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: .2rem; }
 .vtile.reroll .rtile { background: var(--disabled); color: var(--text-3); box-shadow: none; }
 .vtile.reroll .lab { color: var(--text-2); }
@@ -383,6 +384,7 @@ details.crow .sub .row { padding: .2rem .6rem; }
 .rr-notes { margin: 0 0 .75rem; font-size: 15px; color: var(--text-2); }
 .rr-notes p { margin: 0 0 .25rem; }
 .compare-wrap { overflow-x: auto; max-width: 100%; }
+.compare .set { white-space: nowrap; }
 .slow-note { margin-top: .4rem; }
 .est { display: flex; align-items: flex-start; gap: .4rem; font-size: 14px; color: var(--text-2); margin: 0 0 .5rem; }
 .est svg { color: var(--info); flex: none; margin-top: .2rem; }
@@ -427,8 +429,8 @@ details.crow .sub .row { padding: .2rem .6rem; }
   .warn .tip { left: auto; right: 0; top: calc(100% + 6px); transform: none; max-width: 15rem; }
   details.crow .sub { margin-left: .6rem; }
   .tab { padding: .5rem .55rem; font-size: 14px; }
-  .verdict { gap: .3rem; }
-  .vtile { width: 2.2rem; }
+  .verdict { column-gap: .4rem; }
+  .vtile { width: max(2.2rem, calc(var(--sc-ch, 5) * 1ch + .3rem)); }
   .vtile .rtile { width: 2.1rem; height: 2.5rem; font-size: 18px; }
   .vtile .lab { font-size: 11px; }
   .vtile .lab svg { display: none; }
@@ -447,6 +449,14 @@ details.crow .sub .row { padding: .2rem .6rem; }
 /* Four menus on one pinned line: drop the chevrons on the narrowest screens. */
 @media (max-width: 400px) {
   .rtools .menu-btn svg { display: none; }
+  /* Keep sets with several rerolls: the set on its own line, then one labelled figure per reroll count. */
+  .compare.stack, .compare.stack tbody { display: block; }
+  .compare.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .compare.stack tr { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); column-gap: .5rem; padding: .45rem 0; border-bottom: 1px solid var(--disabled); }
+  .compare.stack tr > th { grid-column: 1 / -1; padding: 0 0 .2rem; }
+  .compare.stack td { padding: 0; text-align: left; }
+  .compare.stack .unit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .compare.stack td::before { content: attr(data-label) / ""; display: block; font-size: 12px; color: var(--text-3); }
 }
 
 @media (max-width: 360px) {

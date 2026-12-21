@@ -1564,9 +1564,11 @@ const GOAL_VALUE = {
 };
 
 const spaced = (letters) => [...letters].join(" ");
+// A keep set as HTML: each letter group stays on one line, so a narrow cell breaks only at the comma.
 function setLabel(x, rackLength) {
   if (!x.reroll) return `Keep all ${rackLength} (no reroll)`;
-  return `Keep ${x.keep ? spaced(x.keep) : "nothing"}, reroll ${spaced(x.reroll)}`;
+  const set = (s) => `<span class="set">${esc(spaced(s))}</span>`;
+  return `Keep ${x.keep ? set(x.keep) : "nothing"}, reroll ${set(x.reroll)}`;
 }
 
 function renderReroll(d) {
@@ -1576,6 +1578,8 @@ function renderReroll(d) {
     : "Keep every letter: no reroll beats this rack.");
   const v = el("div", "verdict");
   v.setAttribute("role", "list");
+  // Every tile is as wide as the longest score (budget scores reach "-999.99"), so none spill into the next.
+  v.style.setProperty("--sc-ch", String(Math.max(...d.tiles.map((x) => x.text.length))));
   for (const x of d.tiles) {
     const t = el("div", `vtile ${x.keep ? "keep" : "reroll"}`);
     t.setAttribute("role", "listitem");
@@ -1609,12 +1613,19 @@ function renderReroll(d) {
     out.append(notes);
   }
   const heads = n > 1
-    ? Array.from({ length: n }, (_, r) => `<th scope="col" class="num">${r + 1} ${r ? "rerolls" : "reroll"}</th>`).join("")
-    : `<th scope="col" class="num">${label}</th>`;
-  const cells = (x) => (n > 1 ? x.byReroll : [x]).map((y) => `<td class="num">${esc(val(y))}</td>`).join("");
-  const t = el("table", "compare");
-  t.innerHTML = `<caption class="sr-only">Keep sets tried, best first${n > 1 ? `: ${label.toLowerCase()} after 1 to ${n} rerolls` : ""}</caption><thead><tr><th scope="col">Option</th>${heads}</tr></thead><tbody>${
-    d.sets.map((x) => `<tr${x.best ? ' class="best"' : ""}><th scope="row">${esc(setLabel(x, d.rack.length))}${x.best ? ' <span class="tag">best</span>' : ""}</th>${cells(x)}</tr>`).join("")
+    ? Array.from({ length: n }, (_, r) => `<th role="columnheader" scope="col" class="num">${r + 1} ${r ? "rerolls" : "reroll"}</th>`).join("")
+    : `<th role="columnheader" scope="col" class="num">${label}</th>`;
+  // Several rerolls: on the narrowest screens each row stacks (keep set above, one labelled figure per
+  // reroll count), so explicit roles keep it a table for screen readers whatever the CSS display.
+  const colName = (r) => `${r + 1} ${r ? "rerolls" : "reroll"}`;
+  // A word unit (" letters") is its own span, which the stacked layout leaves to screen readers only.
+  const cellVal = (y) => (d.unit === "%" ? esc(val(y)) : `${esc(y.text)}<span class="unit">${esc(d.unit)}</span>`);
+  const cells = (x) => (n > 1 ? x.byReroll : [x]).map((y, r) => `<td role="cell" class="num"${n > 1 ? ` data-label="${colName(r)}"` : ""}>${cellVal(y)}</td>`).join("");
+  const t = el("table", n > 1 ? "compare stack" : "compare");
+  t.setAttribute("role", "table");
+  t.style.setProperty("--n", String(n));
+  t.innerHTML = `<caption class="sr-only">Keep sets tried, best first${n > 1 ? `: ${label.toLowerCase()} after 1 to ${n} rerolls` : ""}</caption><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Option</th>${heads}</tr></thead><tbody role="rowgroup">${
+    d.sets.map((x) => `<tr role="row"${x.best ? ' class="best"' : ""}><th role="rowheader" scope="row">${setLabel(x, d.rack.length)}${x.best ? ' <span class="tag">best</span>' : ""}</th>${cells(x)}</tr>`).join("")
   }</tbody>`;
   const wrap = el("div", "compare-wrap");
   wrap.append(t);
