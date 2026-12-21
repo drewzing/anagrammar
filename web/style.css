@@ -296,6 +296,8 @@ body[data-source="game"] .enable-only { display: none; }
   font-size: 17px; font-weight: 600; margin: 0; padding: .6rem .6rem .25rem;
 }
 .sec-h small { font-weight: 400; color: var(--text-2); margin-left: .4rem; white-space: nowrap; font-size: 15px; }
+.sec-h { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cap-note { margin: .4rem .6rem 0; }
 .rows { list-style: none; margin: 0 0 .4rem; padding: 0; }
 .row { padding: .3rem .6rem; border-radius: 4px; font-size: 15px; }
 .rows > .row:nth-child(even of .row), .combos > li:nth-child(even) > .row,
@@ -386,12 +388,13 @@ button.rtile:hover { background: var(--pop-hover); }
   .row > .c-fx { grid-column: 1 / -1; grid-row: 3; font-size: 14px; }
   .colhead.g-words, .colhead.g-combos { display: flex; flex-wrap: wrap; gap: 0 1rem; }
   /* ENABLE lists have three short columns: they stay on one line. */
-  .e-words, .e-combos { grid-template-columns: minmax(0, 1fr) 4.5rem 4.5rem; column-gap: .5rem; }
+  .e-words, .e-combos { grid-template-columns: minmax(0, 1fr) 4.4rem 5.6rem; column-gap: .5rem; }
   .e-words > .c-sc, .e-combos > .c-sc { grid-column: 3; grid-row: 1; font-size: inherit; }
   .colhead > .c-fx, .colhead.g-words > .c-sc { display: none; }
   .colhead[hidden] { display: none !important; }
   .rtitle .status { flex: 1 1 0; min-width: 0; }
   .rtitle .rtools { flex-basis: 100%; margin-left: 0; }
+  .rtitle .sentence { flex-basis: 100%; }
   .rhead.live .rtitle .status { font-size: 16px; }
   .menu-btn { font-size: 14px; min-height: 36px; padding: .1rem .45rem; }
   .sentence { font-size: 14px; }

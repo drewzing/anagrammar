@@ -42,8 +42,8 @@ const GROUPS = {
 };
 GROUPS.lookup = GROUPS.single;
 const ORDERS = {
-  single: [["word", "word"], ["length", "length"], ["budget", "budget", true], ["sc", "Scrabble score"]],
-  multi: [["rank", "rank"], ["word", "word"], ["budget", "budget", true], ["sc", "Scrabble score"], ["longest", "longest word"]],
+  single: [["word", "word"], ["length", "length"], ["budget", "budget", true], ["sc", "Scrabble"]],
+  multi: [["rank", "rank"], ["word", "word"], ["budget", "budget", true], ["sc", "Scrabble"], ["longest", "longest word"]],
 };
 ORDERS.lookup = ORDERS.single;
 // Arrange settings per kind of search, kept for the session (the engine's defaults).
@@ -126,7 +126,9 @@ function addFilter() {
 
   const field = filterField(`f${n}-field`, "Field");
   const fieldSel = field.querySelector("select");
-  fillSelect(fieldSel, BUILT_IN.map((f) => [f, f]), "budget");
+  fillSelect(fieldSel, BUILT_IN.map((f) => [f, f === "sc" ? "Scrabble" : f]), "budget");
+  const scOpt = fieldSel.querySelector('option[value="sc"]');
+  if (scOpt) { scOpt.title = "Scrabble score"; scOpt.setAttribute("aria-label", "Scrabble score"); }
   const g = document.createElement("optgroup");
   g.label = "Attributes";
   for (const a of attrNames) g.append(new Option(a, a));
@@ -418,11 +420,14 @@ function run(k = activeKind()) {
   worker.postMessage({ type: "search", id: pending.id, kind: k, opts, limit: 500 });
 }
 
+let moreFrom = -1; // after Show more: focus goes to the first new row
 function showMore() {
   const k = activeKind();
   const v = views[k];
   if (pending || !v || !v.data) return;
   pending = { id: nextId++, kind: k, more: true, key: v.key, limit: v.limit + 500 };
+  moreFrom = v.data.shown;
+  focusStatus();
   setBusy(true);
   worker.postMessage({ type: "more", kind: k, id: pending.id, limit: pending.limit });
 }
@@ -559,6 +564,15 @@ const listed = (d) => (d.kind === "multi"
 function render() {
   const keep = focusKey();
   draw();
+  if (moreFrom >= 0 && !pending) {
+    const items = out.querySelectorAll('.words > span, [role="table"] > .row');
+    const first = items[moreFrom];
+    moreFrom = -1;
+    if (first) {
+      first.tabIndex = -1;
+      first.focus();
+    }
+  }
   if (keep) {
     const b = rhead.querySelector(keep);
     if (b && document.activeElement !== b) b.focus();
@@ -645,10 +659,16 @@ function addWarning(text) {
   statusEl.after(w);
 }
 
+// Focus the status line: used when the button that had focus is drawn away.
+function focusStatus() {
+  statusEl.tabIndex = -1;
+  statusEl.focus({ preventScroll: true });
+}
+
 function action(label, primary, onClick) {
   const b = el("button", primary ? "primary" : "secondary", label);
   b.type = "button";
-  b.addEventListener("click", onClick);
+  b.addEventListener("click", () => { onClick(); focusStatus(); });
   $("actions").append(b);
   $("actions").hidden = false;
 }
@@ -691,9 +711,9 @@ function renderSentence(k, d) {
     p.append(" Showing ", clause(names.join(" and "), "kinds", "Kinds shown"), ".");
   }
   if (d.kind === "multi" && d.capped) {
-    p.append(el("span", "note", a.o1 !== "rank"
-      ? " Sorting applies to the combos shown; raise Combos per section to see more."
-      : " More exist: raise Combos per section to see them."));
+    out.prepend(el("p", "help cap-note", a.o1 !== "rank"
+      ? "Sorting applies to the combos shown; raise Combos per section to see more."
+      : "More exist: raise Combos per section to see them."));
   }
 }
 
@@ -784,6 +804,7 @@ function wordGroup(k, heading, words, total, info) {
   if (heading !== null) {
     const h = el("h3", "sec-h", `${heading} `);
     h.append(el("small", "", plural(total, "word")));
+    h.title = h.textContent;
     sec.append(h);
   }
   if (source === "game" && !details()) {
@@ -891,6 +912,7 @@ function comboGroup(heading, combos, info, empty) {
   if (heading) {
     const h = el("h3", "sec-h", `${heading} `);
     if (!empty) h.append(el("small", "", plural(combos.length, "combo")));
+    h.title = h.textContent;
     sec.append(h);
   }
   if (empty) {
@@ -994,6 +1016,11 @@ function renderExtras(d) {
 // Group headings stick just below it (--rhead-h).
 const narrow = window.matchMedia("(max-width: 600px)");
 function stickyTop() {
+  // Narrow: the sentence sits above the tools, so it scrolls away with the status
+  // line and only the tools, column headers and group heading stay pinned.
+  const rt = rhead.querySelector(".rtitle"), sentence = $("sentence");
+  if (narrow.matches && sentence.parentNode !== rt) rt.insertBefore(sentence, $("rtools"));
+  if (!narrow.matches && sentence.parentNode === rt) rt.after(sentence);
   let cut = 0;
   if (narrow.matches && rhead.classList.contains("live")) {
     cut = Math.max(0, $("rtools").getBoundingClientRect().top - rhead.getBoundingClientRect().top - 4);
@@ -1005,7 +1032,15 @@ new ResizeObserver(stickyTop).observe(rhead);
 narrow.addEventListener("change", stickyTop);
 addEventListener("scroll", () => {
   rhead.classList.toggle("stuck", rhead.classList.contains("live") && rhead.getBoundingClientRect().top <= 0.5);
-  if (!pop.hidden && !pop.contains(document.activeElement)) closePop();
+  if (pop.hidden || !popAnchor) return;
+  const r = popAnchor.getBoundingClientRect();
+  if (r.bottom < 0 || r.top > window.innerHeight) {
+    const had = pop.contains(document.activeElement);
+    closePop();
+    if (had) focusStatus();
+  } else {
+    placePop();
+  }
 }, { passive: true });
 
 // ---------------------------------------------------------------- menus
@@ -1034,7 +1069,7 @@ function openPop(anchor, build, label) {
   pop.hidden = false;
   anchor.setAttribute("aria-expanded", "true");
   placePop();
-  const first = pop.querySelector("input:checked, input, select, button");
+  const first = pop.querySelector("input:checked") || pop.querySelector("input, select, button");
   if (first) first.focus();
 }
 
@@ -1042,7 +1077,7 @@ function placePop() {
   if (!popAnchor) return;
   const r = popAnchor.getBoundingClientRect();
   const w = pop.offsetWidth;
-  const left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8));
+  const left = Math.max(8, Math.min(r.left, document.documentElement.clientWidth - w - 8));
   pop.style.left = `${left}px`;
   pop.style.top = `${r.bottom + 6}px`;
 }
@@ -1069,6 +1104,7 @@ function radios(box, name, items, value, onPick) {
     i.value = v;
     i.checked = v === value;
     i.addEventListener("change", () => onPick(v));
+    if (v === "sc") { l.title = "Scrabble score"; i.setAttribute("aria-label", "Scrabble score"); }
     l.append(i, ` ${label}`);
     fs.append(l);
   }
@@ -1095,7 +1131,8 @@ function checks(box, name, items, onToggle) {
 }
 
 function fieldItems(k) {
-  const items = ORDERS[k].filter(usable).map(([v, l]) => [v, cap(l)]);
+  const hideSc = source === "game" && narrow.matches;
+  const items = ORDERS[k].filter(usable).filter(([v]) => !(hideSc && v === "sc")).map(([v, l]) => [v, cap(l)]);
   if (source === "game") for (const n of attrNames) items.push([n, n]);
   return items;
 }
@@ -1109,6 +1146,7 @@ function sortMenu(k, which) {
       box.textContent = "";
       const items = (which === 2 ? [["", "Nothing"]] : []).concat(fieldItems(k).filter(([v]) => which === 1 || v !== a.o1));
       const list = radios(box, which === 1 ? "Sort by" : "Then by", items, a[f], (v) => {
+        if (which === 1 && v !== a.o1) { a.o2 = a.o1; a.d2 = a.d1; }
         a[f] = v;
         a[dk] = v ? !LOW_FIRST.has(v) : false;
         if (which === 1 && a.o2 === v) { a.o2 = ""; a.d2 = false; }
@@ -1181,6 +1219,7 @@ function filterMenu(box) {
   b.addEventListener("click", () => {
     closePop();
     run();
+    focusStatus();
   });
   box.append(b);
 }
@@ -1342,7 +1381,7 @@ function progressBar(fraction) {
 }
 
 const GOAL_VALUE = {
-  budget: "Expected best budget", longest: "Expected longest word",
+  budget: "Expected highest budget", longest: "Expected longest word",
   every: "Chance to use every letter", filter: "Chance of a matching word",
 };
 
@@ -1472,7 +1511,7 @@ for (const f of document.querySelectorAll('form[role="tabpanel"]')) {
     setView(k, "Stopped.");
   });
 }
-$("again").addEventListener("click", () => run());
+$("again").addEventListener("click", () => { run(); focusStatus(); });
 $("form-solve").addEventListener("change", (e) => { if (e.target.name === "mode") switchMode(); });
 $("form-reroll").addEventListener("change", (e) => { if (e.target.name === "goal") syncGoal(); });
 $("letters").addEventListener("input", renderTiles);
