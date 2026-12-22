@@ -122,6 +122,8 @@ function multi(search) {
     sections: view.sections, capped: view.capped, suggestion: view.suggestion,
     cursed: view.cursed, blocked: view.blocked, info: view.info,
     warning: search.warning || null, ignored: search.ignored || "",
+    // A Contains letter the pool lacks: the search was skipped, and this sentence says why.
+    containsWarning: search.containsWarning || null, impossible: !!search.impossible,
   };
 }
 

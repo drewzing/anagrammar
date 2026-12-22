@@ -806,7 +806,8 @@ function focusStatus() {
 function action(label, primary, onClick) {
   const b = el("button", primary ? "primary" : "secondary", label);
   b.type = "button";
-  b.addEventListener("click", () => { onClick(); focusStatus(); });
+  // onClick returns "stay" when it has moved focus itself.
+  b.addEventListener("click", () => { if (onClick() !== "stay") focusStatus(); });
   $("actions").append(b);
   $("actions").hidden = false;
 }
@@ -1106,6 +1107,16 @@ function renderMulti(d, opts) {
     return;
   }
   out.textContent = "";
+  if (d.containsWarning) {
+    setStatus(d.containsWarning);
+    action("Change Contains letters", true, () => {
+      $("more").open = true;
+      $("contains").focus();
+      $("contains").select();
+      return "stay";
+    });
+    return;
+  }
   const missing = [...new Set(cleanLetters(opts.starts))].filter((c) => !d.letters.includes(c));
   if (missing.length) {
     setStatus(`No combos found: ${missing.join(", ")} isn't in your letters, so no word can start with it. Change Some word starts with.`);
@@ -1608,7 +1619,7 @@ function renderReroll(d) {
     }
     notes.append(el("p", "", "These figures are a floor: they keep the same tiles every time, and choosing again after each reroll can only do better."));
     if (d.cost) {
-      notes.append(el("p", "", `Ore cost of ${n} rerolls: ${d.cost.map((c) => `${c.total.toLocaleString()} (${c.name})`).join(", ")}.`));
+      notes.append(el("p", "", `Ore cost of ${n} rerolls: ${d.cost.map((c) => `${c.total.toLocaleString()} (${c.label ?? c.name})`).join(", ")}.`));
     }
     out.append(notes);
   }
