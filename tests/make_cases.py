@@ -140,7 +140,7 @@ CASES = [
                                      "--attrs", "--order-by", "budget:desc"]),
     ("game multi out", ["listenpot", *G, "--multi", "--out", "OUT"]),
     ("game multi none", ["zzq", *G, "--multi"]),
-    # Keep or reroll (estimated odds; ODDS is an invented odds file).
+    # Reroll (estimated odds; ODDS is an invented odds file).
     ("reroll longest", ["--reroll", "aeiqrtx", "--trials", "60", "--seed", "1"]),
     ("reroll longest pinned", ["--reroll", "aeiqrtxz", "--keep", "zq", "--trials", "40",
                                "--seed", "7"]),
@@ -190,22 +190,22 @@ CASES = [
                                      "burn aura", "--trials", "10"]),
     # --rerolls N: the same kept tiles, up to N rerolls (cost only with an odds file).
     *[(f"reroll rerolls {n} longest", ["--reroll", "aeiqrtx", "--rerolls", str(n),
-                                       "--trials", "30", "--seed", "2"]) for n in (2, 3, 4)],
+                                       "--trials", "30", "--seed", "2"]) for n in (2, 3, 4, 8)],
     *[(f"reroll rerolls {n} every", ["--reroll", "eiqzxvw", "--goal", "every", "--rerolls",
-                                     str(n), "--trials", "20", "--seed", "4"]) for n in (2, 3, 4)],
+                                     str(n), "--trials", "20", "--seed", "4"]) for n in (2, 3, 4, 8)],
     *[(f"reroll rerolls {n} game budget", ["--reroll", "listnox", *G, "--goal", "budget",
                                            "--rerolls", str(n), "--trials", "30", "--seed", "5"])
-      for n in (2, 3, 4)],
+      for n in (2, 3, 4, 8)],
     *[(f"reroll rerolls {n} game filter", ["--reroll", "lisnqx", *G, "--goal", "filter",
                                            "--has", "burn aura", "--rerolls", str(n),
-                                           "--trials", "30", "--seed", "9"]) for n in (2, 3, 4)],
+                                           "--trials", "30", "--seed", "9"]) for n in (2, 3, 4, 8)],
     ("reroll rerolls toss keep", ["--reroll", "aeiqrtxz", "--keep", "z", "--toss", "q",
                                   "--rerolls", "3", "--trials", "20", "--seed", "3"]),
     ("reroll rerolls odds cost", ["--reroll", "aeiqrtx", "--odds", ODDS, "--rerolls", "3",
                                   "--trials", "30", "--seed", "1"]),
     ("reroll rerolls odds cost labels", ["--reroll", "aeiqrtx", "--odds", ODDS_LABELS,
                                          "--rerolls", "2", "--trials", "20", "--seed", "1"]),
-    # The first reroll's figures hold whatever --rerolls is (compare with the 2-4 cases).
+    # The first reroll's figures hold whatever --rerolls is (compare with the 2-8 cases).
     ("reroll rerolls 1 longest", ["--reroll", "aeiqrtx", "--rerolls", "1",
                                   "--trials", "30", "--seed", "2"]),
     ("reroll rerolls 1 game budget", ["--reroll", "listnox", *G, "--goal", "budget",
@@ -214,7 +214,7 @@ CASES = [
                                        "--odds", ODDS, "--rerolls", "4", "--trials", "20",
                                        "--seed", "5"]),
     ("err reroll rerolls 0", ["--reroll", "abc", "--rerolls", "0"]),
-    ("err reroll rerolls 5", ["--reroll", "abc", "--rerolls", "5"]),
+    ("err reroll rerolls 9", ["--reroll", "abc", "--rerolls", "9"]),
     ("err reroll toss", ["--reroll", "abc", "--toss", "zz"]),
     ("err reroll keep toss", ["--reroll", "aab", "--keep", "a", "--toss", "aa"]),
     ("err reroll keep toss same", ["--reroll", "abc", "--keep", "b", "--toss", "b"]),

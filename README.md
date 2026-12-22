@@ -9,7 +9,7 @@ Find words in a pool of letters, or split the whole pool into multi-word combos 
 - filters combos by a word that must appear, or by letters that some word must start with
 - groups and sorts results SQL-style (`--group-by`, `--order-by`)
 - looks up words by pattern (`*`, `?`) with the same filters and sorting
-- Keep or reroll: simulates rerolls and says which rack letters to keep
+- Reroll: simulates rerolls and says which rack letters to keep
 - run on your own computer, reads *Towers of Babble*'s own word list and each word's game stats
 
 ## Use the game's word list (local only)
@@ -79,7 +79,7 @@ python anagrammar.py --lookup "qu?z*"
 python anagrammar.py --lookup "*ing" --game "<game folder>" --kinds tower --order-by budget
 ```
 
-Keep or reroll (which rack tiles to keep before rerolling the rest):
+Reroll (which rack tiles to keep before rerolling the rest):
 
 ```
 python anagrammar.py --reroll aeirqtx
@@ -126,8 +126,8 @@ python anagrammar.py aelrstnodcipmughb --game "<game folder>" --multi --has "bur
 | `--keep LETTERS` | reroll | Letters always kept |
 | `--toss LETTERS` | reroll | Letters always rerolled. A tile can't be both kept and tossed |
 | `--goal GOAL` | reroll | `longest` (default), `every` (uses every letter), `budget` (best word's budget), `filter` (a word matching `--has`/`--where`/`--kinds`/`--filter`); `budget` and `filter` need game data. `longest` and `budget` count only words that match those options, e.g. `--goal budget --kinds mod --has multishot` for the highest-budget multishot mod |
-| `--rerolls N` | reroll | Plan for up to N rerolls (1 to 4, default 1), keeping the same tiles each time. The 1 reroll figures are the same whatever N is. Chance goals give the chance of a hit within 1..N rerolls; `longest` and `budget` give the expected value when rerolling stops once the rack beats what more rerolls are expected to give. The figures are a floor, since choosing again after each reroll can only do better. With an odds file that has a reroll cost, the output also gives the total ore cost per schedule, under the schedule's `label` when the file gives one |
-| `--trials N`, `--seed N` | reroll | Simulated rerolls per keep set (default 200), random seed (default 1) |
+| `--rerolls N` | reroll | Plan for up to N rerolls (1 to 8, default 1), keeping the same tiles each time. The 1 reroll figures are the same whatever N is. Chance goals give the chance of a hit within 1..N rerolls; `longest` and `budget` give the expected value when rerolling stops once the rack beats what more rerolls are expected to give. The figures are a floor, since choosing again after each reroll can only do better. With an odds file that has a reroll cost, the output also gives the total ore cost per schedule, under the schedule's `label` when the file gives one |
+| `--trials N`, `--seed N` | reroll | Practice draws for each set of tiles it tries keeping (default 200; more give steadier results but take longer), random seed (default 1) |
 | `--odds FILE` | reroll | Letter odds file (default `local/odds.json` when present; `none` for Scrabble tile counts) |
 
 `kind`, `budget` and attributes need game data. `sc` is the word's Scrabble score and works on any list.
@@ -163,7 +163,7 @@ python anagrammar.py --lookup --game "<game folder>" --filter "'damage aura' > 3
 - Multi: a combo is kept when any of its words matches. `ALL(...)` needs every word to match. `COMBO(...)` tests the combo itself, with `words` (how many), `left` (letters left over), `budget`, `scrabble` and `letters`.
 - Mistakes are reported with the position, e.g. `--filter: position 7: expected a value after =, found the end.`
 
-`--filter` also works with `--lookup` and as the `--goal filter` target in Keep or reroll.
+`--filter` also works with `--lookup` and as the `--goal filter` target in Reroll.
 
 ## How the search works
 Each letter maps to a prime, and a word's signature is the product of its letters' primes. Anagrams share a signature, and a word fits in a pool when the pool's product divides by the word's with no remainder. The search groups the word list by signature, orders groups longest first, and builds combos depth-first, so each combo is found once and results come out already ranked. Near misses try every way of leaving out N letters before matching the last word.
@@ -174,7 +174,7 @@ Each letter maps to a prime, and a word's signature is the product of its letter
 `words.txt` is the ENABLE word list (172,823 words), which is in the public domain. Words the game accepts may be missing from it, and the other way round: the game's own list has about 27,000 words ENABLE lacks, such as `qi` and `za`. Use the game's list with `--game` (see above), swap in any list with `--words`, or replace `words.txt` to change the web version too.
 
 ## Tests
-`tests/cases.json` holds the CLI's output for 275 cases. Both versions must reproduce it byte for byte. The game cases use `tests/fixtures/fake_game`, a made-up folder in the game's file layout; it holds no data from the game.
+`tests/cases.json` holds the CLI's output for 279 cases. Both versions must reproduce it byte for byte. The game cases use `tests/fixtures/fake_game`, a made-up folder in the game's file layout; it holds no data from the game.
 
 ```
 python -m pytest tests

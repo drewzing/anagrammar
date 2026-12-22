@@ -138,7 +138,7 @@ def main():
         except ValueError as e:
             print(f"local/odds.json can't be used: {e}")
         else:
-            print("Keep or reroll: game odds from local/odds.json")
+            print("Reroll: game odds from local/odds.json")
             if anagrammar.odds_stale(data, args.game):
                 print("  The game has updated since local/odds.json was made, "
                       "so its odds may be out of date.")

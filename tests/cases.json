@@ -1739,6 +1739,23 @@
   "out_file": null
  },
  {
+  "name": "reroll rerolls 8 longest",
+  "args": [
+   "--reroll",
+   "aeiqrtx",
+   "--rerolls",
+   "8",
+   "--trials",
+   "30",
+   "--seed",
+   "2"
+  ],
+  "stdout": "Rack: aeiqrtx (7 tiles).\nGoal: longest word (words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 30 trials per keep set, up to 8 rerolls, seed 2.\n\n--- letters ---\na  keep      +0.03\ne  keep      +0.23\ni  keep      +0.04\nq  reroll    -0.95\nr  keep      +0.38\nt  keep      +0.21\nx  reroll    -0.96\n\nKeep a, e, i, r, t; reroll q, x.\nExpected longest word: 6.94 letters within 8 rerolls, 5.00 letters now.\nAfter 1 to 8 rerolls: 6.20 / 6.45 / 6.63 / 6.74 / 6.83 / 6.88 / 6.92 / 6.94 letters.\nRerolling stops once the rack beats what more rerolls are expected to give.\nThese figures are a floor: they keep the same tiles every time, and choosing again after each reroll can only do better.\n\n--- keep sets tried (10 best of 29) ---\nkeep     reroll    1 reroll  2 rerolls  3 rerolls  4 rerolls  5 rerolls  6 rerolls  7 rerolls  8 rerolls\naeirt    qx            6.20       6.45       6.63       6.74       6.83       6.88       6.92       6.94\neirt     aqx           6.13       6.38       6.56       6.69       6.78       6.84       6.89       6.92\naert     iqx           6.17       6.39       6.55       6.67       6.76       6.82       6.87       6.90\nert      aiqx          5.97       6.19       6.35       6.48       6.59       6.67       6.74       6.79\naeir     qtx           5.57       6.01       6.21       6.36       6.49       6.59       6.67       6.73\nairt     eqx           5.87       6.12       6.27       6.39       6.50       6.58       6.65       6.71\neir      aqtx          5.67       6.05       6.22       6.36       6.47       6.57       6.65       6.71\nrt       aeiqx         5.63       5.97       6.13       6.26       6.37       6.47       6.55       6.62\net       aiqrx         5.53       5.94       6.12       6.25       6.36       6.45       6.53       6.60\ner       aiqtx         5.80       6.05       6.17       6.28       6.37       6.45       6.53       6.59\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
   "name": "reroll rerolls 2 every",
   "args": [
    "--reroll",
@@ -1791,6 +1808,25 @@
    "4"
   ],
   "stdout": "Rack: eiqzxvw (7 tiles).\nGoal: uses every letter (at most 3 words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 20 trials per keep set, up to 4 rerolls, seed 4.\n\n--- letters ---\ne  keep      +10.0\ni  keep        0.0\nq  reroll    -95.0\nz  reroll    -10.0\nx  reroll     -5.0\nv  keep        0.0\nw  keep        0.0\n\nKeep e, i, v, w; reroll q, x, z.\nChance of using every letter: 100.0% within 4 rerolls, 0.0% now.\nAfter 1 to 4 rerolls: 80.0% / 90.0% / 100.0% / 100.0%.\nThese figures are a floor: they keep the same tiles every time, and choosing again after each reroll can only do better.\n\n--- keep sets tried (10 best of 30) ---\nkeep     reroll    1 reroll  2 rerolls  3 rerolls  4 rerolls\neivw     qxz           80.0       90.0      100.0      100.0\nevw      iqxz          50.0       75.0       90.0      100.0\neiw      qvxz          80.0       90.0      100.0      100.0\neiv      qwxz          85.0       85.0       95.0      100.0\new       iqvxz         65.0       90.0      100.0      100.0\nev       iqwxz         65.0       90.0      100.0      100.0\ne        iqvwxz        80.0       95.0      100.0      100.0\n-        eiqvwxz       65.0       90.0      100.0      100.0\neivwx    qz            45.0       60.0       95.0       95.0\nevwx     iqz           30.0       60.0       90.0       95.0\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "reroll rerolls 8 every",
+  "args": [
+   "--reroll",
+   "eiqzxvw",
+   "--goal",
+   "every",
+   "--rerolls",
+   "8",
+   "--trials",
+   "20",
+   "--seed",
+   "4"
+  ],
+  "stdout": "Rack: eiqzxvw (7 tiles).\nGoal: uses every letter (at most 3 words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 20 trials per keep set, up to 8 rerolls, seed 4.\n\n--- letters ---\ne  keep      +15.0\ni  keep      +15.0\nq  reroll   -100.0\nz  keep        0.0\nx  reroll    -15.0\nv  keep        0.0\nw  keep        0.0\n\nKeep e, i, v, w, z; reroll q, x.\nChance of using every letter: 100.0% within 8 rerolls, 0.0% now.\nAfter 1 to 8 rerolls: 50.0% / 65.0% / 90.0% / 95.0% / 95.0% / 100.0% / 100.0% / 100.0%.\nThese figures are a floor: they keep the same tiles every time, and choosing again after each reroll can only do better.\n\n--- keep sets tried (10 best of 29) ---\nkeep     reroll    1 reroll  2 rerolls  3 rerolls  4 rerolls  5 rerolls  6 rerolls  7 rerolls  8 rerolls\neivwz    qx            50.0       65.0       90.0       95.0       95.0      100.0      100.0      100.0\neivwx    qz            45.0       50.0       65.0       80.0       90.0      100.0      100.0      100.0\neiwz     qvx           80.0       95.0       95.0      100.0      100.0      100.0      100.0      100.0\neivz     qwx           50.0       70.0       85.0       90.0      100.0      100.0      100.0      100.0\neivw     qxz           80.0       95.0      100.0      100.0      100.0      100.0      100.0      100.0\niwz      eqvx          65.0       80.0       90.0      100.0      100.0      100.0      100.0      100.0\newz      iqvx          50.0       85.0       85.0       95.0      100.0      100.0      100.0      100.0\neiz      qvwx          50.0       70.0       90.0       90.0       90.0      100.0      100.0      100.0\neiw      qvxz          80.0       90.0       90.0       95.0       95.0      100.0      100.0      100.0\niz       eqvwx         50.0       65.0       75.0       90.0       95.0       95.0       95.0      100.0\n",
   "stderr": "",
   "code": 0,
   "out_file": null
@@ -1854,6 +1890,27 @@
    "5"
   ],
   "stdout": "Rack: listnox (7 tiles).\nGoal: highest budget word (words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 30 trials per keep set, up to 4 rerolls, seed 5.\n\n--- letters ---\nl  keep      +4.89\ni  keep      +4.61\ns  keep      +5.42\nt  keep      +9.21\nn  keep      +0.16\no  keep      +0.53\nx  reroll    -4.78\n\nKeep i, l, n, o, s, t; reroll x.\nExpected highest budget: 43.78 within 4 rerolls, 39.00 now.\nAfter 1 to 4 rerolls: 41.05 / 42.12 / 43.02 / 43.78.\nRerolling stops once the rack beats what more rerolls are expected to give.\nThese figures are a floor: they keep the same tiles every time, and choosing again after each reroll can only do better.\n\n--- keep sets tried (10 best of 29) ---\nkeep     reroll    1 reroll  2 rerolls  3 rerolls  4 rerolls\nilnost   x            41.05      42.12      43.02      43.78\nilost    nx           41.13      42.24      43.04      43.62\nilnst    ox           34.29      38.91      41.45      43.25\nilst     nox          36.75      40.18      41.94      43.06\nilostx   n            40.35      41.06      41.65      42.15\nlnost    ix           35.90      37.51      38.52      39.17\nilnostx  -            39.00      39.00      39.00      39.00\ninost    lx           36.87      37.81      38.45      38.89\nilnstx   o            29.78      33.72      36.54      38.59\nilnot    sx           36.99      37.66      38.09      38.36\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "reroll rerolls 8 game budget",
+  "args": [
+   "--reroll",
+   "listnox",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--goal",
+   "budget",
+   "--rerolls",
+   "8",
+   "--trials",
+   "30",
+   "--seed",
+   "5"
+  ],
+  "stdout": "Rack: listnox (7 tiles).\nGoal: highest budget word (words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 30 trials per keep set, up to 8 rerolls, seed 5.\n\n--- letters ---\nl  keep      +9.74\ni  keep      +8.47\ns  keep      +6.88\nt  keep     +12.74\nn  keep      +1.34\no  reroll    -0.75\nx  reroll    -3.90\n\nKeep i, l, n, s, t; reroll o, x.\nExpected highest budget: 46.07 within 8 rerolls, 39.00 now.\nAfter 1 to 8 rerolls: 34.29 / 38.26 / 40.70 / 42.45 / 43.76 / 44.76 / 45.50 / 46.07.\nRerolling stops once the rack beats what more rerolls are expected to give.\nThese figures are a floor: they keep the same tiles every time, and choosing again after each reroll can only do better.\n\n--- keep sets tried (10 best of 29) ---\nkeep     reroll    1 reroll  2 rerolls  3 rerolls  4 rerolls  5 rerolls  6 rerolls  7 rerolls  8 rerolls\nilnst    ox           34.29      38.26      40.70      42.45      43.76      44.76      45.50      46.07\nilnost   x            41.05      41.95      42.73      43.41      43.99      44.50      44.94      45.32\nilst     nox          36.75      40.08      41.87      43.02      43.76      44.23      44.54      44.73\nilost    nx           41.13      42.13      42.89      43.46      43.89      44.21      44.46      44.64\nilostx   n            40.35      40.95      41.46      41.91      42.29      42.63      42.92      43.17\nilnstx   o            29.78      33.17      35.72      37.66      39.15      40.30      41.30      42.17\nlnost    ix           35.90      37.47      38.49      39.15      39.59      39.92      40.21      40.50\ninost    lx           36.87      37.78      38.41      38.83      39.13      39.33      39.49      39.61\nilnt     osx          32.75      35.48      36.88      37.76      38.31      38.66      38.93      39.19\nilnostx  -            39.00      39.00      39.00      39.00      39.00      39.00      39.00      39.00\n",
   "stderr": "",
   "code": 0,
   "out_file": null
@@ -1923,6 +1980,29 @@
    "9"
   ],
   "stdout": "Rack: lisnqx (6 tiles).\nGoal: attribute target (words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 30 trials per keep set, up to 4 rerolls, seed 9.\n\n--- letters ---\nl  reroll     -6.7\ni  keep      +50.0\ns  reroll     -6.7\nn  keep      +56.7\nq  reroll     -6.7\nx  reroll     -6.7\n\nKeep i, n; reroll l, q, s, x.\nChance of a matching word: 73.3% within 4 rerolls, 0.0% now.\nAfter 1 to 4 rerolls: 26.7% / 53.3% / 63.3% / 73.3%.\nThese figures are a floor: they keep the same tiles every time, and choosing again after each reroll can only do better.\n\n--- keep sets tried (10 best of 24) ---\nkeep    reroll   1 reroll  2 rerolls  3 rerolls  4 rerolls\nin      lqsx         26.7       53.3       63.3       73.3\ninx     lqs          30.0       40.0       50.0       66.7\nins     lqx          30.0       40.0       50.0       66.7\niln     qsx          30.0       40.0       50.0       66.7\ninq     lsx          30.0       40.0       50.0       66.7\ninsx    lq           26.7       36.7       43.3       56.7\ninqx    ls           26.7       36.7       43.3       56.7\ninqs    lx           26.7       36.7       43.3       56.7\ninqsx   l            10.0       13.3       23.3       30.0\nilnsx   q            10.0       13.3       23.3       30.0\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "reroll rerolls 8 game filter",
+  "args": [
+   "--reroll",
+   "lisnqx",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--goal",
+   "filter",
+   "--has",
+   "burn aura",
+   "--rerolls",
+   "8",
+   "--trials",
+   "30",
+   "--seed",
+   "9"
+  ],
+  "stdout": "Rack: lisnqx (6 tiles).\nGoal: attribute target (words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 30 trials per keep set, up to 8 rerolls, seed 9.\n\n--- letters ---\nl  reroll    -10.0\ni  keep      +50.0\ns  reroll    -10.0\nn  keep      +50.0\nq  reroll    -10.0\nx  keep       +3.3\n\nKeep i, n, x; reroll l, q, s.\nChance of a matching word: 86.7% within 8 rerolls, 0.0% now.\nAfter 1 to 8 rerolls: 30.0% / 43.3% / 53.3% / 56.7% / 63.3% / 70.0% / 80.0% / 86.7%.\nThese figures are a floor: they keep the same tiles every time, and choosing again after each reroll can only do better.\n\n--- keep sets tried (10 best of 23) ---\nkeep    reroll   1 reroll  2 rerolls  3 rerolls  4 rerolls  5 rerolls  6 rerolls  7 rerolls  8 rerolls\ninx     lqs          30.0       43.3       53.3       56.7       63.3       70.0       80.0       86.7\nins     lqx          30.0       43.3       53.3       56.7       63.3       70.0       80.0       86.7\nin      lqsx         26.7       43.3       53.3       63.3       76.7       80.0       83.3       83.3\ninsx    lq           26.7       33.3       46.7       46.7       53.3       60.0       60.0       76.7\ninqx    ls           26.7       33.3       46.7       46.7       53.3       60.0       60.0       76.7\ninqs    lx           26.7       33.3       46.7       46.7       53.3       60.0       60.0       76.7\nilnx    qs           26.7       33.3       46.7       46.7       53.3       60.0       60.0       76.7\ninqsx   l            10.0       16.7       23.3       30.0       30.0       30.0       36.7       50.0\nilnsx   q            10.0       16.7       23.3       30.0       30.0       30.0       36.7       50.0\nilnqx   s            10.0       16.7       23.3       30.0       30.0       30.0       36.7       50.0\n",
   "stderr": "",
   "code": 0,
   "out_file": null
@@ -2056,20 +2136,20 @@
    "0"
   ],
   "stdout": "",
-  "stderr": "--rerolls: use 1 to 4.\n",
+  "stderr": "--rerolls: use 1 to 8.\n",
   "code": 1,
   "out_file": null
  },
  {
-  "name": "err reroll rerolls 5",
+  "name": "err reroll rerolls 9",
   "args": [
    "--reroll",
    "abc",
    "--rerolls",
-   "5"
+   "9"
   ],
   "stdout": "",
-  "stderr": "--rerolls: use 1 to 4.\n",
+  "stderr": "--rerolls: use 1 to 8.\n",
   "code": 1,
   "out_file": null
  },

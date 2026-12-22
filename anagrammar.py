@@ -1038,7 +1038,7 @@ GAME_ODDS = "Game odds"
 RULE_KEYS = ("empty_share", "target", "base", "slope", "min", "max")
 DEFAULT_TRIALS = 200
 SETS_SHOWN = 10
-MAX_REROLLS = 4
+MAX_REROLLS = 8
 MASK = 0xFFFFFFFF
 # Rerolls 2 to N draw from a second stream, seeded with seed ^ LATER_SEED, so
 # every trial's first reroll is the same whatever --rerolls is.

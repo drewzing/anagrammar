@@ -93,12 +93,12 @@ def test_mulberry32_known_values():
     {"weights": {ch: 0 for ch in "abcdefghijklmnopqrstuvwxyz"}},
     {"vowel_rule": RULE, "weights": {"a": 0, "e": 0, "i": 0, "o": 0, "u": 0}},
     [],
-    {"cost": {"normal": [0, 1, 2]}},           # fewer than 4 rerolls
-    {"cost": {"normal": [0, 1, 2, -4]}},
-    {"cost": {"normal": [0, 1, 2.5, 4]}},
+    {"cost": {"normal": [0, 1, 2, 3, 4, 5, 6]}},  # fewer than 8 rerolls
+    {"cost": {"normal": [0, 1, 2, 3, 4, 5, 6, -7]}},
+    {"cost": {"normal": [0, 1, 2.5, 4, 5, 6, 7, 8]}},
     {"cost": []},
-    {"cost": {"normal": {"label": 3, "ore": [0, 1, 2, 3]}}},
-    {"cost": {"normal": {"label": " ", "ore": [0, 1, 2, 3]}}},
+    {"cost": {"normal": {"label": 3, "ore": [0, 1, 2, 3, 4, 5, 6, 7]}}},
+    {"cost": {"normal": {"label": " ", "ore": [0, 1, 2, 3, 4, 5, 6, 7]}}},
     {"cost": {"normal": {"label": "x"}}},      # no ore list
 ])
 def test_bad_odds_files_are_refused(bad):
@@ -196,9 +196,10 @@ def cost_lines(out):
 
 
 def test_cost_line_sums_each_schedule_for_n_rerolls():
-    # The fixture's invented schedules: plain 2, 3, 5, 7; dear 2, 6, 11, 20.
+    # The fixture's invented schedules: plain 2, 3, 5, 7, 9, 10, 12, 15;
+    # dear 2, 6, 11, 20, 31, 45, 60, 80.
     for n, want in [(2, "5 (plain), 8 (dear)"), (3, "10 (plain), 19 (dear)"),
-                    (4, "17 (plain), 39 (dear)")]:
+                    (4, "17 (plain), 39 (dear)"), (8, "63 (plain), 255 (dear)")]:
         got = run_cli(["--reroll", "aeiqrtx", "--odds", INVENTED, "--rerolls", str(n),
                        "--trials", "5"])
         assert got.returncode == 0, got.stderr
@@ -218,8 +219,8 @@ def test_no_cost_line_without_a_cost_entry_or_for_one_reroll(tmp_path):
 
 
 def test_cost_label_replaces_the_schedule_name(tmp_path):
-    path = odds_file(tmp_path, cost={"plain": [2, 3, 5, 7],
-                                     "DearRerolls": {"label": "dear", "ore": [2, 6, 11, 20]}})
+    path = odds_file(tmp_path, cost={"plain": [2, 3, 5, 7, 9, 10, 12, 15],
+                                     "DearRerolls": {"label": "dear", "ore": [2, 6, 11, 20, 31, 45, 60, 80]}})
     got = run_cli(["--reroll", "aeiqrtx", "--odds", str(path), "--rerolls", "2", "--trials", "5"])
     assert got.returncode == 0, got.stderr
     assert cost_lines(got.stdout) == ["Ore cost of 2 rerolls: 5 (plain), 8 (dear)."]
@@ -237,7 +238,7 @@ def test_first_reroll_figure_holds_for_every_n(goal):
     base = ["--reroll", "aeirqtx", "--keep", "e", "--toss", "q", "--goal", goal,
             "--trials", "40", "--seed", "3"]
     one = first_figures(run_cli([*base, "--rerolls", "1"], ANAGRAMMAR_ODDS="none").stdout)
-    for n in (2, 3, 4):
+    for n in (2, 4, 8):
         got = first_figures(run_cli([*base, "--rerolls", str(n)], ANAGRAMMAR_ODDS="none").stdout)
         shared = set(one) & set(got)
         assert shared

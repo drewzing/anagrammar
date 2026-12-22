@@ -18,8 +18,8 @@
 <main>
   <div class="tabs" role="tablist" aria-label="Tools">
     <button id="tab-solve" class="tab" role="tab" type="button" aria-selected="true" aria-controls="form-solve" data-tab="solve">Solve</button>
-    <button id="tab-lookup" class="tab" role="tab" type="button" aria-selected="false" aria-controls="form-lookup" data-tab="lookup" tabindex="-1">Look up</button>
-    <button id="tab-reroll" class="tab" role="tab" type="button" aria-selected="false" aria-controls="form-reroll" data-tab="reroll" tabindex="-1">Keep or reroll</button>
+    <button id="tab-lookup" class="tab" role="tab" type="button" aria-selected="false" aria-controls="form-lookup" data-tab="lookup" tabindex="-1">Dictionary</button>
+    <button id="tab-reroll" class="tab" role="tab" type="button" aria-selected="false" aria-controls="form-reroll" data-tab="reroll" tabindex="-1">Reroll</button>
   </div>
 
   <form id="form-solve" class="card" role="tabpanel" aria-labelledby="tab-solve" data-tab="solve" novalidate>
@@ -146,7 +146,7 @@
       </div>
     </div>
     <div class="find">
-      <button id="go-lookup" type="submit" class="primary">Look up</button>
+      <button id="go-lookup" type="submit" class="primary">Search dictionary</button>
       <button type="button" class="secondary stop" hidden>Stop</button>
     </div>
   </form>
@@ -180,22 +180,27 @@
             <option>2</option>
             <option>3</option>
             <option>4</option>
+            <option>5</option>
+            <option>6</option>
+            <option>7</option>
+            <option>8</option>
           </select>
           <p id="rerolls-help" class="help">Plan for up to this many rerolls, keeping the same tiles each time.</p>
         </div>
         <div class="field trials">
-          <label for="trials">Trials per keep set</label>
-          <select id="trials">
+          <label for="trials">Trials</label>
+          <select id="trials" aria-describedby="trials-help">
             <option>100</option>
             <option selected>200</option>
             <option>500</option>
             <option>1000</option>
           </select>
+          <p id="trials-help" class="help">Practice draws for each set of tiles it tries keeping. More trials give steadier results but take longer.</p>
         </div>
       </div>
     </div>
     <div class="find">
-      <button id="go-reroll" type="submit" class="primary">Keep or reroll</button>
+      <button id="go-reroll" type="submit" class="primary">Find tiles to keep</button>
       <button type="button" class="secondary stop" hidden>Stop</button>
     </div>
   </form>

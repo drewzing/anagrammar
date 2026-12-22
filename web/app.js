@@ -546,7 +546,7 @@ function run(k = activeKind()) {
   pending = { id: nextId++, kind: k, opts, key: arrangeKey(k), filters: filterVersion };
   openKeys = new Map();
   setBusy(true);
-  setView(k, k === "lookup" ? "Looking up…" : "Searching…");
+  setView(k, k === "lookup" ? "Searching the dictionary…" : "Searching…");
   worker.postMessage({ type: "search", id: pending.id, kind: k, opts, limit: 500 });
 }
 
@@ -649,7 +649,7 @@ function usageError({ code, message, pos, reason }, job) {
   if (k === "reroll") {
     if (code === "reroll-empty") { fieldError("rack", "Type your rack first."); return; }
     if (code === "keep") { fieldError("rack", message); return; }
-    if (code === "rerolls") { fieldError("rerolls", "Choose 1 to 4 rerolls."); return; }
+    if (code === "rerolls") { fieldError("rerolls", "Choose 1 to 8 rerolls."); return; }
     if (code === "trials") { fieldError("trials", "Choose 1 or more trials."); return; }
     if (code === "goal-filter") { fieldError("trials", "Add a filter for this goal, or pick another goal."); return; }
   }
@@ -1356,7 +1356,7 @@ function kindsMenu(box) {
       box.querySelector(`input[value="${v}"]`).focus();
       kindsChanged();
     });
-    box.append(el("p", "help", "Applies to Solve, Look up and Keep or reroll."));
+    box.append(el("p", "help", "Applies to Solve, Dictionary and Reroll."));
   };
   draw();
 }
@@ -1440,7 +1440,7 @@ pop.addEventListener("focusout", (e) => {
 });
 addEventListener("resize", placePop);
 
-// ---------------------------------------------------------------- Keep or reroll
+// ---------------------------------------------------------------- Reroll
 
 let pins = new Set(); // rack positions the user always keeps
 let tosses = new Set(); // rack positions the user always rerolls
@@ -1559,7 +1559,7 @@ function syncSlowNote() {
 function progressBar(fraction) {
   const p = el("div", "progress");
   p.setAttribute("role", "progressbar");
-  p.setAttribute("aria-label", "Keep or reroll progress");
+  p.setAttribute("aria-label", "Reroll progress");
   p.setAttribute("aria-valuemin", "0");
   p.setAttribute("aria-valuemax", "100");
   p.setAttribute("aria-valuenow", String(Math.round(fraction * 100)));
@@ -1632,9 +1632,9 @@ function renderReroll(d) {
   // A word unit (" letters") is its own span, which the stacked layout leaves to screen readers only.
   const cellVal = (y) => (d.unit === "%" ? esc(val(y)) : `${esc(y.text)}<span class="unit">${esc(d.unit)}</span>`);
   const cells = (x) => (n > 1 ? x.byReroll : [x]).map((y, r) => `<td role="cell" class="num"${n > 1 ? ` data-label="${colName(r)}"` : ""}>${cellVal(y)}</td>`).join("");
-  const t = el("table", n > 1 ? "compare stack" : "compare");
+  const t = el("table", n > 4 ? "compare stack many" : n > 1 ? "compare stack" : "compare");
   t.setAttribute("role", "table");
-  t.style.setProperty("--n", String(n));
+  t.style.setProperty("--n", String(Math.min(n, 4)));
   t.innerHTML = `<caption class="sr-only">Keep sets tried, best first${n > 1 ? `: ${label.toLowerCase()} after 1 to ${n} rerolls` : ""}</caption><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Option</th>${heads}</tr></thead><tbody role="rowgroup">${
     d.sets.map((x) => `<tr role="row"${x.best ? ' class="best"' : ""}><th role="rowheader" scope="row">${setLabel(x, d.rack.length)}${x.best ? ' <span class="tag">best</span>' : ""}</th>${cells(x)}</tr>`).join("")
   }</tbody>`;
@@ -1643,7 +1643,7 @@ function renderReroll(d) {
   out.append(wrap);
   const e = el("p", "est");
   e.innerHTML = `${INFO_ICON}<span></span>`;
-  e.lastChild.textContent = `${d.oddsLabel}. ${d.trials.toLocaleString()} trials per keep set${n > 1 ? `, up to ${n} rerolls` : ""}, seed ${d.seed}`
+  e.lastChild.textContent = `${d.oddsLabel}. ${d.trials.toLocaleString()} trials for each set of kept tiles${n > 1 ? `, up to ${n} rerolls` : ""}, seed ${d.seed}`
     + (d.ms !== undefined ? `; took ${(d.ms / 1000).toFixed(1)} s.` : ".");
   out.append(e);
   out.append(el("p", "help", "Score per letter: how much keeping it adds to the result, given the rest of the best keep set."));

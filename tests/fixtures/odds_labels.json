@@ -1,6 +1,6 @@
 {
  "note": "Invented numbers for tests only; not any game's odds.",
  "weights": {"a": 5, "e": 5, "i": 5, "o": 5, "u": 5, "s": 7, "t": 7, "q": 3},
- "cost": {"plain": [2, 3, 5, 7],
-          "DearRerolls": {"label": "dear", "ore": [2, 6, 11, 20]}}
+ "cost": {"plain": [2, 3, 5, 7, 9, 10, 12, 15],
+          "DearRerolls": {"label": "dear", "ore": [2, 6, 11, 20, 31, 45, 60, 80]}}
 }

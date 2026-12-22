@@ -1307,7 +1307,7 @@ export const GAME_ODDS = "Game odds";
 const RULE_KEYS = ["empty_share", "target", "base", "slope", "min", "max"];
 export const DEFAULT_TRIALS = 200;
 const SETS_SHOWN = 10;
-export const MAX_REROLLS = 4;
+export const MAX_REROLLS = 8;
 // Rerolls 2 to N draw from a second stream, seeded with seed ^ LATER_SEED, so
 // every trial's first reroll is the same whatever the number of rerolls.
 const LATER_SEED = 0x9E3779B9;
