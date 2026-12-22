@@ -252,7 +252,7 @@ function readFilters() {
 // Filter rows, plus one for an expression.
 const filterCount = () => (source === "game" ? $("filter-rows").children.length : 0) + ($("expr").value.trim() ? 1 : 0);
 
-// ---------------------------------------------------------------- filter as text
+// ---------------------------------------------------------------- advanced filter
 
 // The engine's parser needs only to know that game data is there and which
 // attribute names exist, so the page checks the expression as it is typed.
@@ -1691,7 +1691,6 @@ function countChanged() {
 
 function syncMode() {
   $("form-solve").dataset.mode = mode();
-  $("go-solve").textContent = mode() === "single" ? "Find words" : "Find combos";
   homeFilters();
   countChanged();
 }
