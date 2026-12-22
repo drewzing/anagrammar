@@ -780,7 +780,7 @@ function draw() {
   } else {
     if (d.kind === "multi") renderMulti(d, v.opts);
     else renderWords(d, k);
-    if (d.warning) addWarning(d.warning);
+    if (d.warning) addWarning(d.warning.replace(/^Must contain letters:/, "Must contain:"));
     if (list) {
       renderSentence(k, d);
       renderColhead(k);
@@ -880,7 +880,7 @@ function columns(k) {
   const game = source === "game";
   if (k === "multi") {
     return game
-      ? { cls: "g-combos", cols: [["w", "Combo", "word"], ["type", "Type", "types"], ["budget", "Budget", "budget"], ["fx", "Longest word's effect"]] }
+      ? { cls: "g-combos", cols: [["w", "Combo", "word"], ["type", "Type", "types"], ["budget", "Budget", "budget"], ["fx", "Effect"]] }
       : { cls: "e-combos", cols: [["w", "Combo", "word"], ["len", "Longest", "longest"], ["sc", "Scrabble", "sc"]] };
   }
   return game
@@ -988,7 +988,7 @@ function renderWords(d, k) {
     if (k === "lookup") {
       setStatus(`No words match ${d.pattern || "*"}. Check the pattern, or use fewer filters.`);
     } else {
-      setStatus(`No words found in ${d.letters.length} letters. Try a lower Shortest word, a blank tile, or fewer filters.`);
+      setStatus(`No words found in ${d.letters.length} letters. Try a lower Min length, a blank tile, or fewer filters.`);
       action("Try Multi word", false, () => switchTo("multi"));
     }
     return;
@@ -1124,7 +1124,7 @@ function renderMulti(d, opts) {
   }
   out.textContent = "";
   if (d.containsWarning) {
-    setStatus(d.containsWarning);
+    setStatus(d.containsWarning.replace(/^Contains letters:/, "Contains:"));
     action("Edit letters", true, () => {
       $("more").open = true;
       $("contains").focus();
@@ -1135,7 +1135,7 @@ function renderMulti(d, opts) {
   }
   const missing = [...new Set(cleanLetters(opts.starts))].filter((c) => !d.letters.includes(c));
   if (missing.length) {
-    setStatus(`No combos found: ${missing.join(", ")} isn't in your letters, so no word can start with it. Change Some word starts with.`);
+    setStatus(`No combos found: ${missing.join(", ")} isn't in your letters, so no word can start with it. Change Starts with.`);
     return;
   }
   setStatus(d.near
@@ -1149,7 +1149,7 @@ function renderMulti(d, opts) {
       run("multi");
     });
   } else {
-    const hint = el("p", "help", "Raise Most words per combo, lower Shortest word, or use fewer filters.");
+    const hint = el("p", "help", "Raise Max words, lower Min length, or use fewer filters.");
     out.append(hint);
   }
   action("Try Single word", !d.suggestion, () => switchTo("single"));
@@ -1164,7 +1164,7 @@ function renderExtras(d) {
     if (!ws || !ws.length) continue;
     const count = plural(ws.length, "word");
     if (!$(`show-${cat}`).checked) {
-      out.append(el("p", "hidden-note", `${count.replace("word", `${cat} word`)} not shown. Turn on ${name} words under Show to list them.`));
+      out.append(el("p", "hidden-note", `${count.replace("word", `${cat} word`)} hidden. Turn on ${name} under Show to list them.`));
       continue;
     }
     const sec = el("section", "extra");
@@ -1366,13 +1366,13 @@ function groupMenu(k) {
 function typesMenu(box) {
   const draw = () => {
     box.textContent = "";
-    checks(box, "Show types", types.map((x) => [x, cap(x), typesOn.has(x), typesOn.size === 1 && typesOn.has(x)]), (v, on) => {
+    checks(box, "Types", types.map((x) => [x, cap(x), typesOn.has(x), typesOn.size === 1 && typesOn.has(x)]), (v, on) => {
       if (on) typesOn.add(v); else typesOn.delete(v);
       draw();
       box.querySelector(`input[value="${v}"]`).focus();
       typesChanged();
     });
-    box.append(el("p", "help", "Applies to Solve, Dictionary and Reroll."));
+    box.append(el("p", "help", "Applies to all tabs."));
   };
   draw();
 }
@@ -1380,7 +1380,7 @@ function typesMenu(box) {
 // The Type checklist changed: lists on screen are searched again with it.
 function typesChanged() {
   for (const k of ["single", "multi", "lookup"]) {
-    if (views[k] && views[k].data && k !== activeKind()) views[k] = { status: "Types changed. Search again to update." };
+    if (views[k] && views[k].data && k !== activeKind()) views[k] = { status: "Types changed. Search to update." };
   }
   const k = activeKind();
   if (k !== "reroll" && views[k] && views[k].data) run(k);
@@ -1389,9 +1389,9 @@ function typesChanged() {
 
 function showMenu(box) {
   checks(box, "Show", [
-    ["details", "Word details", $("show-details").checked],
-    ["cursed", "Cursed words", $("show-cursed").checked],
-    ["blocked", "Blocked words", $("show-blocked").checked],
+    ["details", "Details", $("show-details").checked],
+    ["cursed", "Cursed", $("show-cursed").checked],
+    ["blocked", "Blocked", $("show-blocked").checked],
   ], (v, on) => {
     $(`show-${v}`).checked = on;
     render();
@@ -1401,7 +1401,7 @@ function showMenu(box) {
 function filterMenu(box) {
   box.classList.add("wide");
   box.append($("filters"));
-  const b = el("button", "primary", "Search again");
+  const b = el("button", "primary", "Search");
   b.type = "button";
   b.addEventListener("click", () => {
     closePop();
@@ -1417,7 +1417,7 @@ function menuFor(button) {
   if (m === "group") return [groupMenu(k), "Group by"];
   if (m === "sort1") return [sortMenu(k, 1), "Sort by"];
   if (m === "sort2") return [sortMenu(k, 2), "Then by"];
-  if (m === "types") return [typesMenu, "Show types"];
+  if (m === "types") return [typesMenu, "Types"];
   if (m === "show") return [showMenu, "Show"];
   if (m === "filter") return [filterMenu, "Filter"];
   return null;
@@ -1631,9 +1631,9 @@ function renderReroll(d) {
     const per = d.unit === "%" ? best.byReroll.map(val).join(" / ") : `${best.byReroll.map((y) => y.text).join(" / ")}${d.unit}`;
     notes.append(el("p", "", `After 1 to ${n} rerolls: ${per}.`));
     if (d.goal === "budget" || d.goal === "longest") {
-      notes.append(el("p", "", "Rerolling stops once the rack beats what more rerolls are expected to give."));
+      notes.append(el("p", "", "Assumes rerolling stops once more rerolls aren't expected to help."));
     }
-    notes.append(el("p", "", "These figures are a floor: they keep the same tiles every time, and choosing again after each reroll can only do better."));
+    notes.append(el("p", "", "Keeps the same tiles every time. Searching again after each reroll can only do better."));
     if (d.cost) {
       notes.append(el("p", "", `Ore cost of ${n} rerolls: ${d.cost.map((c) => `${c.total.toLocaleString()} (${c.label ?? c.name})`).join(", ")}.`));
     }
@@ -1659,10 +1659,10 @@ function renderReroll(d) {
   out.append(wrap);
   const e = el("p", "est");
   e.innerHTML = `${INFO_ICON}<span></span>`;
-  e.lastChild.textContent = `${d.oddsLabel}. ${d.trials.toLocaleString()} trials for each set of kept tiles${n > 1 ? `, up to ${n} rerolls` : ""}, seed ${d.seed}`
-    + (d.ms !== undefined ? `; took ${(d.ms / 1000).toFixed(1)} s.` : ".");
+  e.lastChild.textContent = `${d.oddsLabel}, ${d.trials.toLocaleString()} trials`
+    + (d.ms !== undefined ? `, ${(d.ms / 1000).toFixed(1)} s.` : ".");
   out.append(e);
-  out.append(el("p", "help", "Score per letter: how much keeping it adds to the result, given the rest of the best keep set."));
+  out.append(el("p", "help", "The number under each tile is how much keeping it adds."));
 }
 
 // ---------------------------------------------------------------- tabs, mode, options fold
