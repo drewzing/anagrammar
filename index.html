@@ -32,13 +32,13 @@
           <p id="letters-help" class="help" hidden>Type a letter twice to use it twice. Anything that isn't a-z is ignored.</p>
           <div id="tiles" class="tiles" aria-hidden="true"></div>
         </div>
-      </div>
-      <div class="zone">
         <fieldset class="mode">
           <legend>Mode</legend>
           <label class="choice"><input type="radio" name="mode" value="multi" checked> Multi word</label>
           <label class="choice"><input type="radio" name="mode" value="single"> Single word</label>
         </fieldset>
+      </div>
+      <div class="zone">
         <details id="more" class="more-options">
           <summary><svg class="chev" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Options <small id="changed"></small></summary>
           <div class="options">
@@ -67,7 +67,7 @@
               <input id="include" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. trouble">
             </div>
             <div class="field multi-only">
-              <label for="starts">Starts with</label>
+              <label for="starts">First letters</label>
               <input id="starts" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. p, or pb" maxlength="8">
             </div>
             <div class="field multi-only contains-field">
@@ -110,9 +110,10 @@
                 <div class="filter-btns game-only">
                   <button id="add-filter" type="button" class="secondary add-filter"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 3V13M3 8H13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Add filter</button>
                   <button id="edit-text" type="button" class="secondary" hidden>Edit as text</button>
+                  <button id="open-expr" type="button" class="secondary">Advanced filter</button>
                   <button id="back-rows" type="button" class="secondary" hidden>Back to rows</button>
                 </div>
-                <div class="expr-field">
+                <div class="expr-field" hidden>
                   <div class="label-row"><label for="expr">Advanced filter</label><button type="button" class="q" aria-expanded="false" aria-controls="expr-help" aria-label="Help: Advanced filter">?</button></div>
                   <input id="expr" class="expr-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="none"
                          placeholder="e.g. length >= 6">
@@ -215,7 +216,7 @@
           <button id="sort-btn" type="button" class="menu-btn" aria-haspopup="true" aria-expanded="false">Sort <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           <button id="types-btn" type="button" class="menu-btn game-only" aria-haspopup="true" aria-expanded="false" hidden>Types <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
-        <p id="stale" class="stale" hidden><span>Filter changed.</span> <button id="again" type="button" class="primary">Search</button></p>
+        <p id="stale" class="stale" hidden><span>Changed.</span> <button id="again" type="button" class="primary">Search</button></p>
       </div>
       <div id="actions" class="status-actions" hidden></div>
       <p id="sentence" class="sentence" hidden></p>

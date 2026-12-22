@@ -27,7 +27,6 @@ let loadedText = "Loading the word list…";
 let nextId = 1;
 let pending = null; // { id, kind, opts, key } for a search; arrange: true to re-sort; more: true
 let tab = "solve";
-let filterVersion = 0; // bumps on every filter edit; a view made with an older one is stale
 let openKeys = new Map(); // combo disclosure key -> open, kept across re-renders of one search
 
 // The result on screen for each kind of search, so tabs and modes keep theirs.
@@ -44,7 +43,7 @@ const GROUPS = {
 GROUPS.lookup = GROUPS.single;
 const ORDERS = {
   single: [["word", "word"], ["length", "length"], ["budget", "budget", true], ["sc", "Scrabble"]],
-  multi: [["rank", "rank"], ["word", "word"], ["budget", "budget", true], ["sc", "Scrabble"], ["longest", "longest word"]],
+  multi: [["rank", "fewest, longest words"], ["word", "word"], ["budget", "budget", true], ["sc", "Scrabble"], ["longest", "longest word"]],
 };
 ORDERS.lookup = ORDERS.single;
 // Arrange settings per kind of search, kept for the session (the engine's defaults).
@@ -67,7 +66,7 @@ function arrangeKey(k) {
 // [ascending label, descending label]
 function dirLabels(field) {
   if (field === "word") return ["A to Z", "Z to A"];
-  if (field === "rank") return ["best first", "best last"];
+  if (field === "rank") return ["fewest first", "most first"];
   return ["low first", "high first"];
 }
 
@@ -77,7 +76,7 @@ function fieldLabel(k, f) {
   const hit = ORDERS[k].find(([v]) => v === f);
   return hit ? hit[1] : f;
 }
-const sortText = (k, f, d) => `${fieldLabel(k, f)}, ${dirLabels(f)[d ? 1 : 0]}`;
+const sortText = (k, f, d) => f === "rank" ? (d ? "most, shortest words" : fieldLabel(k, f)) : `${fieldLabel(k, f)}, ${dirLabels(f)[d ? 1 : 0]}`;
 
 // A column header: sort by it, or flip it if it already leads.
 function sortBy(k, field) {
@@ -178,7 +177,7 @@ function syncFilter(row, keepCond) {
   if (!keepCond) {
     const allowed = CONDITIONS.filter(([c]) => (BUILT_IN.includes(field) ? c !== "has" : true)
       && (TEXT_FIELDS.includes(field) ? c === "=" || c === "!=" : true));
-    fillSelect(condSel, allowed, allowed.some(([c]) => c === was) ? was : allowed[0][0]);
+    fillSelect(condSel, allowed, was && was !== "=" && allowed.some(([c]) => c === was) ? was : allowed.some(([c]) => c === ">=") && BUILT_IN.includes(field) ? ">=" : allowed[0][0]);
   }
   const cond = condSel.value;
   const box = row.children[2];
@@ -286,7 +285,7 @@ function showExprError(bad, focus) {
   const from = Math.max(0, at - 24);
   const shown = text.slice(from, from + 40);
   box.innerHTML = `<p class="msg">${ERROR_ICON}<span></span></p><pre class="caret" aria-hidden="true"></pre>`;
-  box.querySelector("span").textContent = `Position ${bad.pos}: ${pageReason(bad.reason)}.`;
+  box.querySelector("span").textContent = `Position ${bad.pos}: ${pageReason(bad.reason).replace("type, cat, budget", "type, budget")}.`;
   box.querySelector("pre").textContent = `${shown}\n${" ".repeat(at - from)}^`;
   box.hidden = false;
   input.setAttribute("aria-invalid", "true");
@@ -372,6 +371,7 @@ function backToRows() {
   $("filter-rows").append(...savedRows.rows);
   $("expr").value = savedRows.text;
   savedRows = null;
+  exprOpen = false; // syncFilterButtons opens it again if it holds text
   syncFilterButtons();
   countChanged();
   syncHeadTools();
@@ -379,14 +379,19 @@ function backToRows() {
   $("add-filter").focus();
 }
 
+// With game data the Advanced filter box stays shut until asked for or filled.
+let exprOpen = false;
 function syncFilterButtons() {
   $("edit-text").hidden = Boolean(savedRows) || !$("filter-rows").children.length;
   $("back-rows").hidden = !savedRows;
+  if ($("expr").value.trim()) exprOpen = true;
+  const box = document.querySelector(".expr-field");
+  box.hidden = source === "game" && !exprOpen;
+  $("open-expr").hidden = !box.hidden || Boolean($("filter-rows").children.length);
 }
 
-// Any filter edit: results made with the old filters say so and offer Search again.
+// After any filter edit: buttons, counts and the "Changed" notice.
 function filtersChanged() {
-  filterVersion++;
   $("every-note").hidden = goal() !== "every" || !filterCount();
   syncFilterButtons();
   countChanged();
@@ -457,6 +462,17 @@ function readOpts(k) {
   };
 }
 
+// What the form asks for now; a view made from a different one says so.
+function formKey(k) {
+  const rows = [...$("filter-rows").children].map((r) => [...r.querySelectorAll("select, input")].map((c) => c.value))
+    .filter((r) => r[1] === "has" || r[2].trim());
+  const filter = [rows, $("expr").value.trim()];
+  if (k === "reroll") return JSON.stringify([rackLetters(), [...pins].sort(), [...tosses].sort(), goal(), num("rerolls", 1), num("trials", 200), typesOpt(), goal() === "every" ? "" : filter]);
+  const { group, order, types: t, ...o } = readOpts(k);
+  if ("letters" in o) o.letters = [...cleanLetters(o.letters)].sort().join("");
+  return JSON.stringify([o, filter]);
+}
+
 function el(tag, cls, text) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -492,6 +508,7 @@ function fieldError(id, text) {
   msg.lastChild.textContent = text;
   const row = input.closest(".filter-row");
   if (row) row.append(msg);
+  else if (id === "add-filter") input.closest(".filter-btns").after(msg);
   else input.closest(".field").insertBefore(msg, input.closest(".field").querySelector(".tiles, .rack"));
   input.setAttribute("aria-invalid", "true");
   input.setAttribute("aria-describedby", [input.getAttribute("aria-describedby"), msg.id].filter(Boolean).join(" "));
@@ -545,8 +562,9 @@ function renderTiles() {
 
 // ---------------------------------------------------------------- searching
 
-function run(k = activeKind()) {
+function run(k = activeKind(), keep = false) {
   clearFieldErrors();
+  if (!keep) dropPlace();
   if (k === "reroll") return runReroll();
   const opts = readOpts(k);
   if (k !== "lookup" && !cleanLetters(opts.letters)) {
@@ -559,13 +577,19 @@ function run(k = activeKind()) {
   if (!filters) return;
   Object.assign(opts, filters);
   if (pending) restart();
-  pending = { id: nextId++, kind: k, opts, key: arrangeKey(k), filters: filterVersion };
+  pending = { id: nextId++, kind: k, opts, key: arrangeKey(k), filters: formKey(k) };
   openKeys = new Map();
   setBusy(true);
   setView(k, "Searching…");
   worker.postMessage({ type: "search", id: pending.id, kind: k, opts, limit: 500 });
 }
 
+// Show more on combos searches again: stay where the reader was.
+let keepY = null;
+function dropPlace() {
+  keepY = null;
+  out.style.minHeight = "";
+}
 let moreFrom = -1; // after Show more: focus goes to the first new row
 function showMore() {
   const k = activeKind();
@@ -596,6 +620,7 @@ function onMessage({ data }) {
       document.querySelector(`input[name="goal"][value="${source === "game" ? "budget" : "longest"}"]`).checked = true;
       syncGoal();
       countChanged();
+      syncFilterButtons();
       render();
     }
     setBusy(Boolean(pending));
@@ -642,7 +667,9 @@ function onMessage({ data }) {
     : { data, key: job.key, opts: job.opts, filters: job.filters, limit: 500 };
   if (k === activeKind()) {
     render();
-    if (!job.arrange && !job.more) revealResults();
+    if (keepY !== null) { window.scrollTo({ top: keepY, behavior: "instant" }); focusStatus(); }
+    else if (!job.arrange && !job.more) revealResults();
+    dropPlace();
   }
   // Arrange changed while this was running: apply it now.
   if (k !== "reroll" && views[k].key !== arrangeKey(k)) sendArrange(k);
@@ -667,13 +694,13 @@ function usageError({ code, message, pos, reason }, job) {
     if (code === "keep") { fieldError("rack", message); return; }
     if (code === "rerolls") { fieldError("rerolls", "Choose 1 to 8 rerolls."); return; }
     if (code === "trials") { fieldError("trials", "Choose 1 or more trials."); return; }
-    if (code === "goal-filter") { fieldError("trials", "Add a filter for this goal, or pick another goal."); return; }
+    if (code === "goal-filter") { fieldError("add-filter", "Add a filter for this goal, or pick another goal."); return; }
   }
   if (code === "include-unbuildable" || code === "include-max-words") {
     const word = cleanLetters(job.opts.include);
     fieldError("include", code === "include-unbuildable"
       ? `“${word}” can't be made from these letters. Change the word or add letters.`
-      : `“${word}” uses every word slot. Raise Most words per combo, or clear this field.`);
+      : `“${word}” uses every word slot. Raise Max words, or clear this field.`);
     return;
   }
   // Filter errors the page's own checks should catch first. The engine's
@@ -796,20 +823,11 @@ function setStatus(text) {
   statusEl.textContent = text;
 }
 
-// The "!" after the status: a warning whose text shows on hover or focus and is read with it.
+// A warning under the status: an icon and its text.
 function addWarning(text) {
-  const w = el("span", "warn");
-  const b = el("button", "warn-btn");
-  b.type = "button";
-  b.setAttribute("aria-label", "Warning");
-  b.setAttribute("aria-describedby", "warn-tip");
-  b.innerHTML = WARN_ICON;
-  const tip = el("span", "tip", text);
-  tip.id = "warn-tip";
-  tip.setAttribute("role", "tooltip");
-  w.append(b, tip);
-  b.addEventListener("keydown", (e) => { if (e.key === "Escape") w.classList.add("quiet"); });
-  b.addEventListener("blur", () => w.classList.remove("quiet"));
+  const w = el("p", "warn");
+  w.innerHTML = `${WARN_ICON}<span></span>`;
+  w.lastChild.textContent = text;
   statusEl.after(w);
 }
 
@@ -833,12 +851,12 @@ function switchTo(m) {
   switchMode();
 }
 
-// Stale results (filters changed since) say so; Filter shows how many are set.
+// Results the form no longer matches say so; Filter shows how many are set.
 function syncHeadTools() {
   const v = views[activeKind()];
-  const stale = Boolean(v && v.data && activeKind() !== "reroll" && v.filters !== filterVersion);
+  const stale = Boolean(v && v.data && v.filters !== formKey(activeKind()));
   $("stale").hidden = !stale;
-  const n = filterCount();
+  const n = filterCount() - [...$("filter-rows").children].filter((r) => { const [, c, x] = r.querySelectorAll("select, input"); return c.value !== "has" && !x.value.trim(); }).length;
   $("filter-n").hidden = !n;
   $("filter-n").textContent = n;
   $("filter-btn").setAttribute("aria-label", n ? `Filter, ${n} set` : "Filter");
@@ -869,9 +887,22 @@ function renderSentence(k, d) {
     p.append(" Showing ", clause(names.join(" and "), "types", "Types shown"), ".");
   }
   if (d.kind === "multi" && d.capped) {
-    out.prepend(el("p", "help cap-note", a.o1 !== "rank"
-      ? "Sorting applies to the combos shown; raise Combos per section to see more."
-      : "More exist: raise Combos per section to see them."));
+    if (a.o1 !== "rank") out.prepend(el("p", "help cap-note", "Sorting applies to the combos shown."));
+    const next = [...$("top").options].map((o) => Number(o.value)).find((x) => x > Number(views[k].opts.top));
+    if (next) {
+      const p = el("div", "more-row");
+      const b = el("button", "secondary", "Show more");
+      b.type = "button";
+      b.addEventListener("click", () => {
+        $("top").value = String(next);
+        countChanged();
+        keepY = window.scrollY;
+        out.style.minHeight = `${out.offsetHeight}px`;
+        run("multi", true);
+      });
+      p.append(b);
+      out.append(p);
+    }
   }
 }
 
@@ -951,7 +982,7 @@ function wordRow(w, info, cls) {
     return `<div role="row" class="row ${cls}">${cell("w", w)}${cell("len", w.length, true)}${cell("sc", scOf(w), true)}</div>`;
   }
   if (!i) return `<div role="row" class="row ${cls}">${cell("w", w)}${cell("type", "")}${cell("budget", "", true)}${cell("sc", "", true)}${cell("fx", "Not in the game's list.")}</div>`;
-  return `<div role="row" class="row ${cls}">${cell("w", w)}${cell("type", esc(i.type))}${cell("budget", esc(i.budget), true)}${cell("sc", i.sc, true)}${cell("fx", esc(i.effect))}</div>`;
+  return `<div role="row" class="row ${cls}">${cell("w", w)}${cell("type", esc(i.type))}${cell("budget", esc(i.budget), true)}${cls === "g-combos" ? "" : cell("sc", i.sc, true)}${cell("fx", esc(i.effect))}</div>`;
 }
 
 const SC = { a: 1, b: 3, c: 3, d: 2, e: 1, f: 4, g: 2, h: 4, i: 1, j: 8, k: 5, l: 1, m: 3, n: 1, o: 1, p: 3, q: 10, r: 1, s: 1, t: 1, u: 1, v: 4, w: 4, x: 8, y: 4, z: 10 };
@@ -994,7 +1025,7 @@ function renderWords(d, k) {
     return;
   }
   setStatus(k === "lookup"
-    ? `${plural(n, "word")} match ${d.pattern || "*"}.`
+    ? `${plural(n, "word")}${d.pattern ? ` ${n === 1 ? "matches" : "match"} ${d.pattern}` : ""}.`
     : `${plural(n, "word")} from ${d.letters.length} letters.`);
   for (const g of d.groups) out.append(wordGroup(k, g.heading, g.words, g.total, d.info));
   if (d.shown < n) {
@@ -1019,12 +1050,15 @@ function leftTiles(left) {
   return `<span class="left">left ${[...left].map((ch) => `<span class="tile mini">${ch}</span>`).join("")}</span>`;
 }
 
+// One column of a combo row. The rows are list items, not a table, so each value carries its name.
+const part = (c, html, name, num) => `<span class="c-${c}${num ? " num" : ""}">${name && html !== "" ? `<span class="sr-only">${name} </span>` : ""}${html}</span>`;
+
 function comboItem(c, info) {
   const li = el("li");
   const words = c.words.join(" ");
   if (source !== "game") {
     const longest = Math.max(...c.words.map((w) => w.length));
-    li.innerHTML = `<div role="row" class="row e-combos">${cell("w", `<span class="cw">${words}</span>${leftTiles(c.left)}`)}${cell("len", longest, true)}${cell("sc", c.words.reduce((s, w) => s + scOf(w), 0), true)}</div>`;
+    li.innerHTML = `<div class="row e-combos">${part("w", `<span class="cw">${words}</span>${leftTiles(c.left)}`)}${part("len", longest, "Longest", true)}${part("sc", c.words.reduce((s, w) => s + scOf(w), 0), "Scrabble score", true)}</div>`;
     return li;
   }
   if (!details()) {
@@ -1037,10 +1071,10 @@ function comboItem(c, info) {
   const budget = Math.round(c.words.reduce((s, w) => s + (info[w] ? Number(info[w].budget) : 0), 0) * 10) / 10;
   const d = el("details", "crow");
   const s = el("summary", "row g-combos");
-  s.innerHTML = cell("w", `${CHEV}<span class="cw">${words}</span>${leftTiles(c.left)}`)
-    + cell("type", i ? `<span class="sr-only">Type </span>${esc(i.type)}` : "")
-    + cell("budget", `<span class="sr-only">Budget </span>${budget}`, true)
-    + cell("fx", i ? `${esc(L)}: ${esc(i.effect)}` : "");
+  s.innerHTML = part("w", `${CHEV}<span class="cw">${words}</span>${leftTiles(c.left)}`)
+    + part("type", i ? esc(i.type) : "", "Type")
+    + part("budget", budget, "Budget", true)
+    + part("fx", i ? `${esc(L)}: ${esc(i.effect)}` : "", "Effect");
   d.append(s);
   const key = `${words}|${c.left}`;
   const fill = () => {
@@ -1049,11 +1083,10 @@ function comboItem(c, info) {
     const t = el("div", "sub rows");
     t.setAttribute("role", "table");
     t.setAttribute("aria-label", `Words in ${words}`);
-    t.append(srHeader("single"));
-    t.insertAdjacentHTML("beforeend", c.words.map((w) => wordRow(w, info, "g-words")).join(""));
+    t.append(srHeader("multi"));
+    t.insertAdjacentHTML("beforeend", c.words.map((w) => wordRow(w, info, "g-combos")).join(""));
     if (c.words.length > 1) {
-      const sc = c.words.reduce((x, w) => x + (info[w] ? info[w].sc : scOf(w)), 0);
-      t.insertAdjacentHTML("beforeend", `<div role="row" class="row g-words total">${cell("w", "Total")}${cell("type", "")}${cell("budget", budget, true)}${cell("sc", sc, true)}${cell("fx", "")}</div>`);
+      t.insertAdjacentHTML("beforeend", `<div role="row" class="row g-combos total">${cell("w", "Total")}${cell("type", "")}${cell("budget", budget, true)}${cell("fx", "")}</div>`);
     }
     d.append(t);
   };
@@ -1135,7 +1168,7 @@ function renderMulti(d, opts) {
   }
   const missing = [...new Set(cleanLetters(opts.starts))].filter((c) => !d.letters.includes(c));
   if (missing.length) {
-    setStatus(`No combos found: ${missing.join(", ")} isn't in your letters, so no word can start with it. Change Starts with.`);
+    setStatus(`No combos found: ${missing.join(", ")} isn't in your letters, so no word can start with it. Change First letters.`);
     return;
   }
   setStatus(d.near
@@ -1195,13 +1228,15 @@ function renderExtras(d) {
 // controls and column headers stay; the status line above them scrolls away.
 // Group headings stick just below it (--rhead-h).
 const narrow = window.matchMedia("(max-width: 600px)");
+const short = window.matchMedia("(max-height: 500px)");
 function stickyTop() {
-  // Narrow: the column headers sit at the top of the results and scroll with them;
-  // the tools, the sentence and the group heading stay pinned.
+  // Narrow or short: the column headers sit at the top of the results and scroll with them;
+  // the tools and the sentence stay pinned (and the group heading, unless the screen is short).
+  const flow = narrow.matches || short.matches;
   const colhead = $("colhead");
-  if (narrow.matches && colhead.parentNode === rhead && !colhead.hidden) {
+  if (flow && colhead.parentNode === rhead && !colhead.hidden) {
     out.insertBefore(colhead, out.querySelector(".grp"));
-  } else if ((!narrow.matches || colhead.hidden) && colhead.parentNode !== rhead) {
+  } else if ((!flow || colhead.hidden) && colhead.parentNode !== rhead) {
     rhead.append(colhead);
   }
   let cut = 0;
@@ -1212,6 +1247,7 @@ function stickyTop() {
   document.documentElement.style.setProperty("--rhead-h", `${rhead.offsetHeight - cut}px`);
 }
 new ResizeObserver(stickyTop).observe(rhead);
+short.addEventListener("change", stickyTop);
 narrow.addEventListener("change", () => { syncHeadTools(); stickyTop(); });
 addEventListener("scroll", () => {
   rhead.classList.toggle("stuck", rhead.classList.contains("live") && rhead.getBoundingClientRect().top <= 0.5);
@@ -1516,7 +1552,7 @@ function runReroll() {
   const g = goal();
   let filters = { has: [], where: [], filter: "" };
   if (g === "filter" && !filterCount() && !typesOpt()) {
-    fieldError("trials", "Add a filter for this goal, or pick another goal.");
+    fieldError("add-filter", "Add a filter for this goal, or pick another goal.");
     return;
   }
   if (g !== "every") {
@@ -1529,7 +1565,7 @@ function runReroll() {
     reroll: rack, pinned: byPos(pins), tossed: byPos(tosses), goal: g, rerolls: num("rerolls", 1),
     trials: num("trials", 200), seed: 1, types: typesOpt(), ...filters,
   };
-  pending = { id: nextId++, kind: "reroll", opts, progress: 0, started: Date.now() };
+  pending = { id: nextId++, kind: "reroll", opts, progress: 0, started: Date.now(), filters: formKey("reroll") };
   setBusy(true);
   setView("reroll", "Working…");
   worker.postMessage({ type: "reroll", id: pending.id, opts });
@@ -1627,9 +1663,6 @@ function renderReroll(d) {
   // Several rerolls: the figure after each one, how the plan stops, and that it is a floor (CLI wording).
   if (n > 1) {
     const notes = el("div", "rr-notes");
-    // "%" goes on every figure; a word unit (" letters") only after the last, as in the CLI.
-    const per = d.unit === "%" ? best.byReroll.map(val).join(" / ") : `${best.byReroll.map((y) => y.text).join(" / ")}${d.unit}`;
-    notes.append(el("p", "", `After 1 to ${n} rerolls: ${per}.`));
     if (d.goal === "budget" || d.goal === "longest") {
       notes.append(el("p", "", "Assumes rerolling stops once more rerolls aren't expected to help."));
     }
@@ -1652,11 +1685,17 @@ function renderReroll(d) {
   t.setAttribute("role", "table");
   t.style.setProperty("--n", String(Math.min(n, 4)));
   t.innerHTML = `<caption class="sr-only">Keep sets tried, best first${n > 1 ? `: ${label.toLowerCase()} after 1 to ${n} rerolls` : ""}</caption><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Option</th>${heads}</tr></thead><tbody role="rowgroup">${
-    d.sets.map((x) => `<tr role="row"${x.best ? ' class="best"' : ""}><th role="rowheader" scope="row">${setLabel(x, d.rack.length)}${x.best ? ' <span class="tag">best</span>' : ""}</th>${cells(x)}</tr>`).join("")
+    d.sets.map((x, i) => `<tr role="row"${i >= 10 ? " hidden" : ""}${x.best ? ' class="best"' : ""}><th role="rowheader" scope="row">${setLabel(x, d.rack.length)}${x.best ? ' <span class="tag">best</span>' : ""}</th>${cells(x)}</tr>`).join("")
   }</tbody>`;
   const wrap = el("div", "compare-wrap");
   wrap.append(t);
   out.append(wrap);
+  if (d.sets.length > 10) {
+    const b = el("button", "secondary show-all", `Show all ${d.sets.length}`);
+    b.type = "button";
+    b.addEventListener("click", () => { for (const r of t.querySelectorAll("tr[hidden]")) r.hidden = false; b.remove(); focusStatus(); });
+    out.append(b);
+  }
   const e = el("p", "est");
   e.innerHTML = `${INFO_ICON}<span></span>`;
   e.lastChild.textContent = `${d.oddsLabel}, ${d.trials.toLocaleString()} trials`
@@ -1746,6 +1785,7 @@ for (const f of document.querySelectorAll('form[role="tabpanel"]')) {
   f.querySelector(".stop").addEventListener("click", () => {
     const k = pending ? pending.kind : activeKind();
     stopPending();
+    dropPlace();
     setBusy(false);
     setView(k, "Stopped.");
   });
@@ -1754,6 +1794,7 @@ $("again").addEventListener("click", () => { run(); focusStatus(); });
 $("form-solve").addEventListener("change", (e) => { if (e.target.name === "mode") switchMode(); });
 $("form-reroll").addEventListener("change", (e) => { if (e.target.name === "goal") syncGoal(); });
 $("letters").addEventListener("input", renderTiles);
+for (const type of ["input", "change", "click"]) document.querySelector("main").addEventListener(type, () => { if (!pending) syncHeadTools(); });
 $("rack").addEventListener("input", () => { pins = new Set(); tosses = new Set(); renderRack(); syncSlowNote(); });
 $("more").addEventListener("input", countChanged);
 $("more").addEventListener("change", countChanged);
@@ -1761,10 +1802,12 @@ $("filters").addEventListener("input", (e) => { if (e.target.closest(".filter-ro
 $("filters").addEventListener("change", (e) => { if (e.target.closest(".filter-row")) filtersChanged(); });
 $("add-filter").addEventListener("click", () => {
   savedRows = null; // a new row after Edit as text keeps the text as it is
+  clearFieldErrors();
   addFilter();
   syncFilterButtons();
 });
 $("edit-text").addEventListener("click", editAsText);
+$("open-expr").addEventListener("click", () => { exprOpen = true; syncFilterButtons(); $("expr").focus(); });
 $("back-rows").addEventListener("click", backToRows);
 $("expr").addEventListener("beforeinput", (e) => {
   if (savedRows && !confirm("Edit the filter as text? The filter rows can't be brought back after this.")) {
