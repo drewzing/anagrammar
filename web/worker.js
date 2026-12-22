@@ -2,7 +2,7 @@
 
 import {
   parseWords, parseGame, singleWords, multiSearch, multiTop, lookup, checkArrange, rerollJob, parseOdds,
-  attrNames, canonical, UsageError, MULTI_ORDERS, KIND_ORDER,
+  attrNames, canonical, UsageError, MULTI_ORDERS, TYPE_ORDER,
 } from "./engine.js";
 
 let words = null;
@@ -40,20 +40,20 @@ const ready = (async () => {
     words = parsed.words;
     game = parsed.game;
     names = attrNames(game);
-    const kinds = new Set();
+    const types = new Set();
     let held = 0; // cursed and blocked words, kept out of the results
     for (const info of game.values()) {
-      kinds.add(info.kind);
+      types.add(info.type);
       if (info.cat !== "normal") held++;
     }
     postMessage({
       type: "ready", count: words.length, held, source: "game",
-      attrs: [...names].sort(), kinds: KIND_ORDER.filter((k) => kinds.has(k)),
+      attrs: [...names].sort(), types: TYPE_ORDER.filter((k) => types.has(k)),
     });
     return;
   }
   words = parseWords(await fetchText("../words.txt")).filter((w) => w);
-  postMessage({ type: "ready", count: words.length, source: "enable", attrs: [], kinds: [] });
+  postMessage({ type: "ready", count: words.length, source: "enable", attrs: [], types: [] });
 })().catch((e) => postMessage({ type: "load-failed", message: String(e.message || e) }));
 
 // The search's combos(k, d), remembering what it has yielded, so a second

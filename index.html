@@ -26,10 +26,10 @@
     <div class="cols">
       <div class="zone">
         <div class="field letters-field">
-          <label for="letters">Your letters</label>
+          <div class="label-row"><label for="letters">Your letters</label><button type="button" class="q" aria-expanded="false" aria-controls="letters-help" aria-label="Help: Your letters">?</button></div>
           <input id="letters" name="letters" type="text" autocomplete="off" autocapitalize="none"
                  spellcheck="false" inputmode="text" placeholder="e.g. aelrstnodcipmughb" aria-describedby="letters-help">
-          <p id="letters-help" class="help">Type a letter twice to use it twice. Anything that isn't a-z is ignored.</p>
+          <p id="letters-help" class="help" hidden>Type a letter twice to use it twice. Anything that isn't a-z is ignored.</p>
           <div id="tiles" class="tiles" aria-hidden="true"></div>
         </div>
       </div>
@@ -113,11 +113,11 @@
                   <button id="back-rows" type="button" class="secondary" hidden>Back to rows</button>
                 </div>
                 <div class="expr-field">
-                  <label for="expr">Filter as text</label>
+                  <div class="label-row"><label for="expr">Filter as text</label><button type="button" class="q" aria-expanded="false" aria-controls="expr-help" aria-label="Help: Filter as text">?</button></div>
                   <input id="expr" class="expr-input" type="text" autocomplete="off" spellcheck="false" autocapitalize="none"
-                         placeholder="e.g. length >= 6" aria-describedby="expr-help">
+                         placeholder="e.g. length >= 6">
                   <div id="expr-error" class="expr-error" hidden></div>
-                  <p id="expr-help" class="help"></p>
+                  <div id="expr-help" class="help syntax" hidden></div>
                 </div>
               </fieldset>
             </div>
@@ -138,7 +138,7 @@
           <label for="pattern">Word or pattern</label>
           <input id="pattern" class="mono-input" type="text" autocomplete="off" autocapitalize="none"
                  spellcheck="false" placeholder="e.g. tr* or ?at" aria-describedby="pattern-help">
-          <p id="pattern-help" class="help">* matches any run of letters, ? one letter. Leave blank to list every word.</p>
+          <p id="pattern-help" class="help">* is any letters, ? is one letter. Blank lists every word.</p>
         </div>
       </div>
       <div class="zone">
@@ -146,7 +146,7 @@
       </div>
     </div>
     <div class="find">
-      <button id="go-lookup" type="submit" class="primary">Search dictionary</button>
+      <button id="go-lookup" type="submit" class="primary">Search</button>
       <button type="button" class="secondary stop" hidden>Stop</button>
     </div>
   </form>
@@ -158,7 +158,7 @@
           <label for="rack">Your rack</label>
           <input id="rack" class="mono-input" type="text" autocomplete="off" autocapitalize="none"
                  spellcheck="false" placeholder="e.g. aeirqtx" aria-describedby="rack-help">
-          <p id="rack-help" class="help">Select a tile to always keep it, again to always reroll it, and again to let the search decide.</p>
+          <p id="rack-help" class="help">Select a tile to keep it, again to reroll it, again to clear.</p>
         </div>
         <div id="rack-tiles" class="rack" role="group" aria-label="Rack tiles"></div>
       </div>
@@ -174,7 +174,7 @@
         <p id="every-note" class="help" hidden>Uses every letter ignores the filter.</p>
         <div class="filter-home" data-home="reroll" hidden></div>
         <div class="field trials">
-          <label for="rerolls">Rerolls</label>
+          <div class="label-row"><label for="rerolls">Rerolls</label><button type="button" class="q" aria-expanded="false" aria-controls="rerolls-help" aria-label="Help: Rerolls">?</button></div>
           <select id="rerolls" aria-describedby="rerolls-help">
             <option selected>1</option>
             <option>2</option>
@@ -185,22 +185,22 @@
             <option>7</option>
             <option>8</option>
           </select>
-          <p id="rerolls-help" class="help">Plan for up to this many rerolls, keeping the same tiles each time.</p>
+          <p id="rerolls-help" class="help" hidden>Plan for up to this many rerolls, keeping the same tiles each time.</p>
         </div>
         <div class="field trials">
-          <label for="trials">Trials</label>
+          <div class="label-row"><label for="trials">Trials</label><button type="button" class="q" aria-expanded="false" aria-controls="trials-help" aria-label="Help: Trials">?</button></div>
           <select id="trials" aria-describedby="trials-help">
             <option>100</option>
             <option selected>200</option>
             <option>500</option>
             <option>1000</option>
           </select>
-          <p id="trials-help" class="help">Practice draws for each set of tiles it tries keeping. More trials give steadier results but take longer.</p>
+          <p id="trials-help" class="help" hidden>Practice draws for each set of tiles it tries keeping. More trials give steadier results but take longer.</p>
         </div>
       </div>
     </div>
     <div class="find">
-      <button id="go-reroll" type="submit" class="primary">Find tiles to keep</button>
+      <button id="go-reroll" type="submit" class="primary">Search</button>
       <button type="button" class="secondary stop" hidden>Stop</button>
     </div>
   </form>
@@ -213,7 +213,7 @@
           <button id="show-btn" type="button" class="menu-btn game-only" aria-haspopup="true" aria-expanded="false">Show <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           <button id="filter-btn" type="button" class="menu-btn" aria-haspopup="true" aria-expanded="false">Filter <span id="filter-n" class="n" hidden></span> <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           <button id="sort-btn" type="button" class="menu-btn" aria-haspopup="true" aria-expanded="false">Sort <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-          <button id="kinds-btn" type="button" class="menu-btn game-only" aria-haspopup="true" aria-expanded="false" hidden>Kinds <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button id="types-btn" type="button" class="menu-btn game-only" aria-haspopup="true" aria-expanded="false" hidden>Types <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
         <p id="stale" class="stale" hidden><span>Filter changed.</span> <button id="again" type="button" class="primary">Search again</button></p>
       </div>

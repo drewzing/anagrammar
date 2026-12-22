@@ -53,7 +53,7 @@ def test_old_names_are_aliases():
         assert run(["--lookup", *G, "--where", f"{old}>0", "--order-by", old])["stdout"] == \
             run(["--lookup", *G, "--where", f"{new}>0", "--order-by", new])["stdout"]
     for old in ("action", "quality"):
-        assert run(["listenpot", *G, "--where", f"kind={old}"])["stdout"] == \
-            run(["listenpot", *G, "--where", "kind=mod"])["stdout"]
-        assert run(["listenpot", *G, "--kinds", old])["stdout"] == \
-            run(["listenpot", *G, "--kinds", "mod"])["stdout"]
+        assert run(["listenpot", *G, "--where", f"type={old}"])["stdout"] == \
+            run(["listenpot", *G, "--where", "type=mod"])["stdout"]
+        assert run(["listenpot", *G, "--type", old])["stdout"] == \
+            run(["listenpot", *G, "--type", "mod"])["stdout"]

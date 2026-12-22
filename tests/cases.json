@@ -555,13 +555,13 @@
   "out_file": null
  },
  {
-  "name": "game single group kind",
+  "name": "game single group type",
   "args": [
    "listenpot",
    "--game",
    "tests/fixtures/fake_game",
    "--group-by",
-   "kind",
+   "type",
    "--order-by",
    "budget:desc",
    "--attrs"
@@ -744,13 +744,13 @@
   "out_file": null
  },
  {
-  "name": "game where kind mod",
+  "name": "game where type mod",
   "args": [
    "listenpot",
    "--game",
    "tests/fixtures/fake_game",
    "--where",
-   "kind=mod"
+   "type=mod"
   ],
   "stdout": "\n--- 6 letters ---\nenlist\npilots\npoints\ntinsel\n\n--- 5 letters ---\nislet\nnotes\npoint\nposit\nspilt\nstone\ntoils\n\n--- 4 letters ---\nlens\nlint\nlips\nlisp\nlost\nnest\nnote\npost\nsent\nslip\nslot\nspin\nstop\ntile\n\n--- 3 letters ---\nits\nopt\npin\nsit\ntop\n\n30 words from 9 letters.\n\n--- cursed words ---\nsnot\n\n--- blocked words ---\nslop\n",
   "stderr": "",
@@ -758,13 +758,13 @@
   "out_file": null
  },
  {
-  "name": "game where kind alias",
+  "name": "game where type alias",
   "args": [
    "listenpot",
    "--game",
    "tests/fixtures/fake_game",
    "--where",
-   "kind=action"
+   "type=action"
   ],
   "stdout": "\n--- 6 letters ---\nenlist\npilots\npoints\ntinsel\n\n--- 5 letters ---\nislet\nnotes\npoint\nposit\nspilt\nstone\ntoils\n\n--- 4 letters ---\nlens\nlint\nlips\nlisp\nlost\nnest\nnote\npost\nsent\nslip\nslot\nspin\nstop\ntile\n\n--- 3 letters ---\nits\nopt\npin\nsit\ntop\n\n30 words from 9 letters.\n\n--- cursed words ---\nsnot\n\n--- blocked words ---\nslop\n",
   "stderr": "",
@@ -772,13 +772,13 @@
   "out_file": null
  },
  {
-  "name": "game where kind alias ne",
+  "name": "game where type alias ne",
   "args": [
    "listenpot",
    "--game",
    "tests/fixtures/fake_game",
    "--where",
-   "kind!=quality"
+   "type!=quality"
   ],
   "stdout": "\n--- 6 letters ---\ninlets\nlisten\npiston\npolite\nsilent\n\n--- 5 letters ---\ninlet\nonset\npilot\nsplit\nspoil\ntiles\n\n--- 4 letters ---\ninto\nlent\npins\nplot\npots\nsoil\nspot\ntens\ntoil\ntone\ntops\n\n--- 3 letters ---\nion\nlip\nlot\nnet\noil\npit\npot\nten\ntip\n\n31 words from 9 letters.\n\n--- cursed words ---\nspit\n\n--- blocked words ---\npelt\n",
   "stderr": "",
@@ -786,15 +786,15 @@
   "out_file": null
  },
  {
-  "name": "game kinds",
+  "name": "game types",
   "args": [
    "listenpot",
    "--game",
    "tests/fixtures/fake_game",
-   "--kinds",
+   "--type",
    "tower,mod",
    "--group-by",
-   "kind"
+   "type"
   ],
   "stdout": "\n--- tower ---\ninlets\nion\nlent\nlisten\noil\npins\npiston\nplot\nsplit\nspoil\nten\ntens\ntiles\ntip\ntone\ntops\n\n--- mod ---\nenlist\nislet\nits\nlens\nlint\nlips\nlisp\nlost\nnest\nnote\nnotes\nopt\npilots\npin\npoint\npoints\nposit\npost\nsent\nsit\nslip\nslot\nspilt\nspin\nstone\nstop\ntile\ntinsel\ntoils\ntop\n\n46 words from 9 letters.\n\n--- cursed words ---\nsnot\nspit\n\n--- blocked words ---\nslop\n",
   "stderr": "",
@@ -802,12 +802,12 @@
   "out_file": null
  },
  {
-  "name": "game kinds alias",
+  "name": "game types alias",
   "args": [
    "listenpot",
    "--game",
    "tests/fixtures/fake_game",
-   "--kinds",
+   "--type",
    "quality",
    "--attrs"
   ],
@@ -817,12 +817,12 @@
   "out_file": null
  },
  {
-  "name": "game kinds spaces",
+  "name": "game types spaces",
   "args": [
    "listenpot",
    "--game",
    "tests/fixtures/fake_game",
-   "--kinds",
+   "--type",
    "Tower Harvester"
   ],
   "stdout": "\n--- 6 letters ---\ninlets\nlisten\npiston\npolite\nsilent\n\n--- 5 letters ---\ninlet\nonset\npilot\nsplit\nspoil\ntiles\n\n--- 4 letters ---\ninto\nlent\npins\nplot\npots\nsoil\nspot\ntens\ntoil\ntone\ntops\n\n--- 3 letters ---\nion\nlip\nlot\nnet\noil\npit\npot\nten\ntip\n\n31 words from 9 letters.\n\n--- cursed words ---\nspit\n\n--- blocked words ---\npelt\n",
@@ -831,13 +831,13 @@
   "out_file": null
  },
  {
-  "name": "game multi kinds",
+  "name": "game multi types",
   "args": [
    "listenpot",
    "--game",
    "tests/fixtures/fake_game",
    "--multi",
-   "--kinds",
+   "--type",
    "tower,harvester",
    "--attrs",
    "--top",
@@ -849,13 +849,13 @@
   "out_file": null
  },
  {
-  "name": "game multi kinds near",
+  "name": "game multi types near",
   "args": [
    "listenpot",
    "--game",
    "tests/fixtures/fake_game",
    "--multi",
-   "--kinds",
+   "--type",
    "mod",
    "--near",
    "2"
@@ -866,13 +866,13 @@
   "out_file": null
  },
  {
-  "name": "game multi kinds out",
+  "name": "game multi types out",
   "args": [
    "listenpot",
    "--game",
    "tests/fixtures/fake_game",
    "--multi",
-   "--kinds",
+   "--type",
    "harvester,mod",
    "--out",
    "OUT"
@@ -960,10 +960,10 @@
    "s*t",
    "--game",
    "tests/fixtures/fake_game",
-   "--kinds",
+   "--type",
    "mod,harvester",
    "--group-by",
-   "kind",
+   "type",
    "--order-by",
    "budget",
    "--attrs"
@@ -1001,7 +1001,7 @@
    "--game",
    "tests/fixtures/fake_game",
    "--where",
-   "kind=tower"
+   "type=tower"
   ],
   "stdout": "\n--- 4 letters ---\ntone\ntops\n\n--- 3 letters ---\nion\n\n3 words match ?o*.\n",
   "stderr": "",
@@ -1030,7 +1030,7 @@
    "--game",
    "tests/fixtures/fake_game",
    "--where",
-   "kind=tower",
+   "type=tower",
    "--where",
    "hp>=100",
    "--attrs"
@@ -1047,7 +1047,7 @@
    "--game",
    "tests/fixtures/fake_game",
    "--where",
-   "kind != tower",
+   "type != tower",
    "--where",
    "budget<30"
   ],
@@ -1393,7 +1393,7 @@
   "out_file": null
  },
  {
-  "name": "reroll game filter kinds",
+  "name": "reroll game filter types",
   "args": [
    "--reroll",
    "lisnqx",
@@ -1401,7 +1401,7 @@
    "tests/fixtures/fake_game",
    "--goal",
    "filter",
-   "--kinds",
+   "--type",
    "harvester",
    "--trials",
    "40",
@@ -1414,7 +1414,7 @@
   "out_file": null
  },
  {
-  "name": "reroll game every kinds",
+  "name": "reroll game every types",
   "args": [
    "--reroll",
    "lisnetx",
@@ -1422,7 +1422,7 @@
    "tests/fixtures/fake_game",
    "--goal",
    "every",
-   "--kinds",
+   "--type",
    "tower,mod",
    "--trials",
    "40",
@@ -1604,7 +1604,7 @@
   "out_file": null
  },
  {
-  "name": "reroll game budget kinds has",
+  "name": "reroll game budget types has",
   "args": [
    "--reroll",
    "listnop",
@@ -1612,7 +1612,7 @@
    "tests/fixtures/fake_game",
    "--goal",
    "budget",
-   "--kinds",
+   "--type",
    "mod",
    "--has",
    "armor",
@@ -1657,7 +1657,7 @@
    "--goal",
    "budget",
    "--filter",
-   "kind = tower",
+   "type = tower",
    "--trials",
    "40",
    "--seed",
@@ -2307,7 +2307,7 @@
    "filter"
   ],
   "stdout": "",
-  "stderr": "--goal filter needs --has, --where, --kinds or --filter.\n",
+  "stderr": "--goal filter needs --has, --where, --type or --filter.\n",
   "code": 1,
   "out_file": null
  },
@@ -2318,7 +2318,7 @@
    "--game",
    "tests/fixtures/fake_game",
    "--filter",
-   "kind = tower",
+   "type = tower",
    "--group-by",
    "none"
   ],
@@ -2334,7 +2334,7 @@
    "--game",
    "tests/fixtures/fake_game",
    "--filter",
-   "kind != tower AND length >= 6"
+   "type != tower AND length >= 6"
   ],
   "stdout": "\n--- 6 letters ---\nenlist\npilots\npoints\npolite\nsilent\ntinsel\n\n6 words from 9 letters.\n",
   "stderr": "",
@@ -2431,7 +2431,7 @@
    "--game",
    "tests/fixtures/fake_game",
    "--filter",
-   "kind IN (harvester, 'mod') AND budget > 30",
+   "type IN (harvester, 'mod') AND budget > 30",
    "--attrs"
   ],
   "stdout": "\n--- 6 letters ---\nenlist          mod          47.8   6  +56.58 toughness\npoints          mod          30.2   8  x2.29 toughness\n\n--- 5 letters ---\ninlet           harvester    38.5   5  wood 2 every 3.2s, range 5.5\nonset           harvester    39.7   5  ore+wood 3.5 every 3.2s, range 5.5\npilot           harvester      32   7  ore+wood 2 every 3.2s, range 5.5\nposit           mod          32.5   7  x2.67 armor\nspilt           mod            34   7  grants damage aura 2.24\ntoils           mod            39   5  +29.23 armor\n\n--- 4 letters ---\ninto            harvester      35   4  ore 3.5 every 3.2s, range 5.5\nlips            mod          31.9   6  +28.56 armor\nslip            mod          34.8   6  grants toughness 1.38\nslot            mod          32.6   4  +24.68 damage aura\nspin            mod          34.6   6  grants armor 2.85\n\n13 words from 9 letters.\n",
@@ -2511,7 +2511,7 @@
    "--game",
    "tests/fixtures/fake_game",
    "--filter",
-   "NOT kind = mod AND NOT HAS slow"
+   "NOT type = mod AND NOT HAS slow"
   ],
   "stdout": "\n--- 6 letters ---\ninlets\npolite\nsilent\n\n--- 5 letters ---\ninlet\nonset\npilot\nsplit\nspoil\ntiles\n\n--- 4 letters ---\ninto\nlent\npins\npots\nsoil\nspot\ntens\ntoil\ntone\ntops\n\n--- 3 letters ---\nion\nlip\nlot\nnet\noil\npit\npot\nten\ntip\n\n28 words from 9 letters.\n\n--- blocked words ---\npelt\n",
   "stderr": "",
@@ -2525,7 +2525,7 @@
    "--game",
    "tests/fixtures/fake_game",
    "--filter",
-   "NOT NOT kind = tower"
+   "NOT NOT type = tower"
   ],
   "stdout": "\n--- 6 letters ---\ninlets\nlisten\npiston\n\n--- 5 letters ---\nsplit\nspoil\ntiles\n\n--- 4 letters ---\nlent\npins\nplot\ntens\ntone\ntops\n\n--- 3 letters ---\nion\noil\nten\ntip\n\n16 words from 9 letters.\n\n--- cursed words ---\nspit\n",
   "stderr": "",
@@ -2539,7 +2539,7 @@
    "--game",
    "tests/fixtures/fake_game",
    "--filter",
-   "kind = tower OR kind = harvester AND budget > 30",
+   "type = tower OR type = harvester AND budget > 30",
    "--attrs"
   ],
   "stdout": "\n--- 6 letters ---\ninlets          tower        38.8   6  hp 60, armor 2.5, burn aura 49.12\nlisten          tower        29.7   6  hp 220, slow 81.96\npiston          tower        35.3   8  slow 81.97\n\n--- 5 letters ---\ninlet           harvester    38.5   5  wood 2 every 3.2s, range 5.5\nonset           harvester    39.7   5  ore+wood 3.5 every 3.2s, range 5.5\npilot           harvester      32   7  ore+wood 2 every 3.2s, range 5.5\nsplit           tower        18.7   7  crit 28.75\nspoil           tower        15.8   7  armor 2.5, crit 75.24\ntiles           tower        44.8   5  armor 12, crit 59.5\n\n--- 4 letters ---\ninto            harvester      35   4  ore 3.5 every 3.2s, range 5.5\nlent            tower        30.7   4  hp 60, armor 12\npins            tower        22.6   6  armor 2.5, heal aura 70.77\nplot            tower        13.5   6  armor 2.5, slow 10.11\ntens            tower        12.3   4  hp 150, crit 48.58\ntone            tower        28.7   4  armor 6\ntops            tower          16   6  armor 12\n\n--- 3 letters ---\nion             tower        15.4   3  burn aura 62.63\noil             tower          17   3  -\nten             tower        22.3   3  hp 150, armor 12, heal aura 79.62\ntip             tower        22.6   5  heal aura 81.84\n\n20 words from 9 letters.\n\n--- cursed words ---\nspit            tower        26.6   6  hp 60, slow 50.53\n",
@@ -2554,7 +2554,7 @@
    "--game",
    "tests/fixtures/fake_game",
    "--filter",
-   "(kind = tower OR kind = harvester) AND budget > 30",
+   "(type = tower OR type = harvester) AND budget > 30",
    "--attrs"
   ],
   "stdout": "\n--- 6 letters ---\ninlets          tower        38.8   6  hp 60, armor 2.5, burn aura 49.12\npiston          tower        35.3   8  slow 81.97\n\n--- 5 letters ---\ninlet           harvester    38.5   5  wood 2 every 3.2s, range 5.5\nonset           harvester    39.7   5  ore+wood 3.5 every 3.2s, range 5.5\npilot           harvester      32   7  ore+wood 2 every 3.2s, range 5.5\ntiles           tower        44.8   5  armor 12, crit 59.5\n\n--- 4 letters ---\ninto            harvester      35   4  ore 3.5 every 3.2s, range 5.5\nlent            tower        30.7   4  hp 60, armor 12\n\n8 words from 9 letters.\n",
@@ -2569,7 +2569,7 @@
    "--game",
    "tests/fixtures/fake_game",
    "--filter",
-   "NOT kind = tower OR length = 3"
+   "NOT type = tower OR length = 3"
   ],
   "stdout": "\n--- 6 letters ---\nenlist\npilots\npoints\npolite\nsilent\ntinsel\n\n--- 5 letters ---\ninlet\nislet\nnotes\nonset\npilot\npoint\nposit\nspilt\nstone\ntoils\n\n--- 4 letters ---\ninto\nlens\nlint\nlips\nlisp\nlost\nnest\nnote\npost\npots\nsent\nslip\nslot\nsoil\nspin\nspot\nstop\ntile\ntoil\n\n--- 3 letters ---\nion\nits\nlip\nlot\nnet\noil\nopt\npin\npit\npot\nsit\nten\ntip\ntop\n\n49 words from 9 letters.\n\n--- cursed words ---\nsnot\n\n--- blocked words ---\npelt\nslop\n",
   "stderr": "",
@@ -2583,7 +2583,7 @@
    "--game",
    "tests/fixtures/fake_game",
    "--filter",
-   "Kind = Tower and NOT has SLOW"
+   "Type = Tower and NOT has SLOW"
   ],
   "stdout": "\n--- 6 letters ---\ninlets\n\n--- 5 letters ---\nsplit\nspoil\ntiles\n\n--- 4 letters ---\nlent\npins\ntens\ntone\ntops\n\n--- 3 letters ---\nion\noil\nten\ntip\n\n13 words from 9 letters.\n",
   "stderr": "",
@@ -2677,13 +2677,13 @@
   "out_file": null
  },
  {
-  "name": "filter kind alias",
+  "name": "filter type alias",
   "args": [
    "listenpot",
    "--game",
    "tests/fixtures/fake_game",
    "--filter",
-   "kind = quality AND length = 6"
+   "type = quality AND length = 6"
   ],
   "stdout": "\n--- 6 letters ---\nenlist\npilots\npoints\ntinsel\n\n4 words from 9 letters.\n",
   "stderr": "",
@@ -2691,13 +2691,13 @@
   "out_file": null
  },
  {
-  "name": "filter kind in alias",
+  "name": "filter type in alias",
   "args": [
    "listenpot",
    "--game",
    "tests/fixtures/fake_game",
    "--filter",
-   "kind IN (action, tower) AND length = 6"
+   "type IN (action, tower) AND length = 6"
   ],
   "stdout": "\n--- 6 letters ---\nenlist\ninlets\nlisten\npilots\npiston\npoints\ntinsel\n\n7 words from 9 letters.\n",
   "stderr": "",
@@ -2777,7 +2777,7 @@
    "--game",
    "tests/fixtures/fake_game",
    "--where",
-   "kind=tower",
+   "type=tower",
    "--filter",
    "length = 4"
   ],
@@ -2808,7 +2808,7 @@
    "tests/fixtures/fake_game",
    "--multi",
    "--filter",
-   "kind = tower",
+   "type = tower",
    "--top",
    "6"
   ],
@@ -2825,7 +2825,7 @@
    "tests/fixtures/fake_game",
    "--multi",
    "--filter",
-   "ALL(kind IN (tower, harvester))",
+   "ALL(type IN (tower, harvester))",
    "--attrs"
   ],
   "stdout": "\ninlets pot\nlisten pot\nsilent pot\ninlet pots\ninlet spot\ninlet tops\npilot tens\nsplit tone\n\n8 combinations found.\n\n--- word details ---\ninlet           harvester    38.5   5  wood 2 every 3.2s, range 5.5\ninlets          tower        38.8   6  hp 60, armor 2.5, burn aura 49.12\nlisten          tower        29.7   6  hp 220, slow 81.96\npilot           harvester      32   7  ore+wood 2 every 3.2s, range 5.5\npot             harvester    19.3   5  ore+wood 2 every 3.2s\npots            harvester    13.9   6  ore+wood 3.5 every 3.2s, range 5.5\nsilent          harvester    25.7   6  ore 2 every 3.2s, range 5.5\nsplit           tower        18.7   7  crit 28.75\nspot            harvester    28.8   6  ore+wood 2 every 3.2s\ntens            tower        12.3   4  hp 150, crit 48.58\ntone            tower        28.7   4  armor 6\ntops            tower          16   6  armor 12\n\n--- cursed words ---\nspit            tower        26.6   6  hp 60, slow 50.53\n\n--- blocked words ---\npelt            harvester    19.8   6  ore+wood 3.5 every 3.2s\n",
@@ -2954,7 +2954,7 @@
    "tests/fixtures/fake_game",
    "--multi",
    "--filter",
-   "ALL(kind = mod)"
+   "ALL(type = mod)"
   ],
   "stdout": "\nenlist opt\nenlist top\ntinsel opt\ntinsel top\nspilt note\n\n5 combinations found.\n\n--- cursed words ---\nsnot\n\n--- blocked words ---\nslop\n",
   "stderr": "",
@@ -3221,13 +3221,13 @@
   "out_file": null
  },
  {
-  "name": "filter kind like",
+  "name": "filter type like",
   "args": [
    "listenpot",
    "--game",
    "tests/fixtures/fake_game",
    "--filter",
-   "kind LIKE 'tow*'"
+   "type LIKE 'tow*'"
   ],
   "stdout": "\n--- 6 letters ---\ninlets\nlisten\npiston\n\n--- 5 letters ---\nsplit\nspoil\ntiles\n\n--- 4 letters ---\nlent\npins\nplot\ntens\ntone\ntops\n\n--- 3 letters ---\nion\noil\nten\ntip\n\n16 words from 9 letters.\n\n--- cursed words ---\nspit\n",
   "stderr": "",
@@ -3323,7 +3323,7 @@
    "--goal",
    "filter",
    "--filter",
-   "kind = tower AND budget > 30",
+   "type = tower AND budget > 30",
    "--trials",
    "40",
    "--seed",
@@ -3364,7 +3364,7 @@
    "--game",
    "tests/fixtures/fake_game",
    "--filter",
-   "kind ="
+   "type ="
   ],
   "stdout": "",
   "stderr": "--filter: position 7: expected a value after =, found the end.\n",
@@ -3429,7 +3429,7 @@
    "flight > 2"
   ],
   "stdout": "",
-  "stderr": "--filter: position 1: unknown field flight: use word, length, scrabble, letters, kind, cat, budget or an attribute name.\n",
+  "stderr": "--filter: position 1: unknown field flight: use word, length, scrabble, letters, type, cat, budget or an attribute name.\n",
   "code": 1,
   "out_file": null
  },
@@ -3450,10 +3450,10 @@
   "args": [
    "listenpot",
    "--filter",
-   "length = 3 OR kind = tower"
+   "length = 3 OR type = tower"
   ],
   "stdout": "",
-  "stderr": "--filter: position 15: kind needs the game's data (--game).\n",
+  "stderr": "--filter: position 15: type needs the game's data (--game).\n",
   "code": 1,
   "out_file": null
  },
@@ -3478,10 +3478,10 @@
    "--game",
    "tests/fixtures/fake_game",
    "--filter",
-   "kind > tower"
+   "type > tower"
   ],
   "stdout": "",
-  "stderr": "--filter: position 6: kind is text: use =, !=, LIKE, IN or CONTAINS.\n",
+  "stderr": "--filter: position 6: type is text: use =, !=, LIKE, IN or CONTAINS.\n",
   "code": 1,
   "out_file": null
  },
@@ -3739,30 +3739,30 @@
   "out_file": null
  },
  {
-  "name": "err filter kind value",
+  "name": "err filter type value",
   "args": [
    "listenpot",
    "--game",
    "tests/fixtures/fake_game",
    "--filter",
-   "kind = towr"
+   "type = towr"
   ],
   "stdout": "",
-  "stderr": "--filter: position 8: unknown kind towr: use tower, harvester or mod.\n",
+  "stderr": "--filter: position 8: unknown type towr: use tower, harvester or mod.\n",
   "code": 1,
   "out_file": null
  },
  {
-  "name": "err filter kind not equal",
+  "name": "err filter type not equal",
   "args": [
    "listenpot",
    "--game",
    "tests/fixtures/fake_game",
    "--filter",
-   "length = 4 AND kind != 'Mods'"
+   "length = 4 AND type != 'Mods'"
   ],
   "stdout": "",
-  "stderr": "--filter: position 24: unknown kind mods: use tower, harvester or mod.\n",
+  "stderr": "--filter: position 24: unknown type mods: use tower, harvester or mod.\n",
   "code": 1,
   "out_file": null
  },
@@ -3781,28 +3781,28 @@
   "out_file": null
  },
  {
-  "name": "err filter kind no game",
+  "name": "err filter type no game",
   "args": [
    "listenpot",
    "--filter",
-   "kind = towr"
+   "type = towr"
   ],
   "stdout": "",
-  "stderr": "--filter: position 1: kind needs the game's data (--game).\n",
+  "stderr": "--filter: position 1: type needs the game's data (--game).\n",
   "code": 1,
   "out_file": null
  },
  {
-  "name": "err where kind value",
+  "name": "err where type value",
   "args": [
    "listenpot",
    "--game",
    "tests/fixtures/fake_game",
    "--where",
-   "kind=towr"
+   "type=towr"
   ],
   "stdout": "",
-  "stderr": "--where: unknown kind towr: use tower, harvester or mod.\n",
+  "stderr": "--where: unknown type towr: use tower, harvester or mod.\n",
   "code": 1,
   "out_file": null
  },
@@ -3885,14 +3885,14 @@
   "out_file": null
  },
  {
-  "name": "err group kind no game",
+  "name": "err group type no game",
   "args": [
    "listenpot",
    "--group-by",
-   "kind"
+   "type"
   ],
   "stdout": "",
-  "stderr": "--group-by/--order-by kind needs the game's data (--game).\n",
+  "stderr": "--group-by/--order-by type needs the game's data (--game).\n",
   "code": 1,
   "out_file": null
  },
@@ -4033,10 +4033,10 @@
    "--game",
    "tests/fixtures/fake_game",
    "--where",
-   "kind>tower"
+   "type>tower"
   ],
   "stdout": "",
-  "stderr": "--where: kind can only use = or !=.\n",
+  "stderr": "--where: type can only use = or !=.\n",
   "code": 1,
   "out_file": null
  },
@@ -4096,28 +4096,28 @@
   "out_file": null
  },
  {
-  "name": "err kinds unknown",
+  "name": "err types unknown",
   "args": [
    "listenpot",
    "--game",
    "tests/fixtures/fake_game",
-   "--kinds",
+   "--type",
    "tower,wall"
   ],
   "stdout": "",
-  "stderr": "--kinds: use tower, harvester or mod, not wall\n",
+  "stderr": "--type: use tower, harvester or mod, not wall\n",
   "code": 1,
   "out_file": null
  },
  {
-  "name": "err kinds no game",
+  "name": "err types no game",
   "args": [
    "listenpot",
-   "--kinds",
+   "--type",
    "tower"
   ],
   "stdout": "",
-  "stderr": "--kinds needs the game's data (--game).\n",
+  "stderr": "--type needs the game's data (--game).\n",
   "code": 1,
   "out_file": null
  },

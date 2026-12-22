@@ -21,7 +21,7 @@ def test_real_game_loads():
     print(f"{len(game):,} words, {cats}")
     assert len(game) > 100_000
     assert cats.get("cursed", 0) > 0 and cats.get("blocked", 0) > 0
-    assert all(i["kind"] in babble.KIND_ORDER for i in game.values())
+    assert all(i["type"] in babble.TYPE_ORDER for i in game.values())
 
 
 def test_real_game_labels():

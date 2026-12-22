@@ -35,7 +35,7 @@ function parseArgs(args) {
       case "--where": o.where.push(next()); break;
       case "--group-by": o.group = next(); break;
       case "--order-by": o.order = next(); break;
-      case "--kinds": o.kinds = next(); break;
+      case "--type": o.types = next(); break;
       case "--filter": o.filter = next(); break;
       case "--prefix": o.prefix = next(); break;
       case "--contains": o.contains = next(); break;

@@ -18,15 +18,15 @@ import json
 import sys
 from pathlib import Path
 
-KIND_NAMES = {
+TYPE_NAMES = {
     "TOWER": "tower",
     "HARVESTER": "harvester",
     "MODIFIER_ACTION": "mod",
     "MODIFIER_QUALITY": "mod",
 }
-KIND_ORDER = ["tower", "harvester", "mod"]
-# Kind names from before v1.2, still accepted for mod.
-KIND_ALIASES = {"action": "mod", "quality": "mod"}
+TYPE_ORDER = ["tower", "harvester", "mod"]
+# Type names from before v1.2, still accepted for mod.
+TYPE_ALIASES = {"action": "mod", "quality": "mod"}
 
 # The game's own labels for internal stat names (from its code strings),
 # lowercased. Any other name shows with underscores turned into spaces.
@@ -126,7 +126,7 @@ def describe(unit, defaults):
 
 
 def load(path):
-    """Return {word: info} from the game's files. info has kind, cat
+    """Return {word: info} from the game's files. info has type, cat
     ("normal", "cursed" or "blocked"), budget (as text), effect (display line)
     and attrs ({attribute name: number})."""
     assets = find_assets(path)
@@ -141,20 +141,20 @@ def load(path):
         if not w or not all("a" <= c <= "z" for c in w):
             continue
         cat = "blocked" if w in blocked else "cursed" if w in cursed else "normal"
-        kind = KIND_NAMES.get(u.get("kind", ""), str(u.get("kind", "")).lower())
+        kind = TYPE_NAMES.get(u.get("kind", ""), str(u.get("kind", "")).lower())
         effect, attrs = describe(u, defaults)
-        out[w] = {"kind": kind, "cat": cat, "budget": fmt(u.get("budget", 0)),
+        out[w] = {"type": kind, "cat": cat, "budget": fmt(u.get("budget", 0)),
                   "effect": effect, "attrs": attrs}
     return out
 
 
 def to_text(entries):
     """The merged list the local web page reads, sorted by word, one line each:
-    word, kind, category, budget, effect, attributes (name=value;...), tab-separated."""
+    word, type, category, budget, effect, attributes (name=value;...), tab-separated."""
     lines = []
     for w, i in sorted(entries.items()):
         attrs = ";".join(f"{n}={fmt(v)}" for n, v in i["attrs"].items())
-        lines.append(f"{w}\t{i['kind']}\t{i['cat']}\t{i['budget']}\t{i['effect']}\t{attrs}\n")
+        lines.append(f"{w}\t{i['type']}\t{i['cat']}\t{i['budget']}\t{i['effect']}\t{attrs}\n")
     return "".join(lines)
 
 

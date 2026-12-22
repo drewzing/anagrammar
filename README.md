@@ -15,7 +15,7 @@ Find words in a pool of letters, or split the whole pool into multi-word combos 
 ## Use the game's word list (local only)
 Requirements: Python 3 + web browser. To tie to *Towers of Babble*'s word list you need the path handy.
 
-The public page and the default command line use ENABLE. A copy on your own computer can read the word list, the cursed and blocked words and each word's kind, budget and effects straight from your installed copy of the game:
+The public page and the default command line use ENABLE. A copy on your own computer can read the word list, the cursed and blocked words and each word's type, budget and effects straight from your installed copy of the game:
 1. Download this repository: **Code → Download ZIP** on GitHub and unzip it, or `git clone https://github.com/drewzing/anagrammar`.
 2. Find the game folder: in Steam, right-click *Towers of Babble* → **Manage** → **Browse local files**. It is usually `<Steam library>\steamapps\common\Towers of Babble`.
 3. In the anagrammar folder, run:
@@ -32,10 +32,10 @@ anagrammar is read only; Nothing from the game is copied into this repository or
 
 With game data loaded:
 - normal results use the game's words; cursed words and blocked words are left out of them and listed in their own sections at the end
-- `--attrs` shows each word's kind (tower, harvester, mod), budget, Scrabble score and effect
+- `--attrs` shows each word's type (tower, harvester, mod), budget, Scrabble score and effect
 - stats use the game's own names, such as `attack speed aura` and `damage aura`; the data file's names (`firerate buff aura`) still work
 - `--order-by` takes any attribute, such as `armor`, `slow` or `burn aura`; words without it sort last
-- `--has` and `--where` filter by attribute, `--kinds` by kind
+- `--has` and `--where` filter by attribute, `--type` by type
 
 ## Command line
 Needs Python 3.8 or later and no packages.
@@ -76,7 +76,7 @@ Looking up words (no letters needed):
 
 ```
 python anagrammar.py --lookup "qu?z*"
-python anagrammar.py --lookup "*ing" --game "<game folder>" --kinds tower --order-by budget
+python anagrammar.py --lookup "*ing" --game "<game folder>" --type tower --order-by budget
 ```
 
 Reroll (which rack tiles to keep before rerolling the rest):
@@ -93,8 +93,8 @@ With the game's data:
 
 ```
 python anagrammar.py aelrstnodcipmughb --game "<game folder>" --attrs
-python anagrammar.py aelrstnodcipmughb --game "<game folder>" --group-by kind --order-by budget:desc
-python anagrammar.py aelrstnodcipmughb --game "<game folder>" --where kind=tower --order-by armor:desc
+python anagrammar.py aelrstnodcipmughb --game "<game folder>" --group-by type --order-by budget:desc
+python anagrammar.py aelrstnodcipmughb --game "<game folder>" --where type=tower --order-by armor:desc
 python anagrammar.py aelrstnodcipmughb --game "<game folder>" --multi --has "burn aura"
 ```
 
@@ -114,23 +114,23 @@ python anagrammar.py aelrstnodcipmughb --game "<game folder>" --multi --has "bur
 | `--out FILE` | multi | Write every combo to FILE instead of printing the top N |
 | `--words FILE` | both | Use another word list, one word per line |
 | `--game DIR` | both | Read the word list and word stats from your *Towers of Babble* folder (default: `ANAGRAMMAR_GAME`) |
-| `--attrs` | both | With game data: show kind, budget, Scrabble score and effect per word |
-| `--group-by FIELD` | both | Single: `length` (default), `kind`, `first`, `none`. Multi: `left` (default), `words`, `none` |
+| `--attrs` | both | With game data: show type, budget, Scrabble score and effect per word |
+| `--group-by FIELD` | both | Single: `length` (default), `type`, `first`, `none`. Multi: `left` (default), `words`, `none` |
 | `--order-by FIELD[:asc\|:desc],...` | both | Single: `word` (default), `length`, `budget`, `sc`. Multi: `rank` (default), `word`, `budget`, `sc`, `longest`. With game data, any attribute too. Numbers sort high first. Not with `--out` |
 | `--has NAME` | both | With game data: keep words that have this attribute. Multi: a combo needs one such word. Repeatable |
-| `--where "NAME OP VALUE"` | both | With game data: keep matching words, e.g. `"armor>5"`, `kind=tower`. Ops `> >= < <= = !=`. Repeatable; all must match |
-| `--kinds LIST` | both | With game data: only these kinds, e.g. `tower,mod` (default all). Multi: every word must be one |
+| `--where "NAME OP VALUE"` | both | With game data: keep matching words, e.g. `"armor>5"`, `type=tower`. Ops `> >= < <= = !=`. Repeatable; all must match |
+| `--type LIST` | both | With game data: only these types, e.g. `tower,mod` (default all). Multi: every word must be one |
 | `--filter "EXPR"` | both | An SQL-style filter; see [Advanced filter](#advanced-filter). Combines with the other options by AND |
 | `--lookup [PATTERN]` | | List words matching PATTERN (`*` any letters, `?` one letter; blank = all). Takes the filter and arrange options |
 | `--reroll RACK` | | Keep or reroll advice for RACK |
 | `--keep LETTERS` | reroll | Letters always kept |
 | `--toss LETTERS` | reroll | Letters always rerolled. A tile can't be both kept and tossed |
-| `--goal GOAL` | reroll | `longest` (default), `every` (uses every letter), `budget` (best word's budget), `filter` (a word matching `--has`/`--where`/`--kinds`/`--filter`); `budget` and `filter` need game data. `longest` and `budget` count only words that match those options, e.g. `--goal budget --kinds mod --has multishot` for the highest-budget multishot mod |
+| `--goal GOAL` | reroll | `longest` (default), `every` (uses every letter), `budget` (best word's budget), `filter` (a word matching `--has`/`--where`/`--type`/`--filter`); `budget` and `filter` need game data. `longest` and `budget` count only words that match those options, e.g. `--goal budget --type mod --has multishot` for the highest-budget multishot mod |
 | `--rerolls N` | reroll | Plan for up to N rerolls (1 to 8, default 1), keeping the same tiles each time. The 1 reroll figures are the same whatever N is. Chance goals give the chance of a hit within 1..N rerolls; `longest` and `budget` give the expected value when rerolling stops once the rack beats what more rerolls are expected to give. The figures are a floor, since choosing again after each reroll can only do better. With an odds file that has a reroll cost, the output also gives the total ore cost per schedule, under the schedule's `label` when the file gives one |
 | `--trials N`, `--seed N` | reroll | Practice draws for each set of tiles it tries keeping (default 200; more give steadier results but take longer), random seed (default 1) |
 | `--odds FILE` | reroll | Letter odds file (default `local/odds.json` when present; `none` for Scrabble tile counts) |
 
-`kind`, `budget` and attributes need game data. `sc` is the word's Scrabble score and works on any list.
+`type`, `budget` and attributes need game data. `sc` is the word's Scrabble score and works on any list.
 
 Sample output:
 
@@ -150,15 +150,15 @@ Showing top 5. Use --top N to show more, or --out FILE to save them all.
 `--filter` takes an expression, like an SQL `WHERE` clause:
 
 ```
-python anagrammar.py aelrstnodcipmughb --game "<game folder>" --filter "kind = tower AND budget > 40"
+python anagrammar.py aelrstnodcipmughb --game "<game folder>" --filter "type = tower AND budget > 40"
 python anagrammar.py aelrstnodcipmughb --filter "word LIKE 'pro*' OR word CONTAINS 'qu'"
-python anagrammar.py aelrstnodcipmughb --game "<game folder>" --filter "HAS \"attack speed aura\" AND NOT kind IN (mod, harvester)"
-python anagrammar.py aelrstnodcipmughb --game "<game folder>" --multi --filter "ALL(kind = tower)"
+python anagrammar.py aelrstnodcipmughb --game "<game folder>" --filter "HAS \"attack speed aura\" AND NOT type IN (mod, harvester)"
+python anagrammar.py aelrstnodcipmughb --game "<game folder>" --multi --filter "ALL(type = tower)"
 python anagrammar.py aelrstnodcipmughb --game "<game folder>" --multi --filter "COMBO(budget > 120 AND words = 2)"
 python anagrammar.py --lookup --game "<game folder>" --filter "'damage aura' > 30"
 ```
 
-- Fields: `word`, `length`, `scrabble` (or `sc`), `letters` (the word's letters, any order) and, with game data, `kind`, `cat` (`normal`, `cursed`, `blocked`), `budget` and any attribute. Quote names with spaces. The older attribute names (`firerate buff aura`) and kinds (`action`, `quality`) still work.
+- Fields: `word`, `length`, `scrabble` (or `sc`), `letters` (the word's letters, any order) and, with game data, `type`, `cat` (`normal`, `cursed`, `blocked`), `budget` and any attribute. Quote names with spaces. The older attribute names (`firerate buff aura`) and types (`action`, `quality`) still work.
 - Operators: `= != < <= > >=`, `LIKE 'pattern'` (`*` any run, `?` one letter, as in `--lookup`), `IN (a, b)`, `CONTAINS 'letters'` (all of them, any order), `HAS "attribute"`, `AND`, `OR`, `NOT` and parentheses. `NOT` binds tightest, then `AND`, then `OR`. Keywords can be any case.
 - Multi: a combo is kept when any of its words matches. `ALL(...)` needs every word to match. `COMBO(...)` tests the combo itself, with `words` (how many), `left` (letters left over), `budget`, `scrabble` and `letters`.
 - Mistakes are reported with the position, e.g. `--filter: position 7: expected a value after =, found the end.`

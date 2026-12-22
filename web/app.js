@@ -21,8 +21,8 @@ let worker = null;
 let wordCount = 0;
 let source = "enable"; // "game" when the local server supplies the game's list
 let attrNames = [];
-let kinds = []; // the game's kinds, in KIND_ORDER
-let kindsOn = new Set(); // kinds the Kind checklist shows
+let types = []; // the game's types, in TYPE_ORDER
+let typesOn = new Set(); // types the Type checklist shows
 let loadedText = "Loading the word list…";
 let nextId = 1;
 let pending = null; // { id, kind, opts, key } for a search; arrange: true to re-sort; more: true
@@ -38,7 +38,7 @@ const views = { single: null, multi: null, lookup: null, reroll: null };
 
 const LOW_FIRST = new Set(["word", "rank"]);
 const GROUPS = {
-  single: [["length", "length"], ["kind", "kind", true], ["first", "first letter"], ["none", "nothing"]],
+  single: [["length", "length"], ["type", "type", true], ["first", "first letter"], ["none", "nothing"]],
   multi: [["left", "letters left"], ["words", "number of words"], ["none", "nothing"]],
 };
 GROUPS.lookup = GROUPS.single;
@@ -111,8 +111,8 @@ function sendArrange(k) {
 // ---------------------------------------------------------------- filters
 
 const CONDITIONS = [["has", "has it"], ["=", "="], ["!=", "≠"], [">", ">"], [">=", "≥"], ["<", "<"], ["<=", "≤"]];
-const TEXT_FIELDS = ["kind"];
-const BUILT_IN = ["kind", "budget", "length", "sc"];
+const TEXT_FIELDS = ["type"];
+const BUILT_IN = ["type", "budget", "length", "sc"];
 let filterSeq = 0;
 
 function fillSelect(select, items, value) {
@@ -169,7 +169,7 @@ function filterField(id, label) {
 }
 
 // Conditions and value control follow the field: built-in fields can't use
-// "has it"; kind only takes = or ≠ and one of the game's kinds.
+// "has it"; type only takes = or ≠ and one of the game's types.
 function syncFilter(row, keepCond) {
   const n = row.dataset.n;
   const field = $(`f${n}-field`).value;
@@ -191,7 +191,7 @@ function syncFilter(row, keepCond) {
   let control;
   if (TEXT_FIELDS.includes(field)) {
     control = document.createElement("select");
-    fillSelect(control, kinds.map((k) => [k, k]), oldValue);
+    fillSelect(control, types.map((k) => [k, k]), oldValue);
   } else {
     control = document.createElement("input");
     control.type = "text";
@@ -278,7 +278,7 @@ function showExprError(bad, focus) {
     box.hidden = true;
     box.textContent = "";
     input.removeAttribute("aria-invalid");
-    input.setAttribute("aria-describedby", "expr-help");
+    input.removeAttribute("aria-describedby");
     return;
   }
   const text = input.value;
@@ -290,7 +290,7 @@ function showExprError(bad, focus) {
   box.querySelector("pre").textContent = `${shown}\n${" ".repeat(at - from)}^`;
   box.hidden = false;
   input.setAttribute("aria-invalid", "true");
-  input.setAttribute("aria-describedby", "expr-error expr-help");
+  input.setAttribute("aria-describedby", "expr-error");
   if (focus) {
     const fold = input.closest("details");
     if (fold) fold.open = true;
@@ -299,13 +299,29 @@ function showExprError(bad, focus) {
   }
 }
 
+// The "?" buttons show or hide the help they name in aria-controls.
+document.addEventListener("click", (ev) => {
+  const q = ev.target.closest(".q");
+  if (!q) return;
+  const help = $(q.getAttribute("aria-controls"));
+  help.hidden = !help.hidden;
+  q.setAttribute("aria-expanded", String(!help.hidden));
+});
+
 function syncExprHelp() {
   const game = source === "game";
-  const fields = game ? "word, length, kind, budget, scrabble, letters or an attribute" : "word, length, scrabble or letters";
-  const ex = game ? "kind = tower AND budget > 40 · HAS \"heal aura\"" : "length >= 6 AND word LIKE '*ing' · letters CONTAINS 'qu'";
-  const multi = activeKind() === "multi" ? " A combo is kept when one word matches; ALL(...) needs every word, COMBO(...) tests the whole combo." : "";
-  $("expr-help").textContent = `Fields: ${fields}. Use = != < <= > >=, LIKE ('*' and '?'), IN (...), CONTAINS, ${game ? "HAS, " : ""}AND, OR, NOT and ( ). Examples: ${ex}.${multi}`;
-  $("expr").placeholder = game ? "e.g. kind = tower AND budget > 40" : "e.g. length >= 6";
+  const items = [
+    ["Fields", `word, length, scrabble, letters${game ? ", type, budget, or any attribute" : ""}`],
+    ["Compare", "= != < <= > >="],
+    ["Match", `LIKE '*ing', IN (a, b), CONTAINS 'qu'${game ? ", HAS \"heal aura\"" : ""}`],
+    ["Combine", "AND, OR, NOT, ( )"],
+    ["Example", game ? "type = tower AND budget > 40" : "length >= 6 AND word LIKE '*ing'"],
+  ];
+  if (activeKind() === "multi") items.push(["Combos", "One matching word is enough. ALL(...) needs every word to match; COMBO(...) tests the whole combo."]);
+  const dl = el("dl", "");
+  for (const [term, text] of items) dl.append(el("dt", "", term), el("dd", "", text));
+  $("expr-help").replaceChildren(dl);
+  $("expr").placeholder = game ? "e.g. type = tower AND budget > 40" : "e.g. length >= 6";
   showExprError(checkExpr());
 }
 
@@ -415,13 +431,13 @@ function clamp(v, low, high) {
   return Math.min(high, Math.max(low, v));
 }
 
-function kindsOpt() {
-  return source === "game" && kindsOn.size < kinds.length ? [...kindsOn] : "";
+function typesOpt() {
+  return source === "game" && typesOn.size < types.length ? [...typesOn] : "";
 }
 
 function readOpts(k) {
   const a = arrangement[k];
-  const base = { group: a.group, order: orderText(a), kinds: kindsOpt() };
+  const base = { group: a.group, order: orderText(a), types: typesOpt() };
   if (k === "lookup") return { ...base, lookup: $("pattern").value };
   return {
     ...base,
@@ -546,7 +562,7 @@ function run(k = activeKind()) {
   pending = { id: nextId++, kind: k, opts, key: arrangeKey(k), filters: filterVersion };
   openKeys = new Map();
   setBusy(true);
-  setView(k, k === "lookup" ? "Searching the dictionary…" : "Searching…");
+  setView(k, "Searching…");
   worker.postMessage({ type: "search", id: pending.id, kind: k, opts, limit: 500 });
 }
 
@@ -570,8 +586,8 @@ function onMessage({ data }) {
     if (first) {
       source = data.source;
       attrNames = data.attrs;
-      kinds = data.kinds;
-      kindsOn = new Set(kinds);
+      types = data.types;
+      typesOn = new Set(types);
       document.body.dataset.source = source;
       syncExprHelp();
       loadedText = source === "game"
@@ -826,9 +842,9 @@ function syncHeadTools() {
   $("filter-n").hidden = !n;
   $("filter-n").textContent = n;
   $("filter-btn").setAttribute("aria-label", n ? `Filter, ${n} set` : "Filter");
-  // Narrow game lists: the Kind column header scrolls away, so its checklist is here too.
+  // Narrow game lists: the Type column header scrolls away, so its checklist is here too.
   const list = v && v.data && activeKind() !== "reroll" && listed(v.data);
-  $("kinds-btn").hidden = !(list && source === "game" && narrow.matches && kinds.length > 1);
+  $("types-btn").hidden = !(list && source === "game" && narrow.matches && types.length > 1);
 }
 
 // The sentence under the title: each bold part opens a menu that changes it.
@@ -848,9 +864,9 @@ function renderSentence(k, d) {
   p.append("Group by ", clause(groupLabel(k, a.group), "group", "Group by"), ", sort by ",
     clause(sortText(k, a.o1, a.d1), "sort1", "Sort by"), ", then by ",
     clause(a.o2 ? sortText(k, a.o2, a.d2) : "nothing", "sort2", "Then by"), ".");
-  if (source === "game" && kindsOn.size < kinds.length) {
-    const names = kinds.filter((x) => kindsOn.has(x)).map((x) => `${x}s`);
-    p.append(" Showing ", clause(names.join(" and "), "kinds", "Kinds shown"), ".");
+  if (source === "game" && typesOn.size < types.length) {
+    const names = types.filter((x) => typesOn.has(x)).map((x) => `${x}s`);
+    p.append(" Showing ", clause(names.join(" and "), "types", "Types shown"), ".");
   }
   if (d.kind === "multi" && d.capped) {
     out.prepend(el("p", "help cap-note", a.o1 !== "rank"
@@ -864,11 +880,11 @@ function columns(k) {
   const game = source === "game";
   if (k === "multi") {
     return game
-      ? { cls: "g-combos", cols: [["w", "Combo", "word"], ["kind", "Kind", "kinds"], ["budget", "Budget", "budget"], ["fx", "Longest word's effect"]] }
+      ? { cls: "g-combos", cols: [["w", "Combo", "word"], ["type", "Type", "types"], ["budget", "Budget", "budget"], ["fx", "Longest word's effect"]] }
       : { cls: "e-combos", cols: [["w", "Combo", "word"], ["len", "Longest", "longest"], ["sc", "Scrabble", "sc"]] };
   }
   return game
-    ? { cls: "g-words", cols: [["w", "Word", "word"], ["kind", "Kind", "kinds"], ["budget", "Budget", "budget"], ["sc", "Scrabble", "sc"], ["fx", "Effect"]] }
+    ? { cls: "g-words", cols: [["w", "Word", "word"], ["type", "Type", "types"], ["budget", "Budget", "budget"], ["sc", "Scrabble", "sc"], ["fx", "Effect"]] }
     : { cls: "e-words", cols: [["w", "Word", "word"], ["len", "Length", "length"], ["sc", "Scrabble", "sc"]] };
 }
 
@@ -881,14 +897,14 @@ function renderColhead(k) {
   h.textContent = "";
   for (const [c, label, field] of cols) {
     const cell = el("div", `c-${c}`);
-    if (field === "kinds") {
-      const b = el("button", "kindbtn");
+    if (field === "types") {
+      const b = el("button", "typebtn");
       b.type = "button";
-      b.dataset.menu = "kinds";
+      b.dataset.menu = "types";
       b.setAttribute("aria-haspopup", "dialog");
       b.setAttribute("aria-expanded", "false");
       b.innerHTML = `${label} ${DOWN}`;
-      b.setAttribute("aria-label", kindsOn.size < kinds.length ? `Kind: showing ${[...kindsOn].join(", ")}` : "Kind: showing all");
+      b.setAttribute("aria-label", typesOn.size < types.length ? `Type: showing ${[...typesOn].join(", ")}` : "Type: showing all");
       cell.append(b);
     } else if (field) {
       const lead = a.o1 === field, then = a.o2 === field;
@@ -934,8 +950,8 @@ function wordRow(w, info, cls) {
   if (cls === "e-words") {
     return `<div role="row" class="row ${cls}">${cell("w", w)}${cell("len", w.length, true)}${cell("sc", scOf(w), true)}</div>`;
   }
-  if (!i) return `<div role="row" class="row ${cls}">${cell("w", w)}${cell("kind", "")}${cell("budget", "", true)}${cell("sc", "", true)}${cell("fx", "Not in the game's list.")}</div>`;
-  return `<div role="row" class="row ${cls}">${cell("w", w)}${cell("kind", esc(i.kind))}${cell("budget", esc(i.budget), true)}${cell("sc", i.sc, true)}${cell("fx", esc(i.effect))}</div>`;
+  if (!i) return `<div role="row" class="row ${cls}">${cell("w", w)}${cell("type", "")}${cell("budget", "", true)}${cell("sc", "", true)}${cell("fx", "Not in the game's list.")}</div>`;
+  return `<div role="row" class="row ${cls}">${cell("w", w)}${cell("type", esc(i.type))}${cell("budget", esc(i.budget), true)}${cell("sc", i.sc, true)}${cell("fx", esc(i.effect))}</div>`;
 }
 
 const SC = { a: 1, b: 3, c: 3, d: 2, e: 1, f: 4, g: 2, h: 4, i: 1, j: 8, k: 5, l: 1, m: 3, n: 1, o: 1, p: 3, q: 10, r: 1, s: 1, t: 1, u: 1, v: 4, w: 4, x: 8, y: 4, z: 10 };
@@ -992,7 +1008,7 @@ function renderWords(d, k) {
   }
 }
 
-// The combo's longest word (ties: higher budget) supplies its kind and effect.
+// The combo's longest word (ties: higher budget) supplies its type and effect.
 function longestOf(ws, info) {
   const b = (w) => (info[w] ? Number(info[w].budget) : -Infinity);
   return ws.slice().sort((x, y) => y.length - x.length || b(y) - b(x))[0];
@@ -1022,7 +1038,7 @@ function comboItem(c, info) {
   const d = el("details", "crow");
   const s = el("summary", "row g-combos");
   s.innerHTML = cell("w", `${CHEV}<span class="cw">${words}</span>${leftTiles(c.left)}`)
-    + cell("kind", i ? `<span class="sr-only">Kind </span>${esc(i.kind)}` : "")
+    + cell("type", i ? `<span class="sr-only">Type </span>${esc(i.type)}` : "")
     + cell("budget", `<span class="sr-only">Budget </span>${budget}`, true)
     + cell("fx", i ? `${esc(L)}: ${esc(i.effect)}` : "");
   d.append(s);
@@ -1037,7 +1053,7 @@ function comboItem(c, info) {
     t.insertAdjacentHTML("beforeend", c.words.map((w) => wordRow(w, info, "g-words")).join(""));
     if (c.words.length > 1) {
       const sc = c.words.reduce((x, w) => x + (info[w] ? info[w].sc : scOf(w)), 0);
-      t.insertAdjacentHTML("beforeend", `<div role="row" class="row g-words total">${cell("w", "Total")}${cell("kind", "")}${cell("budget", budget, true)}${cell("sc", sc, true)}${cell("fx", "")}</div>`);
+      t.insertAdjacentHTML("beforeend", `<div role="row" class="row g-words total">${cell("w", "Total")}${cell("type", "")}${cell("budget", budget, true)}${cell("sc", sc, true)}${cell("fx", "")}</div>`);
     }
     d.append(t);
   };
@@ -1109,7 +1125,7 @@ function renderMulti(d, opts) {
   out.textContent = "";
   if (d.containsWarning) {
     setStatus(d.containsWarning);
-    action("Change Contains letters", true, () => {
+    action("Edit letters", true, () => {
       $("more").open = true;
       $("contains").focus();
       $("contains").select();
@@ -1347,24 +1363,24 @@ function groupMenu(k) {
   });
 }
 
-function kindsMenu(box) {
+function typesMenu(box) {
   const draw = () => {
     box.textContent = "";
-    checks(box, "Show kinds", kinds.map((x) => [x, cap(x), kindsOn.has(x), kindsOn.size === 1 && kindsOn.has(x)]), (v, on) => {
-      if (on) kindsOn.add(v); else kindsOn.delete(v);
+    checks(box, "Show types", types.map((x) => [x, cap(x), typesOn.has(x), typesOn.size === 1 && typesOn.has(x)]), (v, on) => {
+      if (on) typesOn.add(v); else typesOn.delete(v);
       draw();
       box.querySelector(`input[value="${v}"]`).focus();
-      kindsChanged();
+      typesChanged();
     });
     box.append(el("p", "help", "Applies to Solve, Dictionary and Reroll."));
   };
   draw();
 }
 
-// The Kind checklist changed: lists on screen are searched again with it.
-function kindsChanged() {
+// The Type checklist changed: lists on screen are searched again with it.
+function typesChanged() {
   for (const k of ["single", "multi", "lookup"]) {
-    if (views[k] && views[k].data && k !== activeKind()) views[k] = { status: "Kinds changed. Search again to update." };
+    if (views[k] && views[k].data && k !== activeKind()) views[k] = { status: "Types changed. Search again to update." };
   }
   const k = activeKind();
   if (k !== "reroll" && views[k] && views[k].data) run(k);
@@ -1401,7 +1417,7 @@ function menuFor(button) {
   if (m === "group") return [groupMenu(k), "Group by"];
   if (m === "sort1") return [sortMenu(k, 1), "Sort by"];
   if (m === "sort2") return [sortMenu(k, 2), "Then by"];
-  if (m === "kinds") return [kindsMenu, "Show kinds"];
+  if (m === "types") return [typesMenu, "Show types"];
   if (m === "show") return [showMenu, "Show"];
   if (m === "filter") return [filterMenu, "Filter"];
   return null;
@@ -1410,7 +1426,7 @@ function menuFor(button) {
 $("show-btn").dataset.menu = "show";
 $("filter-btn").dataset.menu = "filter";
 $("sort-btn").dataset.menu = "sort1";
-$("kinds-btn").dataset.menu = "kinds";
+$("types-btn").dataset.menu = "types";
 
 // The header's buttons, and the column headers wherever they sit (in the results on narrow screens).
 const headClick = (e) => {
@@ -1499,7 +1515,7 @@ function runReroll() {
   }
   const g = goal();
   let filters = { has: [], where: [], filter: "" };
-  if (g === "filter" && !filterCount() && !kindsOpt()) {
+  if (g === "filter" && !filterCount() && !typesOpt()) {
     fieldError("trials", "Add a filter for this goal, or pick another goal.");
     return;
   }
@@ -1511,7 +1527,7 @@ function runReroll() {
   const byPos = (s) => [...s].sort((a, b) => a - b);
   const opts = {
     reroll: rack, pinned: byPos(pins), tossed: byPos(tosses), goal: g, rerolls: num("rerolls", 1),
-    trials: num("trials", 200), seed: 1, kinds: kindsOpt(), ...filters,
+    trials: num("trials", 200), seed: 1, types: typesOpt(), ...filters,
   };
   pending = { id: nextId++, kind: "reroll", opts, progress: 0, started: Date.now() };
   setBusy(true);

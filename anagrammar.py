@@ -7,7 +7,7 @@ No letter limit. Each letter in the input can be used once
 Usage:
     python anagrammar.py LETTERS [--min N] [--req LETTERS] [--words FILE] [--blanks N]
     python anagrammar.py LETTERS --multi [--max-words N] [--include WORD] [--top N] [--out FILE]
-    python anagrammar.py --lookup PATTERN [--has/--where/--filter/--group-by/--order-by/--attrs/--kinds]
+    python anagrammar.py --lookup PATTERN [--has/--where/--filter/--group-by/--order-by/--attrs/--type]
 
 Single-word mode examples:
     python anagrammar.py aelrstnodcipmughb
@@ -47,11 +47,11 @@ and rank best first; add :asc or :desc to choose:
 Towers of Babble data, read from your own install (see README; nothing is copied):
     python anagrammar.py aelrstnodcipmughb --game "<game folder>" --attrs
     python anagrammar.py aelrstnodcipmughb --game "<game folder>" --order-by armor
-    python anagrammar.py aelrstnodcipmughb --game "<game folder>" --where kind=tower --has "burn aura"
-    python anagrammar.py aelrstnodcipmughb --game "<game folder>" --kinds tower,mod
-    python anagrammar.py aelrstnodcipmughb --game "<game folder>" --filter "kind = tower AND budget > 40"
+    python anagrammar.py aelrstnodcipmughb --game "<game folder>" --where type=tower --has "burn aura"
+    python anagrammar.py aelrstnodcipmughb --game "<game folder>" --type tower,mod
+    python anagrammar.py aelrstnodcipmughb --game "<game folder>" --filter "type = tower AND budget > 40"
   Attributes use the game's labels (attack speed aura); the older names
-  (firerate buff aura) still work, as do the kinds action and quality (now mod).
+  (firerate buff aura) still work, as do the types action and quality (now mod).
   Set ANAGRAMMAR_GAME to the game folder to skip --game.
 
 Word list: any plain text file with one word per line.
@@ -113,13 +113,13 @@ def sc(word):
     return sum(TILES[ord(ch) - A] for ch in word)
 
 
-# --group-by and --order-by fields. kind and budget need the game's data.
-SINGLE_GROUPS = ["length", "kind", "first", "none"]
+# --group-by and --order-by fields. type and budget need the game's data.
+SINGLE_GROUPS = ["length", "type", "first", "none"]
 SINGLE_ORDERS = ["word", "length", "budget", "sc"]
 MULTI_GROUPS = ["left", "words", "none"]
 MULTI_ORDERS = ["rank", "word", "budget", "sc", "longest"]
-GAME_FIELDS = {"kind", "budget"}
-KIND_ORDER = babble.KIND_ORDER
+GAME_FIELDS = {"type", "budget"}
+TYPE_ORDER = babble.TYPE_ORDER
 # Fields that sort A to Z (or best first) by default; every number sorts high first.
 LOW_FIRST = {"word", "rank"}
 NEAR_MAX = 3        # the highest --near the left-over suggestion tries
@@ -146,17 +146,17 @@ def canonical(name, names):
     return name
 
 
-def parse_kinds(text):
-    """--kinds "tower,mod" -> {"tower", "mod"}; None when every kind is wanted."""
-    kinds = set()
+def parse_types(text):
+    """--type "tower,mod" -> {"tower", "mod"}; None when every type is wanted."""
+    types = set()
     for k in re.split(r"[,\s]+", text.strip().lower()):
         if not k:
             continue
-        k = babble.KIND_ALIASES.get(k, k)
-        if k not in KIND_ORDER:
-            sys.exit(f"--kinds: use tower, harvester or mod, not {k}")
-        kinds.add(k)
-    return kinds or None
+        k = babble.TYPE_ALIASES.get(k, k)
+        if k not in TYPE_ORDER:
+            sys.exit(f"--type: use tower, harvester or mod, not {k}")
+        types.add(k)
+    return types or None
 
 
 def missing_text(ignored, pool):
@@ -203,9 +203,9 @@ def arrange(items, order, keys, value=None):
 
 
 FILTER = re.compile(r"^\s*(.+?)\s*(>=|<=|!=|>|<|=)\s*(.+?)\s*$")
-TEXT_FIELDS = {"kind", "cat"}
-# The values kind and cat take: any other value is an error, not an empty list.
-TEXT_VALUES = {"kind": KIND_ORDER, "cat": ["normal", "cursed", "blocked"]}
+TEXT_FIELDS = {"type", "cat"}
+# The values type and cat take: any other value is an error, not an empty list.
+TEXT_VALUES = {"type": TYPE_ORDER, "cat": ["normal", "cursed", "blocked"]}
 
 
 def or_list(items):
@@ -252,8 +252,8 @@ def make_filter(game, has, where):
         if name in TEXT_FIELDS:
             if op not in ("=", "!="):
                 sys.exit(f"--where: {name} can only use = or !=.")
-            if name == "kind":
-                want = babble.KIND_ALIASES.get(want, want)
+            if name == "type":
+                want = babble.TYPE_ALIASES.get(want, want)
             if want not in TEXT_VALUES[name]:
                 sys.exit(f"--where: unknown {name} {want}: use {or_list(TEXT_VALUES[name])}.")
         else:
@@ -536,7 +536,7 @@ class FilterParser:
         }
         if name in fields:
             return fields[name]
-        if name in ("kind", "cat", "budget"):
+        if name in ("type", "cat", "budget"):
             if not game:
                 raise FilterError(pos, f"{name} needs the game's data (--game)")
             typ = "num" if name == "budget" else "text"
@@ -546,12 +546,12 @@ class FilterParser:
             return "num", lambda w, ws, lo: word_value(game, w, attr)
         if game:
             raise FilterError(pos, f"unknown field {name}: use word, length, scrabble, "
-                                   "letters, kind, cat, budget or an attribute name")
+                                   "letters, type, cat, budget or an attribute name")
         raise FilterError(pos, f"unknown field {name}: use word, length, scrabble or letters")
 
     def value(self, typ, fname, after, exact=False):
         """One value for a field of type typ; after names what came before it.
-        exact: the value is compared whole (=, !=, IN), so kind and cat must
+        exact: the value is compared whole (=, !=, IN), so type and cat must
         name a value they can take."""
         t = self.peek()
         if t[0] not in ("num", "str", "name"):
@@ -564,8 +564,8 @@ class FilterParser:
         if t[0] == "num":
             raise FilterError(t[2], f"{fname} needs text, found {describe(t)}")
         v = t[3]
-        if fname == "kind":
-            v = babble.KIND_ALIASES.get(v, v)
+        if fname == "type":
+            v = babble.TYPE_ALIASES.get(v, v)
         if exact and typ == "text" and fname in TEXT_VALUES and v not in TEXT_VALUES[fname]:
             raise FilterError(t[2], f"unknown {fname} {v}: use {or_list(TEXT_VALUES[fname])}")
         return sorted_letters(v) if typ == "set" else v
@@ -632,8 +632,8 @@ def grouped(items, key, group_sort):
 
 
 def row(word, info):
-    """One fixed-width details line: word, kind, budget, Scrabble score, effect."""
-    return f"{word:<15} {info['kind']:<9} {info['budget']:>7} {sc(word):>3}  {info['effect']}"
+    """One fixed-width details line: word, type, budget, Scrabble score, effect."""
+    return f"{word:<15} {info['type']:<9} {info['budget']:>7} {sc(word):>3}  {info['effect']}"
 
 
 def print_extras(game, show, fits):
@@ -674,8 +674,8 @@ def list_words(args, hits, game, fits, summary):
     else:
         key, group_sort, heading = {
             "length": (len, lambda n: -n, lambda n: f"{n} letters"),
-            "kind": (lambda w: game[w]["kind"],
-                     lambda k: (KIND_ORDER.index(k) if k in KIND_ORDER else len(KIND_ORDER), k),
+            "type": (lambda w: game[w]["type"],
+                     lambda k: (TYPE_ORDER.index(k) if k in TYPE_ORDER else len(TYPE_ORDER), k),
                      lambda k: k),
             "first": (lambda w: w[0], lambda c: c, lambda c: c),
         }[args.group]
@@ -696,7 +696,7 @@ def single_mode(args, letters, pool, must, words, game):
                 and all(w.count(ch) >= n for ch, n in must.items())
                 and can_build(Counter(w), pool, args.blanks)
                 and (args.match is None or args.match(w))
-                and (args.kind_ok is None or args.kind_ok(w))
+                and (args.type_ok is None or args.type_ok(w))
                 and (args.filt is None or args.filt(w, [w], "")))
 
     hits = [w for w in words if w.isalpha() and fits(w)]
@@ -719,7 +719,7 @@ def lookup_mode(args, words, game):
         return (rx.match(w) is not None
                 and w.startswith(args.prefix)
                 and (args.match is None or args.match(w))
-                and (args.kind_ok is None or args.kind_ok(w))
+                and (args.type_ok is None or args.type_ok(w))
                 and (args.filt is None or args.filt(w, [w], "")))
 
     hits = [w for w in words if w.isalpha() and fits(w)]
@@ -759,7 +759,7 @@ def multi_mode(args, letters, pool, words, game):
         # A cursed or blocked word is checked as a one-word combo.
         return (args.min <= len(w) <= len(letters) and pool_sig % sig(w) == 0
                 and (args.match is None or args.match(w))
-                and (args.kind_ok is None or args.kind_ok(w))
+                and (args.type_ok is None or args.type_ok(w))
                 and combo_ok([w], ""))
 
     # Handle --include: take that word out of the pool up front.
@@ -1472,12 +1472,12 @@ def reroll_mode(args, words, game, odds, odds_label):
     goal = args.goal
     if goal in ("budget", "filter") and not game:
         sys.exit(f"--goal {goal} needs the game's data (--game).")
-    if goal == "filter" and args.match is None and args.kind_ok is None and args.filt is None:
-        sys.exit("--goal filter needs --has, --where, --kinds or --filter.")
+    if goal == "filter" and args.match is None and args.type_ok is None and args.filt is None:
+        sys.exit("--goal filter needs --has, --where, --type or --filter.")
 
     def budget_of(w):
         return float(game[w]["budget"]) if w in game else 0.0
-    # --kinds has already narrowed the word list, so with no --has, --where
+    # --type has already narrowed the word list, so with no --has, --where
     # or --filter every word left matches.
     match = None
     if goal == "filter" or (goal != "every" and (args.match or args.filt)):
@@ -1596,16 +1596,16 @@ def main():
                    help="read the word list from your Towers of Babble install "
                         "folder (default: the ANAGRAMMAR_GAME environment variable)")
     p.add_argument("--attrs", action="store_true",
-                   help="with game data: show each word's kind, budget, "
+                   help="with game data: show each word's type, budget, "
                         "Scrabble score and effect")
     p.add_argument("--has", action="append", default=[], metavar="NAME",
                    help="with game data: keep words that have this attribute, "
                         'e.g. --has "burn aura" (multi: a combo needs one such word)')
     p.add_argument("--where", action="append", default=[], metavar="EXPR",
                    help='with game data: keep words that match, e.g. --where "armor>5" '
-                        "or --where kind=tower (ops > >= < <= = !=)")
+                        "or --where type=tower (ops > >= < <= = !=)")
     p.add_argument("--filter", default="", metavar="EXPR",
-                   help='an SQL-style filter, e.g. --filter "kind = tower AND budget > 40"; '
+                   help='an SQL-style filter, e.g. --filter "type = tower AND budget > 40"; '
                         "see README, Advanced filter. Multi: a combo needs one matching "
                         "word; ALL(...) needs every word, COMBO(...) tests the combo")
     p.add_argument("--prefix", default="", metavar="TEXT",
@@ -1616,12 +1616,12 @@ def main():
                    help="multi: word (default: one word has all the letters, any order), "
                         "run (one word has them together, in order) or combo "
                         "(the combo uses them: none left over)")
-    p.add_argument("--kinds", default="",
-                   help="with game data: show only these kinds, e.g. --kinds tower,mod "
+    p.add_argument("--type", dest="types", metavar="LIST", default="",
+                   help="with game data: show only these types, e.g. --type tower,mod "
                         "(tower, harvester, mod; default all). Multi: every word "
                         "in a combo must be one of them")
     p.add_argument("--group-by", dest="group", default="",
-                   help="single: length (default), kind, first, none; "
+                   help="single: length (default), type, first, none; "
                         "multi: left (default), words, none")
     p.add_argument("--order-by", dest="order", default="",
                    help="FIELD[:asc|:desc][,...]. Numbers sort high first, word "
@@ -1655,7 +1655,7 @@ def main():
     p.add_argument("--goal", default="longest", choices=list(GOALS),
                    help="reroll: longest (default), every (uses every letter, "
                         "with --max-words and --min), budget (best word's budget) "
-                        "or filter (a word matching --has/--where/--kinds/--filter); "
+                        "or filter (a word matching --has/--where/--type/--filter); "
                         "longest and budget count only words matching those too; "
                         "budget and filter need game data")
     p.add_argument("--rerolls", type=int, default=1,
@@ -1743,12 +1743,12 @@ def main():
         sys.exit(f"--group-by/--order-by {sorted(needs_game)[0]} needs the game's data (--game).")
     if args.attrs and not game:
         sys.exit("--attrs needs the game's data (--game).")
-    if args.kinds and not game:
-        sys.exit("--kinds needs the game's data (--game).")
-    kinds = parse_kinds(args.kinds)
-    args.kind_ok = (lambda w: game[w]["kind"] in kinds) if kinds else None
-    if args.kind_ok:
-        words = {w for w in words if args.kind_ok(w)}
+    if args.types and not game:
+        sys.exit("--type needs the game's data (--game).")
+    types = parse_types(args.types)
+    args.type_ok = (lambda w: game[w]["type"] in types) if types else None
+    if args.type_ok:
+        words = {w for w in words if args.type_ok(w)}
     if args.multi and args.out and (arranged or args.attrs):
         sys.exit("--out saves every combo in rank order; it can't be used with "
                  "--group-by, --order-by or --attrs.")
