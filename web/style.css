@@ -275,6 +275,8 @@ body[data-source="game"] .enable-only { display: none; }
 .clause:hover, .clause[aria-expanded="true"] { color: var(--pop-hover); }
 .status-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .6rem 0 .5rem; }
 .status-actions[hidden] { display: none; }
+.rr-types { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; margin: .6rem 0; }
+.rr-types p { margin: 0; }
 
 /* The warning under the status */
 .warn { display: flex; align-items: flex-start; gap: .45rem; flex-basis: 100%; margin: 0; font-size: 15px; }

@@ -882,9 +882,8 @@ function renderSentence(k, d) {
   p.append("Group by ", clause(groupLabel(k, a.group), "group", "Group by"), ", sort by ",
     clause(sortText(k, a.o1, a.d1), "sort1", "Sort by"), ", then by ",
     clause(a.o2 ? sortText(k, a.o2, a.d2) : "nothing", "sort2", "Then by"), ".");
-  if (source === "game" && typesOn.size < types.length) {
-    const names = types.filter((x) => typesOn.has(x)).map((x) => `${x}s`);
-    p.append(" Showing ", clause(names.join(" and "), "types", "Types shown"), ".");
+  if (typesOpt()) {
+    p.append(" Showing ", clause(typesText(), "types", "Types shown"), ".");
   }
   if (d.kind === "multi" && d.capped) {
     if (a.o1 !== "rank") out.prepend(el("p", "help cap-note", "Sorting applies to the combos shown."));
@@ -1013,13 +1012,95 @@ function wordGroup(k, heading, words, total, info) {
   return sec;
 }
 
+// "towers and mods": the types the checklist shows.
+const typesText = (on = [...typesOn]) => types.filter((x) => on.includes(x)).map((x) => `${x}s`).join(" and ");
+
+// The settings that can rule every result out, as this search used them:
+// [{ name, text, clear }]. Cleared ones go back to their defaults.
+function narrowing(k, o) {
+  const list = [];
+  const field = (id, name, text) => list.push({ name, text, clear: () => { $(id).value = $(id).defaultValue; } });
+  if (k !== "lookup") {
+    if (o.min > Number($("min").defaultValue)) field("min", "Min length", `Min length ${o.min}`);
+    if (k === "multi" && o.maxWords < Number($("maxWords").defaultValue)) field("maxWords", "Max words", `Max words ${o.maxWords}`);
+    for (const [id, name] of [["req", "Must contain"], ["prefix", "Starts with"], ["include", "Must include"], ["starts", "First letters"], ["contains", "Contains"]]) {
+      const text = document.querySelector(`#${id}`).closest(k === "multi" ? ".multi-only" : ".single-only") && cleanLetters(o[id]);
+      if (text) field(id, name, `${name} “${text}”`);
+    }
+  }
+  const rows = o.has.length + o.where.length;
+  if (rows) {
+    list.push({ name: rows === 1 ? "filter" : "filters", text: plural(rows, "filter"), clear: () => {
+      savedRows = null;
+      $("filter-rows").textContent = "";
+    } });
+  }
+  if (o.filter) {
+    list.push({ name: "Advanced filter", text: "Advanced filter", clear: () => {
+      savedRows = null;
+      $("expr").value = "";
+      exprOpen = false;
+      showExprError(null);
+    } });
+  }
+  return list;
+}
+
+function clearAction(k, list, primary) {
+  action(`Clear ${list.length === 1 ? list[0].name : "all"}`, primary, () => {
+    for (const x of list) x.clear();
+    syncContains();
+    filtersChanged();
+    run(k);
+    return pending ? "" : "stay"; // not running: an error has the focus
+  });
+}
+
+// Nothing found: name the settings that narrowed the search, with buttons to undo them.
+// Returns true when there were any; hint is for when there were none.
+function explainEmpty(k, base, hint, primary = true) {
+  const list = narrowing(k, views[k].opts);
+  const off = Boolean(typesOpt());
+  const parts = [base];
+  if (list.length) parts.push(`Set: ${list.map((x) => x.text).join(", ")}.`);
+  if (off) parts.push(`Showing ${typesText()} only.`);
+  if (parts.length === 1 && hint) parts.push(hint);
+  setStatus(parts.join(" "));
+  if (off) {
+    action("Show all types", true, () => {
+      typesOn = new Set(types);
+      typesChanged();
+    });
+  }
+  if (list.length) clearAction(k, list, primary && !off);
+  return off || list.length > 0;
+}
+
+// Dictionary found only cursed or blocked words: say so, list the ones Show has on,
+// and offer the rest.
+function lookupEmpty(d) {
+  const held = ["cursed", "blocked"].filter((cat) => d[cat] && d[cat].length);
+  const total = held.reduce((n, cat) => n + d[cat].length, 0);
+  const what = held.map((cat) => `${d[cat].length.toLocaleString()} ${cat}`).join(" and ");
+  const base = `No words match ${d.pattern || "*"}${total ? `, but ${what} ${total === 1 ? "word does" : "words do"}` : ""}.`;
+  const offered = explainEmpty("lookup", base, total ? "" : "Check the pattern.");
+  const hidden = held.filter((cat) => !$(`show-${cat}`).checked);
+  if (hidden.length) {
+    action(`Show ${hidden.join(" and ")} words`, !offered, () => {
+      for (const cat of hidden) $(`show-${cat}`).checked = true;
+      render();
+    });
+  }
+  renderExtras(d, false);
+}
+
 function renderWords(d, k) {
   const n = d.count;
   if (!n) {
     if (k === "lookup") {
-      setStatus(`No words match ${d.pattern || "*"}. Check the pattern, or use fewer filters.`);
+      lookupEmpty(d);
     } else {
-      setStatus(`No words found in ${d.letters.length} letters. Try a lower Min length, a blank tile, or fewer filters.`);
+      explainEmpty(k, `No words found in ${d.letters.length} letters.`, "Try a lower Min length or a blank tile.");
       action("Try Multi word", false, () => switchTo("multi"));
     }
     return;
@@ -1168,36 +1249,38 @@ function renderMulti(d, opts) {
   }
   const missing = [...new Set(cleanLetters(opts.starts))].filter((c) => !d.letters.includes(c));
   if (missing.length) {
-    setStatus(`No combos found: ${missing.join(", ")} isn't in your letters, so no word can start with it. Change First letters.`);
+    setStatus(`No combos found: ${missing.join(", ")} isn't in your letters, so no word can start with it.`);
+    clearAction("multi", narrowing("multi", opts).filter((x) => x.name === "First letters"), true);
     return;
   }
-  setStatus(d.near
+  const typesOff = Boolean(typesOpt());
+  const offered = explainEmpty("multi", d.near
     ? `No combos use all ${n} letters, or leave up to ${d.near} over.`
-    : `No combos use all ${n} letters.`);
+    : `No combos use all ${n} letters.`, "", !d.suggestion);
   if (d.suggestion) {
     const s = d.suggestion;
-    action(`Allow up to ${s.near} left over (${s.capped ? "at least " : ""}${plural(s.count, "combo")})`, true, () => {
+    action(`Allow up to ${s.near} left over (${s.capped ? "at least " : ""}${plural(s.count, "combo")})`, !typesOff, () => {
       $("near").value = String(s.near);
       countChanged();
       run("multi");
     });
   } else {
-    const hint = el("p", "help", "Raise Max words, lower Min length, or use fewer filters.");
+    const hint = el("p", "help", "Raise Max words or lower Min length.");
     out.append(hint);
   }
-  action("Try Single word", !d.suggestion, () => switchTo("single"));
+  action("Try Single word", !d.suggestion && !offered, () => switchTo("single"));
 }
 
 // Cursed, then blocked: the game's words that fit but are left out of the results.
 // Only drawn when the view lists at least one result.
-function renderExtras(d) {
+function renderExtras(d, notes = true) {
   if (source !== "game") return;
   for (const [cat, name] of [["cursed", "Cursed"], ["blocked", "Blocked"]]) {
     const ws = d[cat];
     if (!ws || !ws.length) continue;
     const count = plural(ws.length, "word");
     if (!$(`show-${cat}`).checked) {
-      out.append(el("p", "hidden-note", `${count.replace("word", `${cat} word`)} hidden. Turn on ${name} under Show to list them.`));
+      if (notes) out.append(el("p", "hidden-note", `${count.replace("word", `${cat} word`)} hidden. Turn on ${name} under Show to list them.`));
       continue;
     }
     const sec = el("section", "extra");
@@ -1634,8 +1717,58 @@ function setLabel(x, rackLength) {
   return `Keep ${x.keep ? set(x.keep) : "nothing"}, reroll ${set(x.reroll)}`;
 }
 
+// The types this result was searched with, which may differ from the checklist now.
+function typesNote() {
+  const counted = views.reroll.opts.types;
+  if (!counted) return;
+  const note = el("div", "rr-types");
+  const b = el("button", "secondary", "Count all types");
+  b.type = "button";
+  b.addEventListener("click", () => {
+    typesOn = new Set(types);
+    runReroll();
+    if (pending) focusStatus(); // not running: an error has the focus
+  });
+  note.append(el("p", "", `Counting ${typesText(counted)} only.`), b);
+  out.append(note);
+}
+
+// The odds, trials and time behind a reroll result.
+function estNote(d) {
+  const e = el("p", "est");
+  e.innerHTML = `${INFO_ICON}<span></span>`;
+  e.lastChild.textContent = `${d.oddsLabel}, ${d.trials.toLocaleString()} trials`
+    + (d.ms !== undefined ? `, ${(d.ms / 1000).toFixed(1)} s.` : ".");
+  out.append(e);
+}
+
+// Every option scored zero: there is nothing to rank, so no keep advice.
+function renderRerollNone(d) {
+  const o = views.reroll.opts;
+  const filtered = o.has.length + o.where.length > 0 || Boolean(o.filter);
+  setStatus(d.goal === "every"
+    ? "No advice: no trial used every letter."
+    : `No advice: no ${filtered ? "word matching the filter" : "word"} turned up in this rack or any trial reroll.`);
+  const tips = [];
+  if (filtered) tips.push("change the filter");
+  if (o.pinned.length) tips.push("keep fewer tiles");
+  // More draws can't help when every tile is kept, or when both are at their most.
+  const raise = o.pinned.length === d.rack.length ? [] : ["rerolls", "trials"].filter((id) => o[id] < Number($(id).lastElementChild.value));
+  if (raise.length) tips.push(`raise ${raise.map((id) => (id === "rerolls" ? "Rerolls" : "Trials")).join(" or ")}`);
+  if (!tips.length) tips.push("try a different rack");
+  const tip = tips.length > 1 ? `${tips.slice(0, -1).join(", ")}, or ${tips.at(-1)}` : tips[0];
+  out.append(el("p", "rr-sum", `${tip[0].toUpperCase()}${tip.slice(1)}.`));
+  typesNote();
+  estNote(d);
+}
+
 function renderReroll(d) {
   const { best, now } = d;
+  const none = d.nowTotal === 0 && d.sets.every((x) => x.total === 0);
+  if (none) {
+    renderRerollNone(d);
+    return;
+  }
   setStatus(best.reroll
     ? `Keep ${[...best.keep].join(", ") || "nothing"} · reroll ${[...best.reroll].join(", ")}`
     : "Keep every letter: no reroll beats this rack.");
@@ -1660,6 +1793,7 @@ function renderReroll(d) {
   out.append(el("p", "rr-sum", best.reroll
     ? `${label}: ${val(best)} ${after}, against ${val(now)} keeping all ${d.rack.length}.`
     : `${label}: ${val(now)} keeping all ${d.rack.length}.`));
+  typesNote();
   // Several rerolls: the figure after each one, how the plan stops, and that it is a floor (CLI wording).
   if (n > 1) {
     const notes = el("div", "rr-notes");
@@ -1696,11 +1830,7 @@ function renderReroll(d) {
     b.addEventListener("click", () => { for (const r of t.querySelectorAll("tr[hidden]")) r.hidden = false; b.remove(); focusStatus(); });
     out.append(b);
   }
-  const e = el("p", "est");
-  e.innerHTML = `${INFO_ICON}<span></span>`;
-  e.lastChild.textContent = `${d.oddsLabel}, ${d.trials.toLocaleString()} trials`
-    + (d.ms !== undefined ? `, ${(d.ms / 1000).toFixed(1)} s.` : ".");
-  out.append(e);
+  estNote(d);
   out.append(el("p", "help", "The number under each tile is how much keeping it adds."));
 }
 
