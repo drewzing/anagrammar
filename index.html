@@ -26,7 +26,7 @@
     <div class="cols">
       <div class="zone">
         <div class="field letters-field">
-          <div class="label-row"><label for="letters">Letters</label><button type="button" class="q" aria-expanded="false" aria-controls="letters-help" aria-label="Help: Letters">?</button></div>
+          <div class="label-row"><label for="letters">Letters</label><button type="button" class="q" aria-expanded="false" aria-controls="letters-help" aria-label="Help: Letters">?</button><button type="button" class="menu-btn import" aria-haspopup="dialog" aria-expanded="false">Import</button></div>
           <input id="letters" name="letters" type="text" autocomplete="off" autocapitalize="none"
                  spellcheck="false" inputmode="text" placeholder="e.g. aelrstnodcipmughb" aria-describedby="letters-help">
           <p id="letters-help" class="help" hidden>Type a letter twice to use it twice. Anything that isn't a-z is ignored.</p>
@@ -137,7 +137,7 @@
     <div class="cols">
       <div class="zone">
         <div class="field">
-          <label for="pattern">Word or pattern</label>
+          <div class="label-row"><label for="pattern">Word or pattern</label><button type="button" class="menu-btn import" aria-haspopup="dialog" aria-expanded="false">Import</button></div>
           <input id="pattern" class="mono-input" type="text" autocomplete="off" autocapitalize="none"
                  spellcheck="false" placeholder="e.g. tr* or ?at" aria-describedby="pattern-help">
           <p id="pattern-help" class="help">* is any letters, ? is one letter. Blank lists every word.</p>
@@ -158,7 +158,7 @@
     <div class="cols">
       <div class="zone">
         <div class="field">
-          <label for="rack">Rack</label>
+          <div class="label-row"><label for="rack">Rack</label><button type="button" class="menu-btn import" aria-haspopup="dialog" aria-expanded="false">Import</button></div>
           <input id="rack" class="mono-input" type="text" autocomplete="off" autocapitalize="none"
                  spellcheck="false" placeholder="e.g. aeirqtx" aria-describedby="rack-help">
           <p id="rack-help" class="help">Select a tile to keep it, again to reroll it, again to clear.</p>

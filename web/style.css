@@ -261,6 +261,9 @@ body[data-source="game"] .enable-only { display: none; }
 .menu-btn .n { background: var(--pop); color: var(--chip-text); border-radius: 9px; font-size: 12px; padding: 0 .4rem; line-height: 1.5; }
 .menu-btn .n[hidden] { display: none; }
 .menu-btn[hidden] { display: none; }
+.menu-btn.import { min-height: 32px; margin-left: auto; font-weight: 400; }
+.import-pop p { margin: 0 0 .4rem; font-size: 14px; color: var(--text-3); }
+.import-pop button { display: block; width: 100%; min-height: 40px; margin-bottom: .4rem; text-align: left; overflow-wrap: anywhere; }
 .stale { display: flex; align-items: center; gap: .5rem; margin: 0; font-size: 15px; }
 .stale[hidden] { display: none; }
 .stale button { min-height: 40px; padding: .2rem .8rem; }

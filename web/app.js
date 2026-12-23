@@ -1343,7 +1343,7 @@ addEventListener("scroll", () => {
   const r = popAnchor.getBoundingClientRect();
   // A button outside the pinned header (the column headers on narrow screens) is
   // hidden once it passes under it.
-  const under = rhead.contains(popAnchor) ? 0 : rhead.getBoundingClientRect().bottom;
+  const under = rhead.contains(popAnchor) || popAnchor.closest("form") ? 0 : rhead.getBoundingClientRect().bottom;
   if (r.top < under || r.bottom < 0 || r.top > window.innerHeight) {
     const had = pop.contains(document.activeElement);
     closePop();
@@ -1374,13 +1374,14 @@ function openPop(anchor, build, label) {
   closePop();
   popAnchor = anchor;
   pop.textContent = "";
+  pop.className = "pop";
   pop.setAttribute("role", "dialog");
   pop.setAttribute("aria-label", label);
   build(pop);
   pop.hidden = false;
   anchor.setAttribute("aria-expanded", "true");
   placePop();
-  const first = pop.querySelector("input:checked") || pop.querySelector("input, select, button");
+  const first = pop.querySelector("input:checked") || pop.querySelector("input, select, button:not(:disabled)");
   if (first) first.focus();
 }
 
@@ -1910,6 +1911,34 @@ function focusBox() {
   const box = $(BOX[tab]);
   box.focus();
   box.setSelectionRange(box.value.length, box.value.length);
+}
+
+// Import: copy the letters from another tab's box into this one's.
+function importMenu(box) {
+  box.classList.add("import-pop");
+  box.append(el("p", "", "Import letters from"));
+  for (const t of TABS.filter((x) => x !== tab)) {
+    const letters = cleanLetters($(BOX[t]).value);
+    const b = el("button", "secondary", `${$(`tab-${t}`).textContent}: ${letters || "empty"}`);
+    b.type = "button";
+    b.disabled = !letters;
+    b.addEventListener("click", () => {
+      closePop();
+      clearFieldErrors();
+      const to = $(BOX[tab]);
+      to.value = letters;
+      to.dispatchEvent(new Event("input", { bubbles: true }));
+      focusBox();
+    });
+    box.append(b);
+  }
+  const cancel = el("button", "secondary", "Cancel");
+  cancel.type = "button";
+  cancel.addEventListener("click", () => closePop(true));
+  box.append(cancel);
+}
+for (const b of document.querySelectorAll(".import")) {
+  b.addEventListener("click", () => openPop(b, importMenu, "Import letters"));
 }
 
 // Reset: the active tab goes back to how it first opened. Filters, types and the
