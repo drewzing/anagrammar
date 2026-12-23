@@ -2,6 +2,5 @@ __pycache__/
 .pytest_cache/
 *.pyc
 combos.txt
-.unslop-anything/
 local/
 *.local.*
