@@ -1120,7 +1120,7 @@ function renderWords(d, k) {
   }
 }
 
-// The combo's longest word (ties: higher budget) supplies its type and effect.
+// The combo's longest word (ties: higher budget) supplies its effect.
 function longestOf(ws, info) {
   const b = (w) => (info[w] ? Number(info[w].budget) : -Infinity);
   return ws.slice().sort((x, y) => y.length - x.length || b(y) - b(x))[0];
@@ -1149,11 +1149,12 @@ function comboItem(c, info) {
   }
   const L = longestOf(c.words, info);
   const i = info[L];
+  const kinds = c.words.map((w) => (info[w] ? info[w].type : "")).filter(Boolean); // one per word, in order
   const budget = Math.round(c.words.reduce((s, w) => s + (info[w] ? Number(info[w].budget) : 0), 0) * 10) / 10;
   const d = el("details", "crow");
   const s = el("summary", "row g-combos");
   s.innerHTML = part("w", `${CHEV}<span class="cw">${words}</span>${leftTiles(c.left)}`)
-    + part("type", i ? esc(i.type) : "", "Type")
+    + part("type", esc(kinds.join(", ")), kinds.length > 1 ? "Types" : "Type")
     + part("budget", budget, "Budget", true)
     + part("fx", i ? `${esc(L)}: ${esc(i.effect)}` : "", "Effect");
   d.append(s);
