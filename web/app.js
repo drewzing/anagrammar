@@ -47,11 +47,12 @@ const ORDERS = {
 };
 ORDERS.lookup = ORDERS.single;
 // Arrange settings per kind of search, kept for the session (the engine's defaults).
-const arrangement = {
+const ARRANGE_DEFAULTS = {
   single: { group: "length", o1: "word", d1: false, o2: "", d2: false },
   multi: { group: "left", o1: "rank", d1: false, o2: "", d2: false },
   lookup: { group: "length", o1: "word", d1: false, o2: "", d2: false },
 };
+const arrangement = structuredClone(ARRANGE_DEFAULTS);
 
 function orderText(a) {
   const part = (f, d) => f + (d ? ":desc" : ":asc");
@@ -390,6 +391,18 @@ function syncFilterButtons() {
   $("open-expr").hidden = !box.hidden || Boolean($("filter-rows").children.length);
 }
 
+function clearRows() {
+  savedRows = null;
+  $("filter-rows").textContent = "";
+}
+
+function clearExpr() {
+  savedRows = null;
+  $("expr").value = "";
+  exprOpen = false;
+  showExprError(null);
+}
+
 // After any filter edit: buttons, counts and the "Changed" notice.
 function filtersChanged() {
   $("every-note").hidden = goal() !== "every" || !filterCount();
@@ -617,8 +630,7 @@ function onMessage({ data }) {
       loadedText = source === "game"
         ? `${wordCount.toLocaleString()} words loaded from Towers of Babble, plus ${data.held.toLocaleString()} cursed or blocked. Type your letters to start.`
         : `${wordCount.toLocaleString()} words loaded (ENABLE list). Type your letters to start.`;
-      document.querySelector(`input[name="goal"][value="${source === "game" ? "budget" : "longest"}"]`).checked = true;
-      syncGoal();
+      defaultGoal();
       countChanged();
       syncFilterButtons();
       render();
@@ -1030,18 +1042,10 @@ function narrowing(k, o) {
   }
   const rows = o.has.length + o.where.length;
   if (rows) {
-    list.push({ name: rows === 1 ? "filter" : "filters", text: plural(rows, "filter"), clear: () => {
-      savedRows = null;
-      $("filter-rows").textContent = "";
-    } });
+    list.push({ name: rows === 1 ? "filter" : "filters", text: plural(rows, "filter"), clear: clearRows });
   }
   if (o.filter) {
-    list.push({ name: "Advanced filter", text: "Advanced filter", clear: () => {
-      savedRows = null;
-      $("expr").value = "";
-      exprOpen = false;
-      showExprError(null);
-    } });
+    list.push({ name: "Advanced filter", text: "Advanced filter", clear: clearExpr });
   }
   return list;
 }
@@ -1619,6 +1623,11 @@ function goal() {
   return g ? g.value : "longest";
 }
 
+function defaultGoal() {
+  document.querySelector(`input[name="goal"][value="${source === "game" ? "budget" : "longest"}"]`).checked = true;
+  syncGoal();
+}
+
 // Every goal but Uses every letter counts only words that pass the filter.
 function syncGoal() {
   const home = document.querySelector('.filter-home[data-home="reroll"]');
@@ -1903,6 +1912,48 @@ function focusBox() {
   box.setSelectionRange(box.value.length, box.value.length);
 }
 
+// Reset: the active tab goes back to how it first opened. Filters, types and the
+// Show menu are shared, so they go back to their defaults for the other tabs too.
+function resetTab() {
+  const kinds = tab === "solve" ? ["single", "multi"] : [tab];
+  closePop(); // hands the filters back to the form
+  clearFieldErrors();
+  dropPlace();
+  if (pending && (kinds.includes(pending.kind) || !(pending.arrange || pending.more))) {
+    const k = pending.kind;
+    stopPending();
+    setBusy(false);
+    views[k] = { status: "Stopped." };
+  }
+  for (const k of kinds) {
+    views[k] = null;
+    if (arrangement[k]) Object.assign(arrangement[k], ARRANGE_DEFAULTS[k]);
+  }
+  formOf(tab).reset();
+  clearRows();
+  clearExpr();
+  const typesOff = Boolean(typesOpt());
+  typesOn = new Set(types);
+  if (tab === "solve") {
+    renderTiles();
+    syncContains();
+  }
+  if (tab === "reroll") {
+    pins = new Set();
+    tosses = new Set();
+    renderRack();
+    syncSlowNote();
+    defaultGoal();
+  } else {
+    for (const [id, on] of SHOW) $(id).checked = on;
+  }
+  syncMode();
+  filtersChanged();
+  if (typesOff) typesChanged();
+  else render();
+  focusBox();
+}
+
 const TABS = ["solve", "lookup", "reroll"];
 document.querySelector('[role="tablist"]').addEventListener("click", (e) => {
   const b = e.target.closest('[role="tab"]');
@@ -1923,6 +1974,7 @@ for (const f of document.querySelectorAll('form[role="tabpanel"]')) {
     e.preventDefault();
     run();
   });
+  f.querySelector(".reset").addEventListener("click", resetTab);
   f.querySelector(".stop").addEventListener("click", () => {
     const k = pending ? pending.kind : activeKind();
     stopPending();
@@ -1988,7 +2040,8 @@ wide.addEventListener("change", syncFold);
 syncFold();
 
 // Show settings (kept off-screen; the Show menu toggles them).
-for (const [id, on] of [["show-details", true], ["show-cursed", true], ["show-blocked", false]]) {
+const SHOW = [["show-details", true], ["show-cursed", true], ["show-blocked", false]];
+for (const [id, on] of SHOW) {
   const c = document.createElement("input");
   c.type = "checkbox";
   c.id = id;

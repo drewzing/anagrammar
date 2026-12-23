@@ -467,7 +467,7 @@ details.crow .sub .c-w { padding-left: 1.5rem; }
   .wordmark-tiles span { font-size: 22px; }
   .card { padding: 1rem; }
   .options { grid-template-columns: 1fr 1fr; gap: .75rem; }
-  .find button { flex: 1 1 100%; }
+  .find button { flex: 1 1 40%; }
 }
 
 /* More than 4 rerolls: too many columns below desktop width, so the rows stack sooner, 4 figures to a line. */
