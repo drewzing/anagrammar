@@ -1895,10 +1895,20 @@ function selectTab(t, focus) {
   render();
 }
 
+// The active tab's letter box, with the cursor at the end of its text.
+const BOX = { solve: "letters", lookup: "pattern", reroll: "rack" };
+function focusBox() {
+  const box = $(BOX[tab]);
+  box.focus();
+  box.setSelectionRange(box.value.length, box.value.length);
+}
+
 const TABS = ["solve", "lookup", "reroll"];
 document.querySelector('[role="tablist"]').addEventListener("click", (e) => {
   const b = e.target.closest('[role="tab"]');
-  if (b) selectTab(b.dataset.tab);
+  if (!b) return;
+  selectTab(b.dataset.tab);
+  focusBox();
 });
 document.querySelector('[role="tablist"]').addEventListener("keydown", (e) => {
   const i = TABS.indexOf(tab);
