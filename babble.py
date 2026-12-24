@@ -74,6 +74,37 @@ def read_list(path):
         return {w.strip().lower() for w in f if w.strip()}
 
 
+def read_scales(path):
+    """The stat scales in balance.json, as (tower damage, tower range, harvester
+    range). 1.0 (no change) for a missing file or value."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    out = []
+    for key in ("towerDamageBaselineScale", "towerRangeBaselineScale", "harvesterRangeBonusScale"):
+        v = data.get(key) if isinstance(data, dict) else None
+        out.append(float(v) if isinstance(v, (int, float)) and v > 0 else 1.0)
+    return tuple(out)
+
+
+def scale_unit(unit, defaults, scales):
+    """The unit as the game loads it: towers gain a flat share of the default
+    damage and range, and harvester range above the default is scaled."""
+    damage, tower_range, harvest_range = scales
+    base = defaults.get(unit.get("kind", ""), {})
+    out = dict(unit)
+    if unit.get("kind") == "TOWER":
+        for key, scale in (("damage", damage), ("range", tower_range)):
+            if key in unit and key in base:
+                out[key] = round(unit[key] + base[key] * (scale - 1), 3)
+    elif unit.get("kind") == "HARVESTER":
+        v, low = unit.get("harvestRange"), base.get("harvestRange")
+        if v is not None and low is not None and v > low:
+            out["harvestRange"] = round(low + (v - low) * harvest_range, 3)
+    return out
+
+
 def describe(unit, defaults):
     """A word's game effects as (display line, {attribute: number}).
     The line is e.g. "hp 188, armor 5.9"; the attributes hold every stat,
@@ -133,6 +164,8 @@ def load(path):
     with open(assets / "units.json", encoding="utf-8") as f:
         data = json.load(f)
     defaults = {d["kind"]: d for d in data.get("defaults", [])}
+    scales = read_scales(assets / "balance.json")
+    scaled = {k: scale_unit(d, defaults, scales) for k, d in defaults.items()}
     cursed = read_list(assets / "cursed_words.txt")
     blocked = read_list(assets / "blacklist.txt")
     out = {}
@@ -142,7 +175,7 @@ def load(path):
             continue
         cat = "blocked" if w in blocked else "cursed" if w in cursed else "normal"
         kind = TYPE_NAMES.get(u.get("kind", ""), str(u.get("kind", "")).lower())
-        effect, attrs = describe(u, defaults)
+        effect, attrs = describe(scale_unit(u, defaults, scales), scaled)
         out[w] = {"type": kind, "cat": cat, "budget": fmt(u.get("budget", 0)),
                   "effect": effect, "attrs": attrs}
     return out
