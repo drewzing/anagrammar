@@ -1181,16 +1181,22 @@ class Node:
         self.sub_match = False
 
 
+RARE_FIRST = "jqxzwkvfybhgmpudclotnraise"  # letters by how few words.txt words have them
+
+
 def build_trie(words, min_len, budget_of, match):
-    """Words keyed by their sorted letters; each node keeps the best value in
-    its subtree so the searches can prune."""
+    """(root, order): words keyed by their letters, rarest first (order), so a
+    pool without q skips every q word at once. Each node keeps the best value
+    in its subtree so the searches can prune."""
+    order = [ord(ch) - A for ch in RARE_FIRST]
+    by_rank = {A + c: A + i for i, c in enumerate(order)}
     root = Node(0)
     for w in words:
         if not w.isalpha() or len(w) < min_len:
             continue
         node = root
-        for ch in sorted(w):
-            c = ord(ch) - A
+        for ch in sorted(w.translate(by_rank)):
+            c = order[ord(ch) - A]
             nxt = node.kids.get(c)
             if nxt is None:
                 nxt = node.kids[c] = Node(node.depth + 1)
@@ -1210,10 +1216,10 @@ def build_trie(words, min_len, budget_of, match):
             node.sub_match = node.sub_match or k.sub_match
     sys.setrecursionlimit(max(sys.getrecursionlimit(), 2000))
     fill(root)
-    return root
+    return root, order
 
 
-def make_scorer(root, goal, min_len, max_words):
+def make_scorer(root, order, goal, min_len, max_words):
     """score(cnt, n) -> the goal's value for a rack (cnt: 26 counts, n tiles)."""
     def longest(node, cnt, best):
         if node.end and node.depth > best:
@@ -1247,28 +1253,41 @@ def make_scorer(root, goal, min_len, max_words):
                     return True
         return False
 
-    def split(cnt, n, left, max_len):
-        """Can n tiles be used up by at most `left` words of at most max_len
-        letters? Words are taken longest first, so this word has at least
-        n / left letters and the words after it are no longer than it."""
-        if n == 0:
-            return True
-        if left == 0 or n < min_len or n > left * max_len:
+    def split(cnt, n, left):
+        """Can n tiles be used up by at most `left` words? Some word must use
+        the rarest tile, and in the tree such a word starts with it."""
+        for c in order:
+            if cnt[c]:
+                break
+        if left == 1:
+            return whole(cnt)
+        k = root.kids.get(c)
+        if k is None:
             return False
-        return walk(root, cnt, n, left, max(min_len, -(-n // left)), max_len)
+        cnt[c] -= 1
+        hit = walk(k, cnt, n - 1, left)
+        cnt[c] += 1
+        return hit
 
-    def walk(node, cnt, n, left, need, max_len):
-        d = node.depth
-        if node.end and d >= need:
-            rest = n - d
-            if rest == 0 or (left > 1 and split(cnt, rest, left - 1, d)):
-                return True
-        if d >= max_len:
+    def whole(cnt):
+        """Do all the tiles make one word?"""
+        node = root
+        for c in order:
+            for _ in range(cnt[c]):
+                node = node.kids.get(c)
+                if node is None:
+                    return False
+        return node.end
+
+    def walk(node, cnt, n, left):
+        if node.end and (n == 0 or (n >= min_len and split(cnt, n, left - 1))):
+            return True
+        if n == 0:
             return False
         for c, k in node.kids.items():
-            if cnt[c] and k.sub_depth >= need:
+            if cnt[c]:
                 cnt[c] -= 1
-                hit = walk(k, cnt, n, left, need, max_len)
+                hit = walk(k, cnt, n - 1, left)
                 cnt[c] += 1
                 if hit:
                     return True
@@ -1280,7 +1299,7 @@ def make_scorer(root, goal, min_len, max_words):
         return lambda cnt, n: budget(root, cnt, 0.0)
     if goal == "filter":
         return lambda cnt, n: 1 if matches(root, cnt) else 0
-    return lambda cnt, n: 1 if split(cnt, n, max_words, n) else 0
+    return lambda cnt, n: 1 if max_words > 0 and n >= min_len and split(cnt, n, max_words) else 0
 
 
 def fmt_fixed(x, places):
@@ -1488,8 +1507,8 @@ def reroll_mode(args, words, game, odds, odds_label):
         # The best length or budget among the words that match.
         words = [w for w in words if match(w)]
         match = None
-    root = build_trie(words, args.min, budget_of, match)
-    scorer = make_scorer(root, goal, args.min, args.max_words)
+    root, order = build_trie(words, args.min, budget_of, match)
+    scorer = make_scorer(root, order, goal, args.min, args.max_words)
     drawer = make_drawer(odds)
     vowels = odds["vowels"] if odds and odds["rule"] else [False] * 26
     sets, best, now, tiles = reroll_plan(rack, pins, goal, args.trials, args.seed,
