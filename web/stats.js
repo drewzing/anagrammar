@@ -26,9 +26,27 @@ export function countUrl(name) {
 export const counting = Boolean(SITE) && globalThis.location?.hostname === HOST && !navigator.webdriver
   && !navigator.globalPrivacyControl && navigator.doNotTrack !== "1";
 
+// GoatCounter takes 4 a second, and one search can count more, so they go out spaced.
+const GAP = 300; // ms
+const queue = [];
+let timer = 0;
+
 export function count(name) {
   const url = counting && countUrl(name);
   if (!url) return;
+  queue.push(url);
+  if (!timer) next();
+}
+
+function next() {
+  timer = queue.length ? setTimeout(next, GAP) : 0;
+  if (queue.length) send(queue.shift());
+}
+
+// Leaving the page: send what is waiting.
+if (counting) addEventListener("pagehide", () => { while (queue.length) send(queue.shift()); });
+
+function send(url) {
   // A blocked or failed count changes nothing on the page.
   fetch(url, { mode: "no-cors", credentials: "omit", referrerPolicy: "no-referrer", keepalive: true }).catch(() => {});
 }
