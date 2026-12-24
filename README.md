@@ -193,5 +193,8 @@ node tests/test_engine.mjs
 
 After an intended change to the CLI's output, re-record with `python tests/make_cases.py`. With `ANAGRAMMAR_GAME` set, `tests/test_real_game.py` also checks that your installed copy loads.
 
-## Licence
+## AI Disclosure
+I came up with this project, decided what it does and how it looks and feels, reviewed and tested it as it was built, built this README, and approved every release; Claude wrote most of the code, tests and documentation under my direction, and ran most automated checks.
+
+## License
 MIT, for the code in this repository. See [LICENSE](LICENSE). Game data excluded.
