@@ -1795,6 +1795,22 @@ function syncGoal() {
   home.hidden = g === "every";
   $("rr-req-field").hidden = g === "every";
   $("every-note").hidden = g !== "every" || !filterCount();
+  syncMargins(g);
+}
+
+// Each Trials choice shows its 95% margin of error, before any search. A chance's
+// is exact at its widest (a 50% chance); the other goals' are typical figures,
+// measured over sample pools. All shrink with the square root of the trials.
+function syncMargins(g) {
+  const chance = g === "every" || g === "filter";
+  for (const o of $("trials").options) {
+    const k = Math.sqrt(100 / Number(o.value));
+    const m = chance ? `${Math.round(9.8 * k)} points` : g === "budget" ? `${Math.round(4 * k)}%` : `${Number((0.15 * k).toFixed(2))} letters`;
+    o.textContent = `${o.value} (±${m})`;
+  }
+  $("margin-help").textContent = chance
+    ? "± is the margin of error at its widest: 19 times in 20, the true chance is within that many percentage points."
+    : `± is a typical margin of error: 19 times in 20, the true average is about that close${g === "budget" ? ", as a share of the budget" : ""}. Your letters can make it larger.`;
 }
 
 // Reroll's Must contain letters. Every letter uses the whole rack, so it has none.
