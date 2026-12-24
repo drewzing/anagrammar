@@ -1908,11 +1908,6 @@ function stopPending() {
   }
 }
 
-// Long racks make Uses every letter slow; say so before it is run.
-function syncSlowNote() {
-  $("slow-note").hidden = rackLetters().length < 15;
-}
-
 function progressBar(fraction) {
   const p = el("div", "progress");
   p.setAttribute("role", "progressbar");
@@ -2275,7 +2270,6 @@ function resetTab() {
   }
   if (tab === "reroll") {
     renderRack();
-    syncSlowNote();
     defaultGoal();
   } else {
     for (const [id, on] of SHOW) $(id).checked = on;
@@ -2321,7 +2315,7 @@ $("form-solve").addEventListener("change", (e) => { if (e.target.name === "mode"
 $("form-reroll").addEventListener("change", (e) => { if (e.target.name === "goal") syncGoal(); });
 $("letters").addEventListener("input", renderTiles);
 for (const type of ["input", "change", "click"]) document.querySelector("main").addEventListener(type, () => { if (!pending) syncHeadTools(); });
-$("rack").addEventListener("input", () => { renderRack(); syncSlowNote(); });
+$("rack").addEventListener("input", renderRack);
 $("more").addEventListener("input", countChanged);
 $("more").addEventListener("change", countChanged);
 $("filters").addEventListener("input", (e) => { if (e.target.closest(".filter-row")) filtersChanged(); });
