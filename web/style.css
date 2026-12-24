@@ -346,8 +346,6 @@ textarea.expr-input { resize: none; line-height: 1.5; max-height: 40vh; overflow
 .row .c-w { font-family: var(--mono); font-size: 16px; overflow-wrap: break-word; }
 .row .c-type, .row .c-fx { color: var(--text-3); overflow-wrap: anywhere; }
 .row .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.row.total { font-weight: 600; border-top: 1px solid var(--disabled); border-radius: 0; }
-.row.total .c-w { font-family: inherit; font-size: 15px; }
 .combos li.plain { padding: .3rem .6rem; border-radius: 4px; font-family: var(--mono); font-size: 16px; }
 .cw { font-family: var(--mono); font-size: 16px; word-spacing: .3em; }
 details.crow > summary { list-style: none; cursor: pointer; }
@@ -357,9 +355,17 @@ details.crow > summary .cw { min-width: 0; }
 details.crow > summary .chev { color: var(--pop); flex: none; }
 details.crow[open] > summary .chev { transform: rotate(90deg); }
 details.crow > summary:hover .cw { color: var(--pop-hover); }
-details.crow .sub { margin: .1rem 0 .5rem; }
+/* Open: the combo is a shaded bar and its words hang from a line below it. Each
+   word shows its own type and effect, so the combo's are hidden. */
+details.crow[open] > summary.row { background: var(--surface); }
+details.crow[open] > summary .cw { font-weight: 700; }
+details.crow[open] > summary > .c-type, details.crow[open] > summary > .c-fx { visibility: hidden; font-size: 0; line-height: 0; }
+details.crow[open] > summary > .c-type::before, details.crow[open] > summary > .c-fx::before { visibility: visible; }
+details.crow .sub { position: relative; margin: .1rem 0 .7rem; }
+details.crow .sub::before { content: ""; position: absolute; left: .95rem; top: 0; bottom: 0; width: 2px; background: var(--pop); }
 details.crow .sub .row { padding: .2rem .6rem; }
-details.crow .sub .c-w { padding-left: 1.5rem; }
+details.crow > .sub.rows > .row.g-combos { background: none; }
+details.crow .sub .c-w { padding-left: 2.1rem; }
 .more-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .75rem .6rem; }
 
 /* Menus from the header block */
@@ -474,7 +480,10 @@ details.crow .sub .c-w { padding-left: 1.5rem; }
   .rhead.live .rtitle .status { font-size: 16px; }
   .menu-btn { font-size: 14px; min-height: 36px; padding: .1rem .45rem; }
   .sentence { font-size: 14px; line-height: 1.45; }
-  details.crow .sub { margin-left: .6rem; }
+  details.crow .sub { margin-left: 1.5rem; }
+  details.crow .sub::before { left: -.62rem; }
+  details.crow .sub .c-w { padding-left: 0; }
+  details.crow[open] > summary > .c-type, details.crow[open] > summary > .c-fx { display: none; }
   .tab { padding: .5rem .55rem; font-size: 14px; }
   .verdict { column-gap: .4rem; }
   .vtile { width: max(2.2rem, calc(var(--sc-ch, 5) * 1ch + .3rem)); }

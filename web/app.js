@@ -1268,9 +1268,6 @@ function comboItem(c, info) {
     t.setAttribute("aria-label", `Words in ${words}`);
     t.append(srHeader("multi"));
     t.insertAdjacentHTML("beforeend", c.words.map((w) => wordRow(w, info, "g-combos")).join(""));
-    if (c.words.length > 1) {
-      t.insertAdjacentHTML("beforeend", `<div role="row" class="row g-combos total">${cell("w", "Total")}${cell("type", "")}${cell("budget", budget, true)}${cell("fx", "")}</div>`);
-    }
     d.append(t);
   };
   if (openKeys.get(key)) { d.open = true; fill(); }
