@@ -37,6 +37,15 @@ With game data loaded:
 - `--order-by` takes any attribute, such as `armor`, `slow` or `burn aura`; words without it sort last
 - `--has` and `--where` filter by attribute, `--type` by type
 
+### After a game update
+Restart `serve.py` after the game updates, so it reads the new files.
+
+| Read from your install at every launch | Stored in anagrammar, may need an update |
+|---|---|
+| the word list | display names for stats, such as `attack speed aura` (a new stat still shows, under the data file's name) |
+| cursed and blocked words | type names (tower, harvester, mod) |
+| each word's type, budget, stats and effects | letter odds and reroll costs, if you made a `local/odds.json` (the command line warns when the game's code has changed since) |
+
 ## Command line
 Needs Python 3.8 or later and no packages.
 
