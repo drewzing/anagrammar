@@ -2,7 +2,7 @@
 
 Newest first. "Game data" means a copy on your own computer linked to your *Towers of Babble* files.
 
-## Unreleased
+## [1.6] - 2026-12-24
 
 **Added**
 - Game Mechanics tab: what budget, reroll odds and each stat mean. With game data, the stat text is the game's own.
@@ -107,6 +107,7 @@ Newest first. "Game data" means a copy on your own computer linked to your *Towe
 
 - First release: single words, combos that use every letter, and near misses, on the command line and a web page, with the ENABLE word list.
 
+[1.6]: https://github.com/drewzing/anagrammar/releases/tag/v1.6
 [1.5]: https://github.com/drewzing/anagrammar/releases/tag/v1.5
 [1.4]: https://github.com/drewzing/anagrammar/releases/tag/v1.4
 [1.3]: https://github.com/drewzing/anagrammar/releases/tag/v1.3
