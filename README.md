@@ -28,7 +28,7 @@ The public page and the default command line use ENABLE. A copy on your own comp
 
 To skip `--game` every time, set the `ANAGRAMMAR_GAME` environment variable to the game folder.
 
-anagrammar is read only; Nothing from the game is copied into this repository or sent anywhere. `serve.py` listens on your computer only. The game's word data belongs to Everybody House Games, and Steam's terms allow personal use only.
+anagrammar is read only; nothing from the game is copied into this repository or sent anywhere. `serve.py` listens on your computer only. The game's word data belongs to Everybody House Games, and Steam's terms allow personal use only.
 
 With game data loaded:
 - normal results use the game's words; cursed words and blocked words are left out of them and listed in their own sections at the end
