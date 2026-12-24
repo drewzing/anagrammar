@@ -15,7 +15,6 @@ const CHEV = '<svg class="chev" width="16" height="16" viewBox="0 0 16 16" fill=
 const DOWN = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ARROW = '<svg class="arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13V3M4 7L8 3L12 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const REMOVE = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-const TOSS = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13 8A5 5 0 1 1 11.5 4.5M13 2.5V5.5H10" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const PIN = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8.5L6.5 12L13 4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 let worker = null;
@@ -495,8 +494,9 @@ function homeFilters() {
   if (home && $("filters").parentElement !== home) home.append($("filters"));
   $("filter-help").textContent = {
     multi: "Keep combos where at least one word matches every filter.",
-    reroll: "Count a word only when it matches every filter.",
-  }[activeKind()] || "Keep words that match every filter.";
+    reroll: "",
+  }[activeKind()] ?? "Keep words that match every filter.";
+  $("filter-help").hidden = !$("filter-help").textContent;
   syncExprHelp();
 }
 
@@ -561,7 +561,7 @@ function formKey(k) {
   const rows = [...$("filter-rows").children].map((r) => [...r.querySelectorAll("select, input")].map((c) => c.value))
     .filter((r) => r[1] === "has" || r[2].trim());
   const filter = [rows, $("expr").value.trim()];
-  if (k === "reroll") return JSON.stringify([rackLetters(), [...pins].sort(), [...tosses].sort(), goal(), num("rerolls", 1), num("trials", 200), typesOpt(), rerollReq(), goal() === "every" ? "" : filter]);
+  if (k === "reroll") return JSON.stringify([rackLetters(), goal(), num("rerolls", 1), num("trials", 200), typesOpt(), rerollReq(), goal() === "every" ? "" : filter]);
   const { group, order, types: t, ...o } = readOpts(k);
   if ("letters" in o) o.letters = [...cleanLetters(o.letters)].sort().join("");
   return JSON.stringify([o, filter]);
@@ -641,9 +641,11 @@ function setBusy(on) {
 
 // Pool tiles under the letters field.
 function renderTiles() {
-  const tiles = $("tiles");
+  drawTiles($("tiles"), cleanLetters($("letters").value));
+}
+
+function drawTiles(tiles, letters) {
   tiles.textContent = "";
-  const letters = cleanLetters($("letters").value);
   const counts = {};
   for (const ch of letters) counts[ch] = (counts[ch] || 0) + 1;
   for (const ch of Object.keys(counts).sort()) {
@@ -797,8 +799,7 @@ function usageError({ code, message, pos, reason }, job) {
     return;
   }
   if (k === "reroll") {
-    if (code === "reroll-empty") { fieldError("rack", "Type your rack first."); return; }
-    if (code === "keep") { fieldError("rack", message); return; }
+    if (code === "reroll-empty") { fieldError("rack", "Type some letters first."); return; }
     if (code === "rerolls") { fieldError("rerolls", "Choose 1 to 8 rerolls."); return; }
     if (code === "trials") { fieldError("trials", "Choose 1 or more trials."); return; }
     if (code === "goal-filter") { fieldError("add-filter", "Add a filter for this goal, or pick another goal."); return; }
@@ -1769,40 +1770,13 @@ addEventListener("scroll", hideRemains, { passive: true });
 
 // ---------------------------------------------------------------- Reroll
 
-let pins = new Set(); // rack positions the user always keeps
-let tosses = new Set(); // rack positions the user always rerolls
 
 function rackLetters() {
   return cleanLetters($("rack").value);
 }
 
 function renderRack() {
-  const box = $("rack-tiles");
-  box.textContent = "";
-  const letters = rackLetters();
-  pins = new Set([...pins].filter((i) => i < letters.length));
-  tosses = new Set([...tosses].filter((i) => i < letters.length));
-  // Each select moves a tile on: search decides -> always keep -> always reroll -> search decides.
-  [...letters].forEach((ch, i) => {
-    const state = pins.has(i) ? "keep" : tosses.has(i) ? "toss" : "";
-    const b = el("button", `rbtn ${state}`);
-    b.type = "button";
-    const tile = el("span", "rtile", ch);
-    if (state === "keep") tile.insertAdjacentHTML("beforeend", `<span class="pin">${PIN}</span>`);
-    if (state === "toss") tile.insertAdjacentHTML("beforeend", `<span class="pin">${TOSS}</span>`);
-    b.append(tile, el("span", "rstate", state === "keep" ? "Keep" : state === "toss" ? "Reroll" : ""));
-    b.setAttribute("aria-label", {
-      keep: `${ch}: always keep. Select to always reroll it.`,
-      toss: `${ch}: always reroll. Select to let the search decide.`,
-      "": `${ch}: the search decides. Select to always keep it.`,
-    }[state]);
-    b.addEventListener("click", () => {
-      if (state === "keep") { pins.delete(i); tosses.add(i); } else if (state === "toss") tosses.delete(i); else pins.add(i);
-      renderRack();
-      box.children[i].focus();
-    });
-    box.append(b);
-  });
+  drawTiles($("rack-tiles"), rackLetters());
 }
 
 function goal() {
@@ -1851,7 +1825,7 @@ let keptOnly = null;
 function runReroll() {
   const rack = rackLetters();
   if (!rack) {
-    fieldError("rack", "Type your rack first.");
+    fieldError("rack", "Type some letters first.");
     return;
   }
   // Ask once for the new tiles; a second Search uses the rack as it is.
@@ -1873,9 +1847,8 @@ function runReroll() {
     if (!filters) return;
   }
   stopPending();
-  const byPos = (s) => [...s].sort((a, b) => a - b);
   const opts = {
-    reroll: rack, pinned: byPos(pins), tossed: byPos(tosses), goal: g, rerolls: num("rerolls", 1),
+    reroll: rack, goal: g, rerolls: num("rerolls", 1),
     trials: num("trials", 200), seed: 1, types: typesOpt(), req, ...filters,
   };
   // The engine takes the required letters as one more part of the filter.
@@ -1980,15 +1953,14 @@ function renderRerollNone(d) {
   const filtered = o.has.length + o.where.length > 0 || Boolean(o.filter);
   setStatus(d.goal === "every"
     ? "No advice: no trial used every letter."
-    : `No advice: no ${filtered ? "word matching the filter" : "word"}${o.req ? ` with ${spaced(o.req)}` : ""} turned up in this rack or any trial reroll.`);
+    : `No advice: no ${filtered ? "word matching the filter" : "word"}${o.req ? ` with ${spaced(o.req)}` : ""} turned up in this letter pool or any trial reroll.`);
   const tips = [];
   if (o.req) tips.push("change Must contain");
   if (filtered) tips.push("change the filter");
-  if (o.pinned.length) tips.push("keep fewer tiles");
-  // More draws can't help when every tile is kept, or when both are at their most.
-  const raise = o.pinned.length === d.rack.length ? [] : ["rerolls", "trials"].filter((id) => o[id] < Number($(id).lastElementChild.value));
+  // More draws can't help when both are at their most.
+  const raise = ["rerolls", "trials"].filter((id) => o[id] < Number($(id).lastElementChild.value));
   if (raise.length) tips.push(`raise ${raise.map((id) => (id === "rerolls" ? "Rerolls" : "Trials")).join(" or ")}`);
-  if (!tips.length) tips.push("try a different rack");
+  if (!tips.length) tips.push("try a different letter pool");
   const tip = tips.length > 1 ? `${tips.slice(0, -1).join(", ")}, or ${tips.at(-1)}` : tips[0];
   out.append(el("p", "rr-sum", `${tip[0].toUpperCase()}${tip.slice(1)}.`));
   if (o.req) action("Clear Must contain", true, clearReq);
@@ -2010,10 +1982,10 @@ function renderReroll(d) {
   compareTable(d);
   out.append(el("p", "rr-verdict", best.reroll
     ? `Keep ${[...best.keep].join(", ") || "nothing"} · reroll ${[...best.reroll].join(", ")}`
-    : "Keep every letter: no reroll beats this rack."));
+    : "Keep every letter: no reroll beats this letter pool."));
   if (d.have) {
     const { word, info: i, count } = d.have;
-    const p = el("p", "rr-have", `${{ filter: "Best match", budget: "Highest budget", longest: "Longest word", every: "Every letter" }[d.goal]} ${d.goal === "every" ? "used" : "in this rack"}: `);
+    const p = el("p", "rr-have", `${{ filter: "Best match", budget: "Highest budget", longest: "Longest word", every: "Every letter" }[d.goal]} ${d.goal === "every" ? "used" : "in this letter pool"}: `);
     p.append(el("b", "", word), i ? ` - ${[i.type, `budget ${i.budget}`, i.effect].filter(Boolean).join(" - ")}` : "");
     if (d.goal === "filter") p.append(` (${plural(count, "word")} ${count === 1 ? "matches" : "match"})`);
     out.append(p);
@@ -2026,13 +1998,10 @@ function renderReroll(d) {
     const t = el("div", `vtile ${x.keep ? "keep" : "reroll"}`);
     t.setAttribute("role", "listitem");
     t.innerHTML = `<span class="rtile" aria-hidden="true">${x.letter}</span><span class="lab">${x.keep ? PIN : ""}${x.keep ? "Keep" : "Reroll"}</span><span class="sc">${esc(x.text)}</span>`;
-    t.setAttribute("aria-label", `${x.letter}: ${x.keep ? "keep" : "reroll"}${x.pinned ? " (always kept)" : x.tossed ? " (always rerolled)" : ""}, score ${x.text}`);
-    if (x.pinned) t.classList.add("pinned");
-    if (x.tossed) t.classList.add("tossed");
+    t.setAttribute("aria-label", `${x.letter}: ${x.keep ? "keep" : "reroll"}, score ${x.text}`);
     v.append(t);
   }
   out.append(v);
-  out.append(el("p", "help", "The number under each tile is how much keeping it adds."));
   const label = GOAL_VALUE[d.goal];
   const val = (x) => `${x.text}${d.unit}`;
   const n = d.rerolls || 1;
@@ -2040,9 +2009,14 @@ function renderReroll(d) {
   out.append(el("p", "rr-sum", best.reroll
     ? `${label}: ${val(best)} ${after}, against ${val(now)} keeping all ${d.rack.length}.`
     : `${label}: ${val(now)} keeping all ${d.rack.length}.`));
-  // Several rerolls: the figure after each one, how the plan stops, and that it is a floor (CLI wording).
+  // What the figures mean, folded. Several rerolls: also how the plan stops, and that it is a floor (CLI wording).
+  const notes = el("details", "reads rr-notes");
+  notes.innerHTML = `<summary>${CHEV}About these numbers</summary>`;
+  notes.append(el("p", "", d.unit === "%"
+    ? `Each percentage is the share of the random rerolls tried that ${d.goal === "every" ? "used every letter" : "gave a matching word"}.`
+    : "Each figure is the average over the random rerolls tried, not the best case."));
+  notes.append(el("p", "", "The number under each tile is how much keeping it adds."));
   if (n > 1) {
-    const notes = el("div", "rr-notes");
     if (d.goal === "budget" || d.goal === "longest") {
       notes.append(el("p", "", "Assumes rerolling stops once more rerolls aren't expected to help."));
     }
@@ -2050,8 +2024,8 @@ function renderReroll(d) {
     if (d.cost) {
       notes.append(el("p", "", `Ore cost of ${n} rerolls: ${d.cost.map((c) => `${c.total.toLocaleString()} (${c.label ?? c.name})`).join(", ")}.`));
     }
-    out.append(notes);
   }
+  out.append(notes);
   estNote(d);
 }
 
@@ -2098,7 +2072,7 @@ function compareTable(d) {
     b.addEventListener("click", () => { for (const r of t.querySelectorAll("tr[hidden]")) r.hidden = false; b.remove(); focusStatus(); });
     out.append(b);
   }
-  out.append(el("p", "help", "After a reroll, select its row to leave only the kept tiles in Rack."));
+  out.append(el("p", "help", "After a reroll, select its row to leave only the kept tiles in Letter pool."));
 }
 
 // ---------------------------------------------------------------- tabs, mode, options fold
@@ -2253,8 +2227,6 @@ function resetTab() {
     syncContains();
   }
   if (tab === "reroll") {
-    pins = new Set();
-    tosses = new Set();
     renderRack();
     syncSlowNote();
     defaultGoal();
@@ -2302,7 +2274,7 @@ $("form-solve").addEventListener("change", (e) => { if (e.target.name === "mode"
 $("form-reroll").addEventListener("change", (e) => { if (e.target.name === "goal") syncGoal(); });
 $("letters").addEventListener("input", renderTiles);
 for (const type of ["input", "change", "click"]) document.querySelector("main").addEventListener(type, () => { if (!pending) syncHeadTools(); });
-$("rack").addEventListener("input", () => { pins = new Set(); tosses = new Set(); renderRack(); syncSlowNote(); });
+$("rack").addEventListener("input", () => { renderRack(); syncSlowNote(); });
 $("more").addEventListener("input", countChanged);
 $("more").addEventListener("change", countChanged);
 $("filters").addEventListener("input", (e) => { if (e.target.closest(".filter-row")) filtersChanged(); });

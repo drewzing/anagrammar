@@ -159,12 +159,11 @@
     <div class="cols">
       <div class="zone">
         <div class="field">
-          <div class="label-row"><label for="rack">Rack</label><button type="button" class="menu-btn import" aria-haspopup="dialog" aria-expanded="false">Import</button></div>
+          <div class="label-row"><label for="rack">Letter pool</label><button type="button" class="menu-btn import" aria-haspopup="dialog" aria-expanded="false">Import</button></div>
           <input id="rack" class="mono-input" type="text" autocomplete="off" autocapitalize="none"
-                 spellcheck="false" placeholder="e.g. aeirqtx" aria-describedby="rack-help">
-          <p id="rack-help" class="help">Select a tile to keep it, again to reroll it, again to clear.</p>
+                 spellcheck="false" placeholder="e.g. aeirqtx">
         </div>
-        <div id="rack-tiles" class="rack" role="group" aria-label="Rack tiles"></div>
+        <div id="rack-tiles" class="tiles" aria-hidden="true"></div>
       </div>
       <div class="zone">
         <fieldset class="goal">
@@ -174,12 +173,11 @@
           <label class="choice"><input type="radio" name="goal" value="every"> Every letter</label>
           <label class="choice game-only"><input type="radio" name="goal" value="filter"> Matches filter</label>
         </fieldset>
-        <p id="slow-note" class="help slow-note" hidden>Can take minutes on long racks. Stop works at any time.</p>
+        <p id="slow-note" class="help slow-note" hidden>Reroll can take several minutes with large letter pools.</p>
         <p id="every-note" class="help" hidden>This goal ignores the filter.</p>
         <div id="rr-req-field" class="field trials">
           <label for="rr-req">Must contain</label>
-          <input id="rr-req" type="text" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="e.g. z" aria-describedby="rr-req-help">
-          <p id="rr-req-help" class="help">Count only words with these letters.</p>
+          <input id="rr-req" type="text" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="e.g. z">
         </div>
         <div class="filter-home" data-home="reroll" hidden></div>
         <div class="field trials">
