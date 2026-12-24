@@ -16,7 +16,7 @@ Find words in a pool of letters, or split the whole pool into multi-word combos 
 Requirements: Python 3 + web browser. To tie to *Towers of Babble*'s word list you need the path handy.
 
 The public page and the default command line use ENABLE. A copy on your own computer can read the word list, the cursed and blocked words and each word's type, budget and effects straight from your installed copy of the game:
-1. Download this repository: **Code → Download ZIP** on GitHub and unzip it, or `git clone https://github.com/drewzing/anagrammar`.
+1. Download the [latest release](https://github.com/drewzing/anagrammar/releases/latest): **Source code (zip)** under Assets. Unzip it. Or `git clone https://github.com/drewzing/anagrammar`.
 2. Find the game folder: in Steam, right-click *Towers of Babble* → **Manage** → **Browse local files**. It is usually `<Steam library>\steamapps\common\Towers of Babble`.
 3. In the anagrammar folder, run:
 
