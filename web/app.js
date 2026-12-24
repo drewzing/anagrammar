@@ -274,6 +274,7 @@ const pageReason = (r) => r.replace(/ \(--game\)/g, "").replace(/--multi/g, "Mul
 // The error under the expression box: what is wrong, and a caret under the place.
 function showExprError(bad, focus) {
   const box = $("expr-error"), input = $("expr");
+  fitExpr();
   checkMeaning(bad);
   if (!bad) {
     box.hidden = true;
@@ -285,7 +286,7 @@ function showExprError(bad, focus) {
   const text = input.value;
   const at = Math.max(0, Math.min(bad.pos - 1, text.length));
   const from = Math.max(0, at - 24);
-  const shown = text.slice(from, from + 40);
+  const shown = text.slice(from, from + 40).replace(/\s/g, " "); // one line, so the caret lines up
   box.innerHTML = `<p class="msg">${ERROR_ICON}<span></span></p><pre class="caret" aria-hidden="true"></pre>`;
   box.querySelector("span").textContent = `Position ${bad.pos}: ${pageReason(bad.reason).replace("type, cat, budget", "type, budget")}.`;
   box.querySelector("pre").textContent = `${shown}\n${" ".repeat(at - from)}^`;
@@ -298,6 +299,14 @@ function showExprError(bad, focus) {
     input.focus();
     input.setSelectionRange(at, at);
   }
+}
+
+// The Advanced filter box is as tall as its text.
+function fitExpr() {
+  const box = $("expr");
+  if (!box.offsetWidth) return;
+  box.style.height = "auto";
+  box.style.height = `${box.scrollHeight + box.offsetHeight - box.clientHeight}px`;
 }
 
 // A filter that reads correctly can still do nothing useful, so the worker counts
@@ -1444,7 +1453,7 @@ function openPop(anchor, build, label) {
   pop.hidden = false;
   anchor.setAttribute("aria-expanded", "true");
   placePop();
-  const first = pop.querySelector("input:checked") || pop.querySelector("input, select, button:not(:disabled)");
+  const first = pop.querySelector("input:checked") || pop.querySelector("input, select, textarea, button:not(:disabled)");
   if (first) first.focus();
 }
 
@@ -1455,6 +1464,7 @@ function placePop() {
   const left = Math.max(8, Math.min(r.left, document.documentElement.clientWidth - w - 8));
   pop.style.left = `${left}px`;
   pop.style.top = `${r.bottom + 6}px`;
+  pop.style.maxHeight = `${Math.max(160, window.innerHeight - r.bottom - 14)}px`;
 }
 
 function closePop(returnFocus) {
@@ -2239,15 +2249,24 @@ $("expr").addEventListener("input", () => {
   showExprError(checkExpr());
   filtersChanged();
 });
-// In the results' Filter menu the box is outside the form: Enter searches again.
+// Enter searches, as in the other boxes; in the results' Filter menu it closes that too.
 $("expr").addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && pop.contains($("expr"))) {
-    e.preventDefault();
+  if (e.key !== "Enter" || e.isComposing) return;
+  e.preventDefault();
+  if (pop.contains($("expr"))) {
     closePop();
     run();
     focusStatus();
+  } else {
+    if (!$(`go-${tab}`).disabled) formOf(tab).requestSubmit();
   }
 });
+// Shown, or its width changed: fit it again.
+let exprWidth = 0;
+new ResizeObserver(() => {
+  const w = $("expr").offsetWidth;
+  if (w !== exprWidth) { exprWidth = w; fitExpr(); }
+}).observe($("expr"));
 $("contains").addEventListener("input", syncContains);
 $("contains-mode").addEventListener("change", syncContains);
 function syncContains() {

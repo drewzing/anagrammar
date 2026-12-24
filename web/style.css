@@ -73,7 +73,7 @@ label, legend { font-size: 15px; font-weight: 600; }
 .syntax dt { font-weight: 600; color: var(--text); }
 .syntax dd { margin: 0; overflow-wrap: anywhere; }
 
-input[type="text"], input[type="number"], select {
+input[type="text"], input[type="number"], select, textarea {
   font: inherit;
   color: var(--text);
   background: var(--code-bg);
@@ -82,7 +82,7 @@ input[type="text"], input[type="number"], select {
   padding: .45rem .6rem;
   min-height: 44px;
 }
-input:focus-visible, select:focus-visible { border-color: var(--pop); }
+input:focus-visible, select:focus-visible, textarea:focus-visible { border-color: var(--pop); }
 ::placeholder { color: var(--text-2); opacity: .8; }
 
 #letters {
@@ -210,6 +210,7 @@ body[data-source="game"] .enable-only { display: none; }
 .expr-field[hidden] { display: none; }
 .expr-field { display: flex; flex-direction: column; gap: .3rem; margin-top: .9rem; min-width: 0; }
 .expr-input { width: 100%; min-width: 0; font-family: var(--mono); font-size: 16px; }
+textarea.expr-input { resize: none; line-height: 1.5; max-height: 40vh; overflow-y: auto; overflow-wrap: anywhere; }
 .expr-error[hidden] { display: none; }
 .expr-error .msg { display: flex; align-items: flex-start; gap: .4rem; margin: .1rem 0 0; font-size: 15px; color: var(--text); }
 .expr-error .msg svg { color: var(--error); flex: none; margin-top: .2rem; }
@@ -378,7 +379,7 @@ details.crow .sub .c-w { padding-left: 1.5rem; }
 .remains[hidden] { display: none; }
 .remains p { margin: 0; }
 .remains b { font-family: var(--mono); }
-.pop.wide { width: min(36rem, calc(100vw - 16px)); max-width: none; }
+.pop.wide { overflow-y: auto; width: min(36rem, calc(100vw - 16px)); max-width: none; }
 .pop .pop-list { border: 0; padding: 0; margin: 0 0 .3rem; min-width: 0; }
 .pop .pop-list legend { padding: .2rem 0; color: var(--text-3); font-size: 14px; }
 .pop .pop-list.scroll { max-height: 18rem; overflow-y: auto; }
