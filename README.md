@@ -28,7 +28,7 @@ The public page and the default command line use ENABLE. A copy on your own comp
 
 To skip `--game` every time, set the `ANAGRAMMAR_GAME` environment variable to the game folder.
 
-anagrammar is read only; nothing from the game is copied into this repository or sent anywhere. `serve.py` listens on your computer only. The game's word data belongs to Everybody House Games, and Steam's terms allow personal use only.
+anagrammar is read only; nothing from the game is copied into this repository or sent anywhere. `serve.py` listens on your computer only. When it starts, it asks GitHub whether a newer version is out and says so in its window; add `--no-update-check` to turn that off. The game's word data belongs to Everybody House Games, and Steam's terms allow personal use only.
 
 With game data loaded:
 - normal results use the game's words; cursed words and blocked words are left out of them and listed in their own sections at the end
@@ -44,7 +44,7 @@ Restart `serve.py` after the game updates, so it reads the new files.
 |---|---|
 | the word list | display names for stats, such as `attack speed aura` (a new stat still shows, under the data file's name) |
 | cursed and blocked words | type names (tower, harvester, mod) |
-| each word's type, budget, stats and effects | letter odds and reroll costs, if you made a `local/odds.json` (the command line warns when the game's code has changed since) |
+| each word's type, budget, stats and effects | letter odds and reroll costs, if you made a `local/odds.json` (anagrammar warns when the game's code has changed since) |
 
 ## Command line
 Needs Python 3.8 or later and no packages.

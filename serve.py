@@ -1,7 +1,7 @@
 """
 serve.py - run anagrammar's page locally, with your Towers of Babble word list.
 
-    python serve.py [--game "<game folder>"] [--port 8000]
+    python serve.py [--game "<game folder>"] [--port 8000] [--no-update-check]
 
 Serves this folder on 127.0.0.1 only. With a game folder (or the
 ANAGRAMMAR_GAME environment variable), GET /local/game.txt returns the merged
@@ -10,6 +10,9 @@ that URL is a 404 and the page uses words.txt (ENABLE).
 
 GET /local/odds.json returns local/odds.json (the game's letter odds, kept
 out of the repository) when that file exists, and is a 404 otherwise.
+
+At start it asks GitHub for the latest release and prints a line if that is
+newer than this copy. --no-update-check turns that off.
 """
 
 import argparse
@@ -19,7 +22,10 @@ import http.server
 import json
 import mimetypes
 import os
+import re
 import sys
+import threading
+import urllib.request
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -27,6 +33,37 @@ import babble
 
 ROOT = Path(__file__).resolve().parent
 ODDS = ROOT / "local" / "odds.json"
+VERSION = "1.5"  # set to the new number in the commit each release tags
+RELEASES = "https://github.com/drewzing/anagrammar/releases/latest"
+LATEST_API = "https://api.github.com/repos/drewzing/anagrammar/releases/latest"
+
+
+def update_note(tag, version=VERSION):
+    """The line to print when release tag (such as "v1.6") is newer than version, or ""."""
+    if not isinstance(tag, str) or not re.fullmatch(r"v[0-9]+(\.[0-9]+)*", tag):
+        return ""
+
+    def numbers(text):
+        out = [int(n) for n in text.split(".")]
+        while out and not out[-1]:
+            out.pop()  # 1.5.0 is 1.5
+        return out
+
+    if numbers(tag[1:]) <= numbers(version):
+        return ""
+    return f"A newer version is out: {tag} (this copy is v{version}). Download: {RELEASES}"
+
+
+def check_for_update():
+    """Print a line if GitHub has a newer release. Says nothing if it can't tell."""
+    try:
+        request = urllib.request.Request(LATEST_API, headers={"User-Agent": "anagrammar"})
+        with urllib.request.urlopen(request, timeout=5) as reply:
+            note = update_note(json.load(reply).get("tag_name"))
+    except (OSError, ValueError, AttributeError):
+        return
+    if note:
+        print(note, flush=True)
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -111,6 +148,8 @@ def main():
     p.add_argument("--game", default=os.environ.get("ANAGRAMMAR_GAME", ""),
                    help="the game's install folder (or set ANAGRAMMAR_GAME)")
     p.add_argument("--port", type=int, default=8000)
+    p.add_argument("--no-update-check", action="store_true",
+                   help="don't ask GitHub whether a newer version is out")
     args = p.parse_args()
 
     note = "No game folder given: the page uses words.txt (ENABLE)"
@@ -143,6 +182,8 @@ def main():
                 print("  The game has updated since local/odds.json was made, "
                       "so its odds may be out of date.")
     print("Leave this window open while you use the page. Press Ctrl+C to stop.", flush=True)
+    if not args.no_update_check:
+        threading.Thread(target=check_for_update, daemon=True).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
