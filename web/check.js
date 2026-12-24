@@ -78,7 +78,8 @@ export function checkFilter(text, words, game, names, multi) {
     if (e.op === "all") { e.bits = null; return; }
     if (e.op === "leaf") {
       const test = compileFilter(e.text, game, names, multi);
-      e.bits = Uint8Array.from(words, (w) => (test(w, [w], "") ? 1 : 0));
+      e.bits = new Uint8Array(n);
+      for (let w = 0; w < n; w++) if (test(words[w], [words[w]], "")) e.bits[w] = 1;
       return;
     }
     e.bits = e.kids.every((k) => k.bits) ? combine(e, e.kids.map((k) => k.bits)) : null;
@@ -93,7 +94,12 @@ export function checkFilter(text, words, game, names, multi) {
     }
     return out;
   }
-  const count = (e) => (e.bits ? e.bits.reduce((s, b) => s + b, 0) : null);
+  const count = (e) => {
+    if (!e.bits) return null;
+    let s = 0;
+    for (let w = 0; w < n; w++) s += e.bits[w];
+    return s;
+  };
 
   const outline = [];
   (function read(e, depth) {

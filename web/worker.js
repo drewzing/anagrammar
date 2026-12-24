@@ -93,10 +93,7 @@ function wordList(kind, r, limit) {
     room -= ws.length;
     groups.push({ key: g.key, heading: g.heading, words: ws, total: g.words.length });
   }
-  const info = {};
-  for (const list of [groups.flatMap((g) => g.words), r.cursed, r.blocked]) {
-    for (const w of list) if (r.info[w]) info[w] = r.info[w];
-  }
+  const info = r.infoOf([groups.flatMap((g) => g.words), r.cursed, r.blocked]);
   return {
     type: "result", kind, count: r.count, shown: Math.min(r.count, limit),
     letters: r.letters, pattern: r.pattern, groups, cursed: r.cursed, blocked: r.blocked, info,
@@ -214,7 +211,7 @@ function bestLeft({ letters, blanks, types }) {
     order: game ? "budget:desc,length:desc" : "length:desc,sc:desc",
   });
   const word = r.hits[0];
-  return word ? { word, info: r.info[word] || null } : null;
+  return word ? { word, info: r.infoOf([[word]])[word] || null } : null;
 }
 
 // The words the Types checklist shows.
@@ -235,7 +232,7 @@ function already(o) {
     order: !game ? "length:desc,sc:desc" : byLength ? "length:desc,budget:desc" : "budget:desc,length:desc",
   });
   const word = r.hits[0];
-  return word ? { word, info: r.info[word] || null, count: r.count } : null;
+  return word ? { word, info: r.infoOf([[word]])[word] || null, count: r.count } : null;
 }
 
 onmessage = async ({ data }) => {

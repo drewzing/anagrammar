@@ -771,6 +771,8 @@ function onMessage({ data }) {
     setView(k, `The search failed: ${data.message}`, true);
     return;
   }
+  // Without a prototype, so info["constructor"] is only ever a word's details.
+  if (data.info) data.info = Object.assign(Object.create(null), data.info);
   const prev = views[k];
   views[k] = job.arrange || job.more
     ? { ...prev, data, key: job.key, limit: job.limit || prev.limit }

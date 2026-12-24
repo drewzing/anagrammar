@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import {
   parseWords, parseGame, checkArrange, singleWords, formatSingle, multiSearch,
   multiTop, formatMulti, multiAll, formatWrote, lookup, formatLookup, UsageError,
-  reroll, formatReroll, parseOdds,
+  reroll, formatReroll, parseOdds, containsAll,
 } from "../web/engine.js";
 import { checkFilter } from "../web/check.js";
 import { count, countUrl, counting } from "../web/stats.js";
@@ -188,5 +188,41 @@ function check(name, ok) {
   const q = new URL(countUrl("search: reroll")).searchParams;
   check("usage counts: only the name is sent", [...q.keys()].join() === "p,e,rnd" && q.get("p") === "anagrammar: search: reroll" && q.get("e") === "true");
 }
+{
+  check("containsAll", containsAll("letter", "tte") && !containsAll("letter", "ttt") && containsAll("cat", "")
+    && !containsAll("cat", "s") && !containsAll("", "a"));
+}
+// The page's worker, with its messages going through a real copy as in a browser.
+// "constructor" is a name every object has, so it must not be taken for word details.
+const web = { fetch: globalThis.fetch };
+for (const local of [true, false]) {
+  const lines = ["constructor\ttower\tnormal\t42.5\tHolds.\tarmor=1", "court\tmod\tnormal\t9\t\t", "cons\tmod\tcursed\t3\tBad.\tstun=2"];
+  const said = [];
+  globalThis.self = { location: { hostname: local ? "localhost" : "example.org" } };
+  globalThis.onmessage = null;
+  globalThis.postMessage = (m) => said.push(structuredClone(m));
+  globalThis.fetch = async (u) => (String(u).endsWith("game.txt")
+    ? new Response(lines.join("\n")) : new Response("constructor\ncourt\ncons\n"));
+  await import(`../web/worker.js?${local}`);
+  const ask = async (m) => { said.length = 0; await globalThis.onmessage({ data: { id: 1, ...m } }); return said.at(-1); };
+  const name = (x) => `worker, ${local ? "game" : "plain"} list: ${x}`;
+  const right = (i) => (local ? i?.budget === "42.5" && i.attrs.armor === 1 : !i);
+  const letters = "constructor";
+  const own = (r) => (r.info && Object.hasOwn(r.info, letters) ? r.info[letters] : null);
+  const all = await ask({ type: "search", kind: "lookup", opts: { lookup: "" } });
+  check(name("every word"), all.type === "result" && all.count === (local ? 2 : 3) && right(own(all)));
+  check(name("cursed words have details"), !local || all.info?.cons.attrs.stun === 2);
+  const sorted = await ask({ type: "arrange", kind: "lookup", group: "none", order: "length:asc" });
+  check(name("sort again"), sorted.type === "result" && sorted.count === all.count && right(own(sorted)));
+  const one = await ask({ type: "more", kind: "lookup", limit: 1 });
+  check(name("details only for what is shown"), one.shown === 1 && one.count === all.count && !Object.hasOwn(one.info || {}, letters));
+  const solve = await ask({ type: "search", kind: "single", opts: { letters } });
+  check(name("Solve"), solve.type === "result" && right(own(solve)));
+  const left = await ask({ type: "remains", key: "k", letters, blanks: 0 });
+  check(name("best word from what's left"), left.best?.word === letters && right(left.best.info));
+  const rr = await ask({ type: "reroll", opts: { reroll: letters, goal: "longest", trials: 5, seed: 1 } });
+  check(name("Reroll, keep every letter"), rr.have?.word === letters && right(rr.have.info));
+}
+globalThis.fetch = web.fetch;
 console.log(`\n${cases.length + checks.length - fail}/${cases.length + checks.length} cases and checks pass`);
 process.exit(fail ? 1 : 0);

@@ -237,10 +237,16 @@ export function checkArrange(opts) {
   return { group, order, arranged, orders };
 }
 
-// Every attribute name any game word has.
+// Every attribute name any game word has. Collected once per game: don't change the Set.
+const nameSets = new WeakMap(); // game -> names
 export function attrNames(game) {
-  const names = new Set();
-  if (game) for (const info of game.values()) for (const n of info.attrs.keys()) names.add(n);
+  let names = game && nameSets.get(game);
+  if (names) return names;
+  names = new Set();
+  if (game) {
+    for (const info of game.values()) for (const n of info.attrs.keys()) names.add(n);
+    nameSets.set(game, names);
+  }
   return names;
 }
 
@@ -435,16 +441,17 @@ export function globMatch(pattern, text) {
   return pi === pattern.length;
 }
 
-function charCounts(s) {
-  const m = new Map();
-  for (const c of s) m.set(c, (m.get(c) || 0) + 1);
-  return m;
-}
-
 // Does text hold every character of letters, counting repeats, in any order?
 export function containsAll(text, letters) {
-  const have = charCounts(text);
-  for (const [c, k] of charCounts(letters)) if ((have.get(c) || 0) < k) return false;
+  for (let i = 0; i < letters.length; i++) {
+    // The nth of a letter in letters needs an nth one in text.
+    let at = -1;
+    for (let j = 0; j <= i; j++) {
+      if (letters[j] !== letters[i]) continue;
+      at = text.indexOf(letters[i], at + 1);
+      if (at === -1) return false;
+    }
+  }
   return true;
 }
 
@@ -621,7 +628,7 @@ class FilterParser {
   parseCompare() {
     const ft = this.take();
     const fname = ft.value;
-    const [typ, get] = this.field(ft);
+    let [typ, get] = this.field(ft);
     const op = this.peek();
     let want, test;
     if (op.type === "op") {
@@ -637,6 +644,8 @@ class FilterParser {
       if (typ === "num") throw new FilterError(op.pos, `${word} needs a text field, and ${fname} is a number`);
       want = this.value("text", fname, ` after ${word}`);
       test = op.value === "like" ? (a, b) => globMatch(b, a) : containsAll;
+      // The order of the letters doesn't matter here, so they needn't be sorted.
+      if (op.value === "contains" && fname === "letters") get = this.inside === "combo" ? (w, ws) => ws.join("") : (w) => w;
     } else if (op.type === "kw" && op.value === "in") {
       this.take();
       this.expect("(");
@@ -759,7 +768,7 @@ function extras(game, fits) {
 // Plain per-word details for the page:
 // { word: { type, cat, budget (text), effect, attrs: { name: number }, sc } }.
 function infoFor(game, wordLists) {
-  const info = {};
+  const info = Object.create(null); // so "constructor" is only ever a word
   if (!game) return info;
   for (const ws of wordLists) {
     for (const w of ws) {
@@ -821,7 +830,7 @@ function listWords(words, p, fits) {
   return {
     hits: groups.flatMap((g) => g.words), count: hits.length, groups,
     cursed: ex.cursed, blocked: ex.blocked,
-    info: infoFor(game, [hits, ex.cursed, ex.blocked]),
+    infoOf: (lists) => infoFor(game, lists),
     attrs: p.attrs, group: p.group, order: p.order, game, types: p.types,
   };
 }
@@ -829,7 +838,7 @@ function listWords(words, p, fits) {
 // Single-word mode. Returns {
 //   letters, hits (every word, in display order), count,
 //   groups: [{ key, heading (e.g. "6 letters"; null when --group-by none), words }],
-//   cursed, blocked (game words that fit, longest first), info (per word, see infoFor),
+//   cursed, blocked (game words that fit, longest first), infoOf(word lists) (their details, see infoFor),
 //   attrs, group, order, game, types (Set, or null for all),
 //   ignored (required letters the pool lacks, a-z, e.g. "qz"), warning (sentence or null) }.
 export function singleWords(words, opts) {
@@ -839,11 +848,13 @@ export function singleWords(words, opts) {
   const { letters, pool, must, ignored, warning } = resolveInput(o);
   const maxLen = letters.length + o.blanks;
   const prefix = cleanLetters(o.prefix);
+  const c = new Int32Array(26); // one word's letters, reused for each word
 
   function fits(w) {
     if (w.length < o.min || w.length > maxLen) return false;
     if (!w.startsWith(prefix)) return false;
-    const c = counts(w);
+    c.fill(0);
+    for (let i = 0; i < w.length; i++) c[w.charCodeAt(i) - A]++;
     let short = 0;
     for (let i = 0; i < 26; i++) {
       if (c[i] < must[i]) return false;
