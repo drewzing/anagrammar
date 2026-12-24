@@ -11,7 +11,7 @@ import { checkFilter } from "../web/check.js";
 import { count, countUrl, counting } from "../web/stats.js";
 
 const root = new URL("../", import.meta.url);
-const words = parseWords(readFileSync(new URL("words.txt", root), "utf8"));
+const words = parseWords(readFileSync(new URL("enable-words.txt", root), "utf8"));
 const cases = JSON.parse(readFileSync(new URL("tests/cases.json", root), "utf8"));
 
 // Just enough of anagrammar.py's argparse setup to read the recorded args.
@@ -187,6 +187,10 @@ function check(name, ok) {
   check("usage counts: only listed names", ["search: aeirtsn", "aeirtsn", "", null].every((x) => countUrl(x) === null));
   const q = new URL(countUrl("search: reroll")).searchParams;
   check("usage counts: only the name is sent", [...q.keys()].join() === "p,e,rnd" && q.get("p") === "anagrammar: search: reroll" && q.get("e") === "true");
+}
+{
+  check("word list: comment lines are skipped", parseWords("# A note\ncat\n#dog\nowl").join() === "cat,owl"
+    && words.filter((w) => w).length === 172823);
 }
 {
   check("containsAll", containsAll("letter", "tte") && !containsAll("letter", "ttt") && containsAll("cat", "")

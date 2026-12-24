@@ -54,8 +54,9 @@ Towers of Babble data, read from your own install (see README; nothing is copied
   (firerate buff aura) still work, as do the types action and quality (now mod).
   Set ANAGRAMMAR_GAME to the game folder to skip --game.
 
-Word list: any plain text file with one word per line.
-Default: words.txt next to this script. Good free lists on GitHub:
+Word list: any plain text file with one word per line; lines that
+start with # are skipped. Default: enable-words.txt next to this script.
+Good free lists on GitHub:
   - dwyl/english-words  -> words_alpha.txt (~370k words, includes obscure ones)
   - ENABLE / enable1.txt (~173k words, common word-game list)
 """
@@ -657,7 +658,7 @@ def load_words(path):
             return {w for w in words if w and letters_only(w) == w}
     except FileNotFoundError:
         sys.exit(f"Word list not found: {path}\n"
-                 "Download one (see top of this script) and save it as words.txt.")
+                 "Download one (see top of this script) and save it as enable-words.txt.")
 
 
 def list_words(args, hits, game, fits, summary):
@@ -1181,7 +1182,7 @@ class Node:
         self.sub_match = False
 
 
-RARE_FIRST = "jqxzwkvfybhgmpudclotnraise"  # letters by how few words.txt words have them
+RARE_FIRST = "jqxzwkvfybhgmpudclotnraise"  # letters by how few ENABLE words have them
 
 
 def build_trie(words, min_len, budget_of, match):
@@ -1610,7 +1611,7 @@ def main():
                    help="letters every result must contain, e.g. --req q or --req qz; "
                         "letters you don't have are ignored, with a warning")
     p.add_argument("--words", default="",
-                   help="word list file, one word per line (default: words.txt)")
+                   help="word list file, one word per line (default: enable-words.txt)")
     p.add_argument("--game", default="",
                    help="read the word list from your Towers of Babble install "
                         "folder (default: the ANAGRAMMAR_GAME environment variable)")
@@ -1745,7 +1746,7 @@ def main():
             sys.exit(f"Couldn't read the game's word list: {e}")
         words = {w for w, info in game.items() if info["cat"] == "normal"}
     else:
-        words = load_words(args.words or str(Path(__file__).with_name("words.txt")))
+        words = load_words(args.words or str(Path(__file__).with_name("enable-words.txt")))
 
     attr_names = {n for info in game.values() for n in info["attrs"]}
     args.order = [(canonical(f, attr_names), desc) for f, desc in args.order]

@@ -23,7 +23,7 @@ async function fetchText(path) {
 }
 
 // On a local server with a game folder, /local/game.txt has the game's words.
-// Anything else (404, error, any other host) falls back to words.txt.
+// Anything else (404, error, any other host) falls back to enable-words.txt.
 async function loadLocal() {
   if (!LOCAL) return null;
   try {
@@ -53,7 +53,7 @@ const ready = (async () => {
     });
     return;
   }
-  words = parseWords(await fetchText("../words.txt")).filter((w) => w);
+  words = parseWords(await fetchText("../enable-words.txt")).filter((w) => w);
   postMessage({ type: "ready", count: words.length, source: "enable", attrs: [], types: [] });
 })().catch((e) => postMessage({ type: "load-failed", message: String(e.message || e) }));
 

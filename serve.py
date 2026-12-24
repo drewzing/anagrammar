@@ -6,7 +6,7 @@ serve.py - run anagrammar's page locally, with your Towers of Babble word list.
 Serves this folder on 127.0.0.1 only. With a game folder (or the
 ANAGRAMMAR_GAME environment variable), GET /local/game.txt returns the merged
 word list, built in memory at start and never written to disk. Without one,
-that URL is a 404 and the page uses words.txt (ENABLE).
+that URL is a 404 and the page uses enable-words.txt.
 
 GET /local/mechanics.json returns the game's explanations of its stats, also
 read at start. It is [] without a game folder.
@@ -156,7 +156,7 @@ def main():
                    help="don't ask GitHub whether a newer version is out")
     args = p.parse_args()
 
-    note = "No game folder given: the page uses words.txt (ENABLE)"
+    note = "No game folder given: the page uses the ENABLE word list"
     if args.game:
         try:
             entries = babble.load(args.game)

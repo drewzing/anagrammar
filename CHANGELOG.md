@@ -14,6 +14,7 @@ Newest first. "Game data" means a copy on your own computer linked to your *Towe
 **Changed**
 - Reroll compares "Current longest word" (or highest budget) with the figure after rerolling.
 - Reroll no longer estimates how long a search takes.
+- `words.txt` is now `enable-words.txt` and credits its authors at the top. Lines that start with `#` are skipped in any word list.
 
 **Fixed**
 - Tower damage, tower range and harvester range include the adjustment the game makes when it loads them. Filters on them may match different words.

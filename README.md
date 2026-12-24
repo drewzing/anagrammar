@@ -181,7 +181,7 @@ Each letter maps to a prime, and a word's signature is the product of its letter
 `web/engine.js` is a port of the same search (BigInt signatures, since a long pool overflows a JavaScript number).
 
 ## Word list
-`words.txt` is the ENABLE word list (172,823 words), which is in the public domain. Words the game accepts may be missing from it, and the other way round: the game's own list has about 27,000 words ENABLE lacks, such as `qi` and `za`. Use the game's list with `--game` (see above), swap in any list with `--words`, or replace `words.txt` to change the web version too.
+`enable-words.txt` is the ENABLE word list (172,823 words), compiled by Mendel Cooper, Alan Beale and others, who released it into the public domain. Words the game accepts may be missing from it, and the other way round: the game's own list has about 27,000 words ENABLE lacks, such as `qi` and `za`. Use the game's list with `--game` (see above), swap in any list with `--words`, or replace `enable-words.txt` to change the web version too.
 
 ## Tests
 `tests/cases.json` holds the CLI's output for 279 cases. Both versions must reproduce it byte for byte. The game cases use `tests/fixtures/fake_game`, a made-up folder in the game's file layout; it holds no data from the game.

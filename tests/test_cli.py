@@ -30,7 +30,7 @@ def test_game_from_environment():
                              capture_output=True, text=True, encoding="utf-8")
     via_flag = run(["listenpot", "--game", GAME])
     assert via_env.stdout == via_flag["stdout"]
-    plain = subprocess.run([sys.executable, str(CLI), "listenpot", "--words", "words.txt"],
+    plain = subprocess.run([sys.executable, str(CLI), "listenpot", "--words", "enable-words.txt"],
                            cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8")
     assert plain.stdout == run(["listenpot"])["stdout"]
 
@@ -57,3 +57,10 @@ def test_old_names_are_aliases():
             run(["listenpot", *G, "--where", "type=mod"])["stdout"]
         assert run(["listenpot", *G, "--type", old])["stdout"] == \
             run(["listenpot", *G, "--type", "mod"])["stdout"]
+
+
+def test_word_list_comments_are_skipped(tmp_path):
+    from anagrammar import load_words
+    path = tmp_path / "list.txt"
+    path.write_text("# A note\ncat\n#dog\nowl\n", encoding="utf-8")
+    assert load_words(path) == {"cat", "owl"}

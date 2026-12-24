@@ -386,7 +386,7 @@ CASES = [
     ("err where text op", ["listenpot", *G, "--where", "type>tower"]),
     ("err where number", ["listenpot", *G, "--where", "armor>lots"]),
     ("err out arrange", ["listenpot", "--multi", "--out", "OUT", "--order-by", "sc"]),
-    ("err words and game", ["listenpot", "--words", "words.txt", *G]),
+    ("err words and game", ["listenpot", "--words", "enable-words.txt", *G]),
     ("err game missing", ["listenpot", "--game", "tests/fixtures/no_such_game"]),
     ("err types unknown", ["listenpot", *G, "--type", "tower,wall"]),
     ("err types no game", ["listenpot", "--type", "tower"]),

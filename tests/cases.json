@@ -4074,7 +4074,7 @@
   "args": [
    "listenpot",
    "--words",
-   "words.txt",
+   "enable-words.txt",
    "--game",
    "tests/fixtures/fake_game"
   ],

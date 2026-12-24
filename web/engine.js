@@ -82,10 +82,10 @@ export function canonical(name, names) {
   return name;
 }
 
-// Parse a word list (one word per line) the way load_words does.
+// Parse a word list (one word per line) the way load_words does. Lines that start with # are comments.
 export function parseWords(text) {
   const set = new Set();
-  for (const line of text.split("\n")) set.add(line.trim().toLowerCase());
+  for (const line of text.split("\n")) if (!line.startsWith("#")) set.add(line.trim().toLowerCase());
   return [...set];
 }
 

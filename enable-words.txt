@@ -1,3 +1,6 @@
+# ENABLE word list (Enhanced North American Benchmark Lexicon): 172,823 words.
+# Compiled by Mendel Cooper, Alan Beale and others, who released it into the public domain.
+# Lines that start with # are skipped.
 aa
 aah
 aahed
