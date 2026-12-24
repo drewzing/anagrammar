@@ -2,7 +2,7 @@
 // can be sent, so letters, words and filter text never leave the page. A copy on
 // any other address, such as serve.py's, sends nothing. No cookies.
 
-const SITE = ""; // the GoatCounter site name; empty sends nothing
+const SITE = "drewzing"; // the GoatCounter site name; empty sends nothing
 const HOST = "drewzing.github.io";
 const ENDPOINT = `https://${SITE}.goatcounter.com/count`;
 
