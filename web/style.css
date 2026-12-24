@@ -213,6 +213,21 @@ body[data-source="game"] .enable-only { display: none; }
 .expr-error[hidden] { display: none; }
 .expr-error .msg { display: flex; align-items: flex-start; gap: .4rem; margin: .1rem 0 0; font-size: 15px; color: var(--text); }
 .expr-error .msg svg { color: var(--error); flex: none; margin-top: .2rem; }
+.expr-check { font-size: 15px; color: var(--text-3); }
+.expr-check[hidden] { display: none; }
+.expr-check p { margin: .1rem 0 .3rem; overflow-wrap: anywhere; }
+.expr-check .msg { display: flex; align-items: flex-start; gap: .4rem; color: var(--text); }
+.expr-check .msg span { min-width: 0; }
+.expr-check .msg svg { color: var(--pop); flex: none; margin-top: .2rem; }
+.reads summary { display: flex; align-items: center; gap: .3rem; min-height: 36px; cursor: pointer; list-style: none; }
+.reads summary::-webkit-details-marker { display: none; }
+.reads summary svg { color: var(--pop); }
+.reads[open] summary svg { transform: rotate(90deg); }
+.reads ul { list-style: none; margin: 0 0 .3rem; padding: 0; }
+.reads li { display: flex; justify-content: space-between; gap: .8rem; padding: .1rem 0 .1rem calc(var(--depth) * 1rem); }
+.reads li > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.reads .cond { font-family: var(--mono); font-size: 14px; color: var(--text); }
+.reads .n { font-variant-numeric: tabular-nums; }
 .expr-error .caret { font-family: var(--mono); font-size: 16px; margin: .2rem 0 0; padding: .3rem .5rem; background: var(--code-bg); border-radius: 4px; overflow-x: auto; white-space: pre; color: var(--text); }
 
 /* ---------- Tabs and the card (layout A on narrow screens, C on wide) ---------- */
@@ -407,6 +422,8 @@ details.crow .sub .c-w { padding-left: 1.5rem; }
 .compare thead th { color: var(--text-3); font-size: 14px; border-bottom: 1px solid var(--disabled); }
 .compare tr.best th { color: var(--text); }
 .compare .tag { font-size: 12px; font-weight: 600; background: var(--pop); color: var(--chip-text); border-radius: 9px; padding: 0 .45rem; margin-left: .3rem; }
+.rr-have { margin: 0 0 .8rem; overflow-wrap: anywhere; }
+.rr-have b { font-family: var(--mono); }
 .rr-sum { margin: 0 0 .5rem; }
 .rr-notes { margin: 0 0 .75rem; font-size: 15px; color: var(--text-2); }
 .rr-notes p { margin: 0 0 .25rem; }

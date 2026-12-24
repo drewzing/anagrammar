@@ -274,6 +274,7 @@ const pageReason = (r) => r.replace(/ \(--game\)/g, "").replace(/--multi/g, "Mul
 // The error under the expression box: what is wrong, and a caret under the place.
 function showExprError(bad, focus) {
   const box = $("expr-error"), input = $("expr");
+  checkMeaning(bad);
   if (!bad) {
     box.hidden = true;
     box.textContent = "";
@@ -297,6 +298,54 @@ function showExprError(bad, focus) {
     input.focus();
     input.setSelectionRange(at, at);
   }
+}
+
+// A filter that reads correctly can still do nothing useful, so the worker counts
+// what each part matches. Asked once typing pauses; the answer shows under the box.
+let meaning = ""; // the check on screen or asked for
+let meaningTimer = null;
+let readsOpen = false;
+function checkMeaning(bad) {
+  const text = $("expr").value.trim();
+  const multi = activeKind() === "multi";
+  const key = bad || !text || !wordCount ? "" : JSON.stringify([text, multi, typesOpt()]);
+  if (key === meaning) return;
+  meaning = key;
+  clearTimeout(meaningTimer);
+  $("expr-check").hidden = true;
+  $("expr-check").textContent = "";
+  if (key) meaningTimer = setTimeout(() => worker.postMessage({ type: "check", key, text, multi, types: typesOpt() }), 400);
+}
+
+function showMeaning(r) {
+  const box = $("expr-check");
+  const all = r.total.toLocaleString();
+  box.append(el("p", "", r.count === null
+    ? "Tests whole combos, so there is no word count."
+    : `Matches ${r.count.toLocaleString()} of ${all} words.`));
+  for (const text of r.notes) {
+    const p = el("p", "msg");
+    p.innerHTML = `${WARN_ICON}<span></span>`;
+    p.lastChild.textContent = text;
+    box.append(p);
+  }
+  if (r.outline.length > 1) {
+    const d = el("details", "reads");
+    d.open = readsOpen;
+    d.addEventListener("toggle", () => { readsOpen = d.open; });
+    const s = el("summary", "");
+    s.innerHTML = `${CHEV}How it reads`;
+    const ul = el("ul", "");
+    for (const x of r.outline) {
+      const li = el("li", "");
+      li.style.setProperty("--depth", x.depth);
+      li.append(el("span", x.group ? "" : "cond", x.text), el("span", "n", x.count === null ? "" : x.count.toLocaleString()));
+      ul.append(li);
+    }
+    d.append(s, ul, el("p", "help", "The number is how many words each part matches on its own."));
+    box.append(d);
+  }
+  box.hidden = false;
 }
 
 // The "?" buttons show or hide the help they name in aria-controls.
@@ -434,6 +483,7 @@ function restart() {
   worker.terminate();
   pending = null;
   hideRemains();
+  if ($("expr-check").hidden) meaning = ""; // asked but never answered: ask again
   for (const [key, best] of bests) if (best === undefined) bests.delete(key); // never answered
   startWorker();
 }
@@ -638,6 +688,7 @@ function onMessage({ data }) {
       render();
     }
     setBusy(Boolean(pending));
+    checkMeaning(checkExpr());
     return;
   }
   if (data.type === "load-failed") {
@@ -645,6 +696,10 @@ function onMessage({ data }) {
     render();
     statusEl.classList.add("error");
     for (const t of ["solve", "lookup", "reroll"]) $(`go-${t}`).disabled = true;
+    return;
+  }
+  if (data.type === "check") {
+    if (data.key === meaning && data.result && $("expr-check").hidden) showMeaning(data.result);
     return;
   }
   if (data.type === "remains") {
@@ -1512,6 +1567,7 @@ function typesMenu(box) {
 
 // The Type checklist changed: lists on screen are searched again with it.
 function typesChanged() {
+  checkMeaning(checkExpr());
   for (const k of ["single", "multi", "lookup"]) {
     if (views[k] && views[k].data && k !== activeKind()) views[k] = { status: "Types changed. Search to update." };
   }
@@ -1879,6 +1935,13 @@ function renderReroll(d) {
   setStatus(best.reroll
     ? `Keep ${[...best.keep].join(", ") || "nothing"} · reroll ${[...best.reroll].join(", ")}`
     : "Keep every letter: no reroll beats this rack.");
+  if (d.have) {
+    const { word, info: i, count } = d.have;
+    const p = el("p", "rr-have", `${{ filter: "Best match", budget: "Highest budget", longest: "Longest word", every: "Every letter" }[d.goal]} ${d.goal === "every" ? "used" : "in this rack"}: `);
+    p.append(el("b", "", word), i ? ` - ${[i.type, `budget ${i.budget}`, i.effect].filter(Boolean).join(" - ")}` : "");
+    if (d.goal === "filter") p.append(` (${plural(count, "word")} ${count === 1 ? "matches" : "match"})`);
+    out.append(p);
+  }
   const v = el("div", "verdict");
   v.setAttribute("role", "list");
   // Every tile is as wide as the longest score (budget scores reach "-999.99"), so none spill into the next.

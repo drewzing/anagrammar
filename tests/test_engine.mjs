@@ -7,6 +7,7 @@ import {
   multiTop, formatMulti, multiAll, formatWrote, lookup, formatLookup, UsageError,
   reroll, formatReroll, parseOdds,
 } from "../web/engine.js";
+import { checkFilter } from "../web/check.js";
 
 const root = new URL("../", import.meta.url);
 const words = parseWords(readFileSync(new URL("words.txt", root), "utf8"));
@@ -156,6 +157,28 @@ function check(name, ok) {
   let code = null;
   try { reroll(words, { ...base, pinned: [3], tossed: [3] }); } catch (e) { code = e.code; }
   check("same tile pinned and tossed", code === "toss-pinned");
+}
+{
+  // The note under Advanced filter (page only), on made-up words.
+  const game = new Map([["aa", "tower", { armor: 1 }], ["bbb", "tower", { armor: 1 }], ["cccc", "tower", { armor: 9 }],
+    ["dd", "mod", { stun: 2 }], ["eeeee", "mod", {}]].map(([w, type, attrs]) => [w, {
+    type, cat: "normal", budget: String(w.length * 10), effect: "", attrs: new Map(Object.entries(attrs)),
+  }]));
+  const note = (text, multi = false) => checkFilter(text, [...game.keys()], game, new Set(["armor", "stun"]), multi);
+  const says = (text, ...want) => {
+    const got = note(text).notes;
+    check(`filter note: ${text}`, got.length === want.length && want.every((x, i) => got[i].includes(x)));
+  };
+  says("type = mod OR type = tower AND HAS armor", "Every tower has armor (normally 1)", "Every word matches this filter");
+  says("type = tower AND type = mod", "No word matches type = tower AND type = mod.");
+  says("length > 3 AND length > 1", "length > 1");
+  says("length > 3 OR HAS stun");
+  says("NOT (type = tower) AND budget >= 20", "budget >= 20, so it changes nothing");
+  const r = note("length > 3 AND (type = tower OR HAS stun)");
+  check("filter note: outline and counts", JSON.stringify(r.outline.map((x) => [x.depth, x.text, x.count]))
+    === JSON.stringify([[0, "All of", 1], [1, "length > 3", 2], [1, "Any of", 4], [2, "type = tower", 3], [2, "HAS stun", 1]]));
+  const c = note("ALL(type = tower) AND COMBO(left IN ('a', 'b') OR (words = 2))", true);
+  check("filter note: ALL and COMBO", c.count === null && c.outline.length === 4 && c.outline[3].text === "COMBO(left IN ('a', 'b') OR (words = 2))");
 }
 console.log(`\n${cases.length + checks.length - fail}/${cases.length + checks.length} cases and checks pass`);
 process.exit(fail ? 1 : 0);

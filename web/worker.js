@@ -4,6 +4,7 @@ import {
   parseWords, parseGame, singleWords, multiSearch, multiTop, lookup, checkArrange, rerollJob, parseOdds,
   attrNames, canonical, UsageError, MULTI_ORDERS, TYPE_ORDER,
 } from "./engine.js";
+import { checkFilter } from "./check.js";
 
 let words = null;
 let game = null; // Map word -> details, only from the local server
@@ -201,7 +202,8 @@ async function rerollRun({ id, opts }) {
       return { type: "stopped" };
     }
   }
-  return { type: "result", kind: "reroll", ...job.result, ms: Date.now() - started };
+  const have = job.result.best.reroll || !job.result.nowTotal ? null : already(opts);
+  return { type: "result", kind: "reroll", ...job.result, have, ms: Date.now() - started };
 }
 
 // The best word the tiles left after another word can make: highest budget with
@@ -215,9 +217,40 @@ function bestLeft({ letters, blanks, types }) {
   return word ? { word, info: r.info[word] || null } : null;
 }
 
+// The words the Types checklist shows.
+const wordsOf = (types) => (game && types && types.length ? words.filter((w) => types.includes(game.get(w).type)) : words);
+
+// When keeping every letter is best, what the rack already makes that no reroll
+// is expected to beat: { word, info, count }, or null. For Every letter, word is a combo.
+function already(o) {
+  if (o.goal === "every") {
+    const view = multiTop(multiSearch(words, { letters: o.reroll, types: o.types, game, top: 1 }));
+    const combo = view.sections.flatMap((s) => s.groups).flatMap((g) => g.combos)[0];
+    return combo ? { word: combo.words.join(" "), info: null } : null;
+  }
+  const byLength = o.goal === "longest" || !game;
+  const r = singleWords(words, {
+    letters: o.reroll, blanks: 0, types: o.types, game, group: "none",
+    has: o.has, where: o.where, filter: o.filter,
+    order: !game ? "length:desc,sc:desc" : byLength ? "length:desc,budget:desc" : "budget:desc,length:desc",
+  });
+  const word = r.hits[0];
+  return word ? { word, info: r.info[word] || null, count: r.count } : null;
+}
+
 onmessage = async ({ data }) => {
   await ready;
   if (!words) return;
+  if (data.type === "check") {
+    let r = null;
+    try {
+      r = checkFilter(data.text, wordsOf(data.types), game, names, data.multi);
+    } catch (e) {
+      if (!(e instanceof UsageError)) throw e; // the page shows filter errors itself
+    }
+    postMessage({ type: "check", key: data.key, result: r });
+    return;
+  }
   if (data.type === "remains") {
     postMessage({ type: "remains", key: data.key, best: bestLeft(data) });
     return;
