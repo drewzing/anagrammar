@@ -1,4 +1,5 @@
 import { cleanLetters, compileFilter, FilterError } from "./engine.js";
+import { count, counting } from "./stats.js";
 
 const $ = (id) => document.getElementById(id);
 const statusEl = $("status");
@@ -32,6 +33,23 @@ let openKeys = new Map(); // combo disclosure key -> open, kept across re-render
 // The result on screen for each kind of search, so tabs and modes keep theirs.
 // { data, key, opts, filters, limit } or { status, error } for a message only.
 const views = { single: null, multi: null, lookup: null, reroll: null };
+
+// ---------------------------------------------------------------- usage counts
+
+const KIND_NAMES = { multi: "multi word", single: "single word", lookup: "dictionary", reroll: "reroll" };
+
+function countSearch(k, d, o) {
+  count(`search: ${KIND_NAMES[k]}`);
+  if (o.filter) count("advanced filter");
+  if (k === "reroll") {
+    count(`reroll goal: ${o.goal}`);
+    if (o.req) count("reroll: must contain");
+  }
+  const none = k === "reroll" ? noAdvice(d)
+    : k === "multi" ? !d.done && !d.sections.some((s) => s.count)
+      : !d.count;
+  if (none) count(`no results: ${KIND_NAMES[k]}`);
+}
 
 // ---------------------------------------------------------------- arrange state
 
@@ -96,6 +114,7 @@ function sortBy(k, field) {
 
 // Re-sort the results on screen. A search still running picks this up when it ends.
 function rearrange(k) {
+  count("sort or group");
   const v = views[k];
   render();
   if (pending || !v || !v.data || v.key === arrangeKey(k)) return;
@@ -224,6 +243,7 @@ function readFilters() {
   const filter = $("expr").value.trim();
   const bad = checkExpr();
   if (bad) {
+    count("filter error");
     showExprError(bad, true);
     return null;
   }
@@ -732,7 +752,10 @@ function onMessage({ data }) {
     // The worker was restarted (Stop) and no longer has this search: run it again.
     if (views[k] && views[k].opts) {
       views[k] = null;
-      if (k === activeKind()) run(k);
+      if (k === activeKind()) {
+        run(k);
+        if (pending) pending.again = true;
+      }
     }
     return;
   }
@@ -754,6 +777,7 @@ function onMessage({ data }) {
     else if (!job.arrange && !job.more) revealResults();
     dropPlace();
   }
+  if (!job.arrange && !job.more && !job.again) countSearch(k, data, job.opts);
   // Arrange changed while this was running: apply it now.
   if (k !== "reroll" && views[k].key !== arrangeKey(k)) sendArrange(k);
 }
@@ -1943,10 +1967,11 @@ function renderRerollNone(d) {
   estNote(d);
 }
 
+const noAdvice = (d) => d.nowTotal === 0 && d.sets.every((x) => x.total === 0);
+
 function renderReroll(d) {
   const { best, now } = d;
-  const none = d.nowTotal === 0 && d.sets.every((x) => x.total === 0);
-  if (none) {
+  if (noAdvice(d)) {
     renderRerollNone(d);
     return;
   }
@@ -2141,6 +2166,7 @@ function importMenu(box) {
     b.type = "button";
     b.disabled = !letters;
     b.addEventListener("click", () => {
+      count("import");
       closePop();
       setBox(letters);
     });
@@ -2217,9 +2243,10 @@ for (const f of document.querySelectorAll('form[role="tabpanel"]')) {
     e.preventDefault();
     run();
   });
-  f.querySelector(".reset").addEventListener("click", resetTab);
+  f.querySelector(".reset").addEventListener("click", () => { count("reset"); resetTab(); });
   f.querySelector(".stop").addEventListener("click", () => {
     const k = pending ? pending.kind : activeKind();
+    if (pending) count(`stopped: ${KIND_NAMES[k]}`);
     stopPending();
     dropPlace();
     setBusy(false);
@@ -2307,3 +2334,6 @@ syncMode();
 syncGoal();
 renderRack();
 startWorker();
+
+$("stats-note").hidden = !counting;
+count(); // this visit

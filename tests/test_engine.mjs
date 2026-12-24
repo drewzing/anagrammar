@@ -8,6 +8,7 @@ import {
   reroll, formatReroll, parseOdds,
 } from "../web/engine.js";
 import { checkFilter } from "../web/check.js";
+import { count, countUrl, counting } from "../web/stats.js";
 
 const root = new URL("../", import.meta.url);
 const words = parseWords(readFileSync(new URL("words.txt", root), "utf8"));
@@ -179,6 +180,13 @@ function check(name, ok) {
     === JSON.stringify([[0, "All of", 1], [1, "length > 3", 2], [1, "Any of", 4], [2, "type = tower", 3], [2, "HAS stun", 1]]));
   const c = note("ALL(type = tower) AND COMBO(left IN ('a', 'b') OR (words = 2))", true);
   check("filter note: ALL and COMBO", c.count === null && c.outline.length === 4 && c.outline[3].text === "COMBO(left IN ('a', 'b') OR (words = 2))");
+}
+{
+  // Usage counts: only listed names, and nothing off the public page.
+  check("usage counts: off here", counting === false && count("reset") === undefined);
+  check("usage counts: only listed names", ["search: aeirtsn", "aeirtsn", "", null].every((x) => countUrl(x) === null));
+  const q = new URL(countUrl("search: reroll")).searchParams;
+  check("usage counts: only the name is sent", [...q.keys()].join() === "p,e,rnd" && q.get("p") === "search: reroll" && q.get("e") === "true");
 }
 console.log(`\n${cases.length + checks.length - fail}/${cases.length + checks.length} cases and checks pass`);
 process.exit(fail ? 1 : 0);
