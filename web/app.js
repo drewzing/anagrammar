@@ -541,7 +541,7 @@ function formKey(k) {
   const rows = [...$("filter-rows").children].map((r) => [...r.querySelectorAll("select, input")].map((c) => c.value))
     .filter((r) => r[1] === "has" || r[2].trim());
   const filter = [rows, $("expr").value.trim()];
-  if (k === "reroll") return JSON.stringify([rackLetters(), [...pins].sort(), [...tosses].sort(), goal(), num("rerolls", 1), num("trials", 200), typesOpt(), goal() === "every" ? "" : filter]);
+  if (k === "reroll") return JSON.stringify([rackLetters(), [...pins].sort(), [...tosses].sort(), goal(), num("rerolls", 1), num("trials", 200), typesOpt(), rerollReq(), goal() === "every" ? "" : filter]);
   const { group, order, types: t, ...o } = readOpts(k);
   if ("letters" in o) o.letters = [...cleanLetters(o.letters)].sort().join("");
   return JSON.stringify([o, filter]);
@@ -1796,8 +1796,12 @@ function syncGoal() {
   const home = document.querySelector('.filter-home[data-home="reroll"]');
   const g = goal();
   home.hidden = g === "every";
+  $("rr-req-field").hidden = g === "every";
   $("every-note").hidden = g !== "every" || !filterCount();
 }
+
+// Reroll's Must contain letters. Every letter uses the whole rack, so it has none.
+const rerollReq = () => (goal() === "every" ? "" : cleanLetters($("rr-req").value));
 
 function runReroll() {
   const rack = rackLetters();
@@ -1807,7 +1811,8 @@ function runReroll() {
   }
   const g = goal();
   let filters = { has: [], where: [], filter: "" };
-  if (g === "filter" && !filterCount() && !typesOpt()) {
+  const req = rerollReq();
+  if (g === "filter" && !filterCount() && !typesOpt() && !req) {
     fieldError("add-filter", "Add a filter for this goal, or pick another goal.");
     return;
   }
@@ -1819,12 +1824,14 @@ function runReroll() {
   const byPos = (s) => [...s].sort((a, b) => a - b);
   const opts = {
     reroll: rack, pinned: byPos(pins), tossed: byPos(tosses), goal: g, rerolls: num("rerolls", 1),
-    trials: num("trials", 200), seed: 1, types: typesOpt(), ...filters,
+    trials: num("trials", 200), seed: 1, types: typesOpt(), req, ...filters,
   };
+  // The engine takes the required letters as one more part of the filter.
+  const filter = [filters.filter && `(${filters.filter})`, req && `letters CONTAINS '${req}'`].filter(Boolean).join(" AND ");
   pending = { id: nextId++, kind: "reroll", opts, progress: 0, started: Date.now(), filters: formKey("reroll") };
   setBusy(true);
   setView("reroll", "Working…");
-  worker.postMessage({ type: "reroll", id: pending.id, opts });
+  worker.postMessage({ type: "reroll", id: pending.id, opts: { ...opts, req: "", filter } });
   tickReroll();
 }
 
@@ -1921,8 +1928,9 @@ function renderRerollNone(d) {
   const filtered = o.has.length + o.where.length > 0 || Boolean(o.filter);
   setStatus(d.goal === "every"
     ? "No advice: no trial used every letter."
-    : `No advice: no ${filtered ? "word matching the filter" : "word"} turned up in this rack or any trial reroll.`);
+    : `No advice: no ${filtered ? "word matching the filter" : "word"}${o.req ? ` with ${spaced(o.req)}` : ""} turned up in this rack or any trial reroll.`);
   const tips = [];
+  if (o.req) tips.push("change Must contain");
   if (filtered) tips.push("change the filter");
   if (o.pinned.length) tips.push("keep fewer tiles");
   // More draws can't help when every tile is kept, or when both are at their most.
