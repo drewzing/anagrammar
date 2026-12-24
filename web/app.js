@@ -481,7 +481,7 @@ function clearExpr() {
   showExprError(null);
 }
 
-// After any filter edit: buttons, counts and the "Changed" notice.
+// After any filter edit: buttons, counts and the "Stale results" notice.
 function filtersChanged() {
   $("every-note").hidden = goal() !== "every" || !filterCount();
   syncFilterButtons();
@@ -1827,10 +1827,38 @@ function syncGoal() {
 // Reroll's Must contain letters. Every letter uses the whole rack, so it has none.
 const rerollReq = () => (goal() === "every" ? "" : cleanLetters($("rr-req").value));
 
+function clearReq() {
+  $("rr-req").value = "";
+  runReroll();
+  return pending ? "" : "stay"; // not running: an error has the focus
+}
+
+// Must contain limits every figure, so the results say so.
+function reqNote() {
+  const { req } = views.reroll.opts;
+  if (!req) return;
+  const note = el("div", "rr-types");
+  const b = el("button", "secondary", "Clear Must contain");
+  b.type = "button";
+  b.addEventListener("click", () => { if (clearReq() !== "stay") focusStatus(); });
+  note.append(el("p", "", `Counting only words with ${spaced(req)}.`), b);
+  out.append(note);
+}
+
+// After choosing a row, Rack holds only the kept tiles: { rack, drawn }.
+let keptOnly = null;
+
 function runReroll() {
   const rack = rackLetters();
   if (!rack) {
     fieldError("rack", "Type your rack first.");
+    return;
+  }
+  // Ask once for the new tiles; a second Search uses the rack as it is.
+  const kept = keptOnly;
+  keptOnly = null;
+  if (kept && kept.rack === rack) {
+    fieldError("rack", `Add your ${plural(kept.drawn, "new tile")}, or search again to use only the kept ones.`);
     return;
   }
   const g = goal();
@@ -1963,6 +1991,7 @@ function renderRerollNone(d) {
   if (!tips.length) tips.push("try a different rack");
   const tip = tips.length > 1 ? `${tips.slice(0, -1).join(", ")}, or ${tips.at(-1)}` : tips[0];
   out.append(el("p", "rr-sum", `${tip[0].toUpperCase()}${tip.slice(1)}.`));
+  if (o.req) action("Clear Must contain", true, clearReq);
   typesNote();
   estNote(d);
 }
@@ -1975,9 +2004,13 @@ function renderReroll(d) {
     renderRerollNone(d);
     return;
   }
-  setStatus(best.reroll
+  setStatus(`${plural(d.sets.length, "option")}, best first.`);
+  reqNote();
+  typesNote();
+  compareTable(d);
+  out.append(el("p", "rr-verdict", best.reroll
     ? `Keep ${[...best.keep].join(", ") || "nothing"} · reroll ${[...best.reroll].join(", ")}`
-    : "Keep every letter: no reroll beats this rack.");
+    : "Keep every letter: no reroll beats this rack."));
   if (d.have) {
     const { word, info: i, count } = d.have;
     const p = el("p", "rr-have", `${{ filter: "Best match", budget: "Highest budget", longest: "Longest word", every: "Every letter" }[d.goal]} ${d.goal === "every" ? "used" : "in this rack"}: `);
@@ -1999,6 +2032,7 @@ function renderReroll(d) {
     v.append(t);
   }
   out.append(v);
+  out.append(el("p", "help", "The number under each tile is how much keeping it adds."));
   const label = GOAL_VALUE[d.goal];
   const val = (x) => `${x.text}${d.unit}`;
   const n = d.rerolls || 1;
@@ -2006,7 +2040,6 @@ function renderReroll(d) {
   out.append(el("p", "rr-sum", best.reroll
     ? `${label}: ${val(best)} ${after}, against ${val(now)} keeping all ${d.rack.length}.`
     : `${label}: ${val(now)} keeping all ${d.rack.length}.`));
-  typesNote();
   // Several rerolls: the figure after each one, how the plan stops, and that it is a floor (CLI wording).
   if (n > 1) {
     const notes = el("div", "rr-notes");
@@ -2019,6 +2052,14 @@ function renderReroll(d) {
     }
     out.append(notes);
   }
+  estNote(d);
+}
+
+// The options tried, best first. Choosing one leaves its kept tiles in Rack.
+function compareTable(d) {
+  const label = GOAL_VALUE[d.goal];
+  const val = (x) => `${x.text}${d.unit}`;
+  const n = d.rerolls || 1;
   const heads = n > 1
     ? Array.from({ length: n }, (_, r) => `<th role="columnheader" scope="col" class="num">${r + 1} ${r ? "rerolls" : "reroll"}</th>`).join("")
     : `<th role="columnheader" scope="col" class="num">${label}</th>`;
@@ -2040,6 +2081,12 @@ function renderReroll(d) {
     const row = e.target.closest("tbody tr");
     if (!row) return;
     const x = d.sets[row.sectionRowIndex];
+    keptOnly = null;
+    if (x.reroll) {
+      // One reroll used, counted from this search so choosing another row doesn't take two.
+      $("rerolls").value = String(Math.max(1, n - 1));
+      if (x.keep) keptOnly = { rack: cleanLetters(x.keep), drawn: x.reroll.length };
+    }
     setBox(x.reroll ? x.keep : d.rack, true); // keep all: the rack as it was typed
   });
   const wrap = el("div", "compare-wrap");
@@ -2051,8 +2098,6 @@ function renderReroll(d) {
     b.addEventListener("click", () => { for (const r of t.querySelectorAll("tr[hidden]")) r.hidden = false; b.remove(); focusStatus(); });
     out.append(b);
   }
-  estNote(d);
-  out.append(el("p", "help", "The number under each tile is how much keeping it adds."));
   out.append(el("p", "help", "After a reroll, select its row to leave only the kept tiles in Rack."));
 }
 
@@ -2253,7 +2298,6 @@ for (const f of document.querySelectorAll('form[role="tabpanel"]')) {
     setView(k, "Stopped.");
   });
 }
-$("again").addEventListener("click", () => { run(); focusStatus(); });
 $("form-solve").addEventListener("change", (e) => { if (e.target.name === "mode") switchMode(); });
 $("form-reroll").addEventListener("change", (e) => { if (e.target.name === "goal") syncGoal(); });
 $("letters").addEventListener("input", renderTiles);

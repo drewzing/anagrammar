@@ -183,8 +183,8 @@
         </div>
         <div class="filter-home" data-home="reroll" hidden></div>
         <div class="field trials">
-          <div class="label-row"><label for="rerolls">Rerolls</label><button type="button" class="q" aria-expanded="false" aria-controls="rerolls-help" aria-label="Help: Rerolls">?</button></div>
-          <select id="rerolls" aria-describedby="rerolls-help">
+          <label for="rerolls">Rerolls</label>
+          <select id="rerolls">
             <option selected>1</option>
             <option>2</option>
             <option>3</option>
@@ -194,7 +194,6 @@
             <option>7</option>
             <option>8</option>
           </select>
-          <p id="rerolls-help" class="help" hidden>Plan for up to this many rerolls, keeping the same tiles each time.</p>
         </div>
         <div class="field trials">
           <div class="label-row"><label for="trials">Trials</label><button type="button" class="q" aria-expanded="false" aria-controls="trials-help" aria-label="Help: Trials">?</button></div>
@@ -225,7 +224,7 @@
           <button id="sort-btn" type="button" class="menu-btn" aria-haspopup="true" aria-expanded="false">Sort <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           <button id="types-btn" type="button" class="menu-btn game-only" aria-haspopup="true" aria-expanded="false" hidden>Types <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 6L8 10.5L12.5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
-        <p id="stale" class="stale" hidden><span>Changed.</span> <button id="again" type="button" class="primary">Search</button></p>
+        <p id="stale" class="stale" hidden>Stale results; click Search again.</p>
       </div>
       <div id="actions" class="status-actions" hidden></div>
       <p id="sentence" class="sentence" hidden></p>
