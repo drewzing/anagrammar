@@ -390,7 +390,7 @@ function syncExprHelp() {
   const items = [
     ["Fields", `word, length, scrabble, letters${game ? ", type, budget, or any attribute" : ""}`],
     ["Compare", "= != < <= > >="],
-    ["Match", `LIKE '*ing', IN (a, b), CONTAINS 'qu'${game ? ", HAS \"heal aura\"" : ""}`],
+    ["Match", `LIKE '*ing', IN (a, b), CONTAINS 'qu'${game ? ", HAS 'heal aura'" : ""}`],
     ["Combine", "AND, OR, NOT, ( )"],
     ["Example", game ? "type = tower AND budget > 40" : "length >= 6 AND word LIKE '*ing'"],
   ];
@@ -402,12 +402,14 @@ function syncExprHelp() {
   showExprError(checkExpr());
 }
 
-// "Edit as text": the rows become one expression. One-way: Back to rows works
+// "Advanced edit": the rows become one expression. One-way: Back to rows works
 // until the text is edited, and the first edit asks first.
 let savedRows = null; // { rows: [elements], text } while Back to rows is offered
 
 const KEYWORDS = new Set(["and", "or", "not", "like", "in", "contains", "has", "all", "combo"]);
-const nameTok = (n) => (/^[a-z_][a-z0-9_]*$/i.test(n) && !KEYWORDS.has(n.toLowerCase()) ? n : `"${n.replace(/"/g, "")}"`);
+// Filter text is always written with single quotes, unless it holds one itself.
+const quoted = (s) => (s.includes("'") ? `"${s.replace(/"/g, "")}"` : `'${s}'`);
+const nameTok = (n) => (/^[a-z_][a-z0-9_]*$/i.test(n) && !KEYWORDS.has(n.toLowerCase()) ? n : quoted(n));
 
 function rowsAsText() {
   const parts = [];
@@ -416,12 +418,12 @@ function rowsAsText() {
     const field = $(`f${n}-field`).value;
     const cond = $(`f${n}-cond`).value;
     const value = $(`f${n}-value`).value.trim();
-    if (cond === "has") { parts.push(`HAS "${field.replace(/"/g, "")}"`); continue; }
+    if (cond === "has") { parts.push(`HAS ${quoted(field)}`); continue; }
     const name = field === "sc" ? "scrabble" : nameTok(field);
-    if (TEXT_FIELDS.includes(field)) { parts.push(`${name} ${cond} '${value}'`); continue; }
+    if (TEXT_FIELDS.includes(field)) { parts.push(`${name} ${cond} ${quoted(value)}`); continue; }
     const x = Number(value.replace(/_/g, ""));
     if (!value || !isNumber(value) || !Number.isFinite(x)) {
-      fieldError(`f${n}-value`, "Type a number to edit this filter as text.");
+      fieldError(`f${n}-value`, "Type a number to use Advanced edit.");
       return null;
     }
     parts.push(`${name} ${cond} ${x}`);
@@ -2277,7 +2279,7 @@ $("more").addEventListener("change", countChanged);
 $("filters").addEventListener("input", (e) => { if (e.target.closest(".filter-row")) filtersChanged(); });
 $("filters").addEventListener("change", (e) => { if (e.target.closest(".filter-row")) filtersChanged(); });
 $("add-filter").addEventListener("click", () => {
-  savedRows = null; // a new row after Edit as text keeps the text as it is
+  savedRows = null; // a new row after Advanced edit keeps the text as it is
   clearFieldErrors();
   addFilter();
   syncFilterButtons();
@@ -2286,7 +2288,7 @@ $("edit-text").addEventListener("click", editAsText);
 $("open-expr").addEventListener("click", () => { exprOpen = true; syncFilterButtons(); $("expr").focus(); });
 $("back-rows").addEventListener("click", backToRows);
 $("expr").addEventListener("beforeinput", (e) => {
-  if (savedRows && !confirm("Edit the filter as text? The filter rows can't be brought back after this.")) {
+  if (savedRows && !confirm("Use Advanced edit? The filter rows can't be brought back after this.")) {
     e.preventDefault();
     return;
   }

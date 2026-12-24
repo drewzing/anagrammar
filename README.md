@@ -152,14 +152,14 @@ Showing top 5. Use --top N to show more, or --out FILE to save them all.
 ```
 python anagrammar.py aelrstnodcipmughb --game "<game folder>" --filter "type = tower AND budget > 40"
 python anagrammar.py aelrstnodcipmughb --filter "word LIKE 'pro*' OR word CONTAINS 'qu'"
-python anagrammar.py aelrstnodcipmughb --game "<game folder>" --filter "HAS \"attack speed aura\" AND NOT type IN (mod, harvester)"
+python anagrammar.py aelrstnodcipmughb --game "<game folder>" --filter "HAS 'attack speed aura' AND NOT type IN (mod, harvester)"
 python anagrammar.py aelrstnodcipmughb --game "<game folder>" --multi --filter "ALL(type = tower)"
 python anagrammar.py aelrstnodcipmughb --game "<game folder>" --multi --filter "COMBO(budget > 120 AND words = 2)"
 python anagrammar.py --lookup --game "<game folder>" --filter "'damage aura' > 30"
 ```
 
 - Fields: `word`, `length`, `scrabble` (or `sc`), `letters` (the word's letters, any order) and, with game data, `type`, `cat` (`normal`, `cursed`, `blocked`), `budget` and any attribute. Quote names with spaces. The older attribute names (`firerate buff aura`) and types (`action`, `quality`) still work.
-- Operators: `= != < <= > >=`, `LIKE 'pattern'` (`*` any run, `?` one letter, as in `--lookup`), `IN (a, b)`, `CONTAINS 'letters'` (all of them, any order), `HAS "attribute"`, `AND`, `OR`, `NOT` and parentheses. `NOT` binds tightest, then `AND`, then `OR`. Keywords can be any case.
+- Operators: `= != < <= > >=`, `LIKE 'pattern'` (`*` any run, `?` one letter, as in `--lookup`), `IN (a, b)`, `CONTAINS 'letters'` (all of them, any order), `HAS 'attribute'`, `AND`, `OR`, `NOT` and parentheses. `NOT` binds tightest, then `AND`, then `OR`. Keywords can be any case.
 - Multi: a combo is kept when any of its words matches. `ALL(...)` needs every word to match. `COMBO(...)` tests the combo itself, with `words` (how many), `left` (letters left over), `budget`, `scrabble` and `letters`.
 - Mistakes are reported with the position, e.g. `--filter: position 7: expected a value after =, found the end.`
 

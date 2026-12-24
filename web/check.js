@@ -123,7 +123,7 @@ export function checkFilter(text, words, game, names, multi) {
     if (!full.length) return;
     // The value more than half of them share is the type's normal one.
     const usual = full.map(([, t]) => [...t.seen].find(([, c]) => c > t.size / 2)?.[0]);
-    const field = /^[a-z]+$/.test(name) ? name : `"${name}"`;
+    const field = /^[a-z]+$/.test(name) ? name : `'${name}'`;
     const one = full.length === 1 && usual[0] !== undefined;
     notes.push(`Every ${full.map(([k]) => k).join(" and ")} has ${name}${one ? ` (normally ${usual[0]})` : ""}, so ${e.text} matches them all.${
       one ? ` For the ones that differ, use ${field} != ${usual[0]}.` : ""}`);
