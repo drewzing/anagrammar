@@ -460,6 +460,7 @@ span[data-tip]:hover { text-decoration: underline dotted; text-underline-offset:
 .compare td.num, .compare th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .compare thead th { color: var(--text-3); font-size: 14px; border-bottom: 1px solid var(--disabled); }
 .compare thead th { vertical-align: middle; }
+.compare caption:not(.sr-only) { text-align: left; font-size: 15px; font-weight: 600; padding: .25rem 0; }
 /* The arrow sits in the cell's padding, so it takes no width from the Option column. */
 .compare .sort { position: relative; }
 .compare.stack .sort { white-space: nowrap; }
@@ -552,7 +553,7 @@ span[data-tip]:hover { text-decoration: underline dotted; text-underline-offset:
 
 /* More than 4 rerolls: too many columns below desktop width, so the rows stack sooner, 4 figures to a line. */
 @media (max-width: 860px) {
-  .compare.many, .compare.many tbody { display: block; }
+  .compare.many, .compare.many caption, .compare.many tbody { display: block; }
   .compare.many thead { display: block; } /* the sort buttons, over their figures */
   .compare.many tr { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); column-gap: .5rem; padding: .45rem 0; border-bottom: 1px solid var(--disabled); }
   .compare.many tbody th { grid-column: 1 / -1; padding: 0 0 .2rem; }
@@ -570,7 +571,7 @@ span[data-tip]:hover { text-decoration: underline dotted; text-underline-offset:
 @media (max-width: 400px) {
   .rtools .menu-btn svg { display: none; }
   /* Keep sets with several rerolls: the set on its own line, then one labelled figure per reroll count. */
-  .compare.stack, .compare.stack tbody { display: block; }
+  .compare.stack, .compare.stack caption, .compare.stack tbody { display: block; }
   .compare.stack thead { display: block; } /* the sort buttons, over their figures */
   .compare.stack tr { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); column-gap: .5rem; padding: .45rem 0; border-bottom: 1px solid var(--disabled); }
   .compare.stack tbody th { grid-column: 1 / -1; padding: 0 0 .2rem; }

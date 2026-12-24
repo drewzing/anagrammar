@@ -2,6 +2,11 @@
 
 Newest first. "Game data" means a copy on your own computer linked to your *Towers of Babble* files.
 
+## [1.6.1] - 2026-12-24
+
+**Fixed**
+- Reroll: with several rerolls, the table says what its figures are, such as "Expected highest budget".
+
 ## [1.6] - 2026-12-24
 
 **Added**
@@ -107,6 +112,7 @@ Newest first. "Game data" means a copy on your own computer linked to your *Towe
 
 - First release: single words, combos that use every letter, and near misses, on the command line and a web page, with the ENABLE word list.
 
+[1.6.1]: https://github.com/drewzing/anagrammar/releases/tag/v1.6.1
 [1.6]: https://github.com/drewzing/anagrammar/releases/tag/v1.6
 [1.5]: https://github.com/drewzing/anagrammar/releases/tag/v1.5
 [1.4]: https://github.com/drewzing/anagrammar/releases/tag/v1.4

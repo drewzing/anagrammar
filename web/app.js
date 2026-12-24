@@ -2166,6 +2166,7 @@ function compareTable(d) {
   const n = d.rerolls || 1;
   // Several rerolls: on the narrowest screens each row stacks (keep set above, one labelled figure per
   // reroll count), so explicit roles keep it a table for screen readers whatever the CSS display.
+  // The column headers then count rerolls, so the caption says what the figures are.
   const colName = (r) => `${r + 1} ${r ? "rerolls" : "reroll"}`;
   const heads = Array.from({ length: n }, (_, r) => `<th role="columnheader" scope="col" class="num"><button type="button" class="sort">${n > 1 ? colName(r) : label} <span class="down">${ARROW}</span></button></th>`).join("");
   // A word unit (" letters") is its own span, which the stacked layout leaves to screen readers only.
@@ -2174,7 +2175,7 @@ function compareTable(d) {
   const t = el("table", n > 4 ? "compare stack many" : n > 1 ? "compare stack" : "compare");
   t.setAttribute("role", "table");
   t.style.setProperty("--n", String(Math.min(n, 4)));
-  t.innerHTML = `<caption class="sr-only">Keep sets tried${n > 1 ? `: ${label.toLowerCase()} after 1 to ${n} rerolls` : ""}</caption><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Option</th>${heads}</tr></thead><tbody role="rowgroup">${
+  t.innerHTML = `${n > 1 ? `<caption>${label}<span class="sr-only"> after 1 to ${n} rerolls, for each keep set tried</span></caption>` : '<caption class="sr-only">Keep sets tried</caption>'}<thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Option</th>${heads}</tr></thead><tbody role="rowgroup">${
     d.sets.map((x) => `<tr role="row"${x.best ? ' class="best"' : ""}><th role="rowheader" scope="row"><button type="button" class="take">${setLabel(x, d.rack.length)}</button>${x.best ? ' <span class="tag">best</span>' : ""}</th>${cells(x)}</tr>`).join("")
   }</tbody>`;
   const body = t.tBodies[0];
