@@ -2028,32 +2028,61 @@ function renderReroll(d) {
   estNote(d);
 }
 
-// The options tried, best first. Choosing one leaves its kept tiles in Rack.
+// The options tried, best first. Choosing one leaves its kept tiles in Letter pool.
+// Each figure's column header sorts by it; d.sort keeps the choice for these results.
 function compareTable(d) {
   const label = GOAL_VALUE[d.goal];
   const val = (x) => `${x.text}${d.unit}`;
   const n = d.rerolls || 1;
-  const heads = n > 1
-    ? Array.from({ length: n }, (_, r) => `<th role="columnheader" scope="col" class="num">${r + 1} ${r ? "rerolls" : "reroll"}</th>`).join("")
-    : `<th role="columnheader" scope="col" class="num">${label}</th>`;
   // Several rerolls: on the narrowest screens each row stacks (keep set above, one labelled figure per
   // reroll count), so explicit roles keep it a table for screen readers whatever the CSS display.
   const colName = (r) => `${r + 1} ${r ? "rerolls" : "reroll"}`;
+  const heads = Array.from({ length: n }, (_, r) => `<th role="columnheader" scope="col" class="num"><button type="button" class="sort">${n > 1 ? colName(r) : label} <span class="down">${ARROW}</span></button></th>`).join("");
   // A word unit (" letters") is its own span, which the stacked layout leaves to screen readers only.
   const cellVal = (y) => (d.unit === "%" ? esc(val(y)) : `${esc(y.text)}<span class="unit">${esc(d.unit)}</span>`);
   const cells = (x) => (n > 1 ? x.byReroll : [x]).map((y, r) => `<td role="cell" class="num"${n > 1 ? ` data-label="${colName(r)}"` : ""}>${cellVal(y)}</td>`).join("");
   const t = el("table", n > 4 ? "compare stack many" : n > 1 ? "compare stack" : "compare");
   t.setAttribute("role", "table");
   t.style.setProperty("--n", String(Math.min(n, 4)));
-  t.innerHTML = `<caption class="sr-only">Keep sets tried, best first${n > 1 ? `: ${label.toLowerCase()} after 1 to ${n} rerolls` : ""}</caption><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Option</th>${heads}</tr></thead><tbody role="rowgroup">${
-    d.sets.map((x, i) => `<tr role="row"${i >= 10 ? " hidden" : ""}${x.best ? ' class="best"' : ""}><th role="rowheader" scope="row"><button type="button" class="take">${setLabel(x, d.rack.length)}</button>${x.best ? ' <span class="tag">best</span>' : ""}</th>${cells(x)}</tr>`).join("")
+  t.innerHTML = `<caption class="sr-only">Keep sets tried${n > 1 ? `: ${label.toLowerCase()} after 1 to ${n} rerolls` : ""}</caption><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Option</th>${heads}</tr></thead><tbody role="rowgroup">${
+    d.sets.map((x) => `<tr role="row"${x.best ? ' class="best"' : ""}><th role="rowheader" scope="row"><button type="button" class="take">${setLabel(x, d.rack.length)}</button>${x.best ? ' <span class="tag">best</span>' : ""}</th>${cells(x)}</tr>`).join("")
   }</tbody>`;
+  const body = t.tBodies[0];
+  const setOf = new Map([...body.rows].map((row, i) => [row, d.sets[i]]));
+  let all = d.sets.length <= 10;
+  // The search's own order (highest after the last reroll) settles ties.
+  const arrange = () => {
+    const { col, desc } = d.sort ??= { col: n - 1, desc: true };
+    const at = (x) => x.byReroll[col].total;
+    const rows = [...setOf].sort(([, a], [, b]) => (desc ? at(b) - at(a) : at(a) - at(b))).map(([row]) => row);
+    rows.forEach((row, i) => { row.hidden = !all && i >= 10; });
+    body.append(...rows);
+    [...t.tHead.querySelectorAll(".sort")].forEach((b, r) => {
+      const on = r === col, name = n > 1 ? colName(r) : label;
+      b.classList.toggle("sorted", on);
+      b.querySelector("span").className = on && !desc ? "up" : "down";
+      b.setAttribute("aria-label", on ? `${name}, sorted ${desc ? "high" : "low"} first. Select to reverse.` : `Sort by ${name}`);
+      const th = b.parentElement;
+      if (on) th.setAttribute("aria-sort", desc ? "descending" : "ascending"); else th.removeAttribute("aria-sort");
+    });
+    const by = n > 1 ? `by ${colName(col)}, ` : "";
+    setStatus(`${plural(d.sets.length, "option")}, ${col === n - 1 && desc ? "best" : `${by}${desc ? "highest" : "lowest"}`} first.`);
+  };
+  arrange();
+  t.tHead.addEventListener("click", (e) => {
+    const b = e.target.closest(".sort");
+    if (!b) return;
+    const col = b.parentElement.cellIndex - 1;
+    d.sort = { col, desc: d.sort.col === col ? !d.sort.desc : true };
+    count("sort or group");
+    arrange();
+  });
   // Choosing a row means that reroll was done: its kept tiles become the rack, ready
   // for the new ones. The button inside is the same thing for the keyboard.
   t.addEventListener("click", (e) => {
     const row = e.target.closest("tbody tr");
     if (!row) return;
-    const x = d.sets[row.sectionRowIndex];
+    const x = setOf.get(row);
     keptOnly = null;
     if (x.reroll) {
       // One reroll used, counted from this search so choosing another row doesn't take two.
@@ -2068,7 +2097,7 @@ function compareTable(d) {
   if (d.sets.length > 10) {
     const b = el("button", "secondary show-all", `Show all ${d.sets.length}`);
     b.type = "button";
-    b.addEventListener("click", () => { for (const r of t.querySelectorAll("tr[hidden]")) r.hidden = false; b.remove(); focusStatus(); });
+    b.addEventListener("click", () => { all = true; arrange(); b.remove(); focusStatus(); });
     out.append(b);
   }
   out.append(el("p", "help", "After a reroll, select its row to leave only the kept tiles in Letter pool."));

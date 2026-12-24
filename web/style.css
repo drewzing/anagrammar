@@ -416,6 +416,11 @@ details.crow .sub .c-w { padding-left: 2.1rem; }
 .compare tr > * + * { border-left: 1px solid var(--disabled); }
 .compare td.num, .compare th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .compare thead th { color: var(--text-3); font-size: 14px; border-bottom: 1px solid var(--disabled); }
+.compare thead th { vertical-align: middle; }
+/* The arrow sits in the cell's padding, so it takes no width from the Option column. */
+.compare .sort { position: relative; }
+.compare.stack .sort { white-space: nowrap; }
+.compare thead .num .sort .arrow { position: absolute; right: 100%; top: 50%; margin-top: -6px; margin-right: -5px; }
 .compare tr.best th { color: var(--text); }
 .compare .tag { font-size: 12px; font-weight: 600; background: var(--pop); color: var(--chip-text); border-radius: 9px; padding: 0 .45rem; margin-left: .3rem; }
 .rr-verdict { margin: 1.25rem 0 .5rem; font-weight: 600; font-size: 18px; overflow-wrap: anywhere; }
@@ -505,9 +510,13 @@ details.crow .sub .c-w { padding-left: 2.1rem; }
 /* More than 4 rerolls: too many columns below desktop width, so the rows stack sooner, 4 figures to a line. */
 @media (max-width: 860px) {
   .compare.many, .compare.many tbody { display: block; }
-  .compare.many thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .compare.many thead { display: block; } /* the sort buttons, over their figures */
   .compare.many tr { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); column-gap: .5rem; padding: .45rem 0; border-bottom: 1px solid var(--disabled); }
-  .compare.many tr > th { grid-column: 1 / -1; padding: 0 0 .2rem; }
+  .compare.many tbody th { grid-column: 1 / -1; padding: 0 0 .2rem; }
+  .compare.many thead th { padding: 0; border: 0; text-align: left; }
+  .compare.many thead th:first-child { display: none; }
+  .compare.many thead .sort { flex-direction: row; font-size: 13px; }
+  .compare.many thead .num .sort .arrow { position: static; margin: 0; }
   .compare.many tr > td { border-left: 0; }
   .compare.many td { padding: 0; text-align: left; }
   .compare.many .unit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -519,9 +528,13 @@ details.crow .sub .c-w { padding-left: 2.1rem; }
   .rtools .menu-btn svg { display: none; }
   /* Keep sets with several rerolls: the set on its own line, then one labelled figure per reroll count. */
   .compare.stack, .compare.stack tbody { display: block; }
-  .compare.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .compare.stack thead { display: block; } /* the sort buttons, over their figures */
   .compare.stack tr { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); column-gap: .5rem; padding: .45rem 0; border-bottom: 1px solid var(--disabled); }
-  .compare.stack tr > th { grid-column: 1 / -1; padding: 0 0 .2rem; }
+  .compare.stack tbody th { grid-column: 1 / -1; padding: 0 0 .2rem; }
+  .compare.stack thead th { padding: 0; border: 0; text-align: left; }
+  .compare.stack thead th:first-child { display: none; }
+  .compare.stack thead .sort { flex-direction: row; gap: 1px; margin: 0; padding: 0; font-size: 12px; }
+  .compare.stack thead .num .sort .arrow { position: static; margin: 0; width: 8px; }
   .compare.stack tr > td { border-left: 0; }
   .compare.stack td { padding: 0; text-align: left; }
   .compare.stack .unit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -529,6 +542,7 @@ details.crow .sub .c-w { padding-left: 2.1rem; }
 }
 
 @media (max-width: 360px) {
+  .compare.stack tr { column-gap: .3rem; }
   .wordmark-tiles span { font-size: 19px; }
 }
 
