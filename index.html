@@ -34,6 +34,7 @@
     <button id="tab-solve" class="tab" role="tab" type="button" aria-selected="true" aria-controls="form-solve" data-tab="solve">Solve</button>
     <button id="tab-lookup" class="tab" role="tab" type="button" aria-selected="false" aria-controls="form-lookup" data-tab="lookup" tabindex="-1">Dictionary</button>
     <button id="tab-reroll" class="tab" role="tab" type="button" aria-selected="false" aria-controls="form-reroll" data-tab="reroll" tabindex="-1">Reroll</button>
+    <button id="tab-mechanics" class="tab" role="tab" type="button" aria-selected="false" aria-controls="panel-mechanics" data-tab="mechanics" tabindex="-1"><span class="tab-long">Game </span>Mechanics</button>
   </div>
 
   <form id="form-solve" class="card" role="tabpanel" aria-labelledby="tab-solve" data-tab="solve" novalidate>
@@ -225,6 +226,13 @@
     </div>
   </form>
 
+  <section id="panel-mechanics" class="mechanics" role="tabpanel" aria-labelledby="tab-mechanics" tabindex="0" hidden>
+    <div id="mech-top"></div>
+    <h2>Stats</h2>
+    <p id="mech-date" class="help"></p>
+    <dl id="mech-stats" class="topics"></dl>
+  </section>
+
   <section id="results" class="results" aria-label="Results" aria-busy="false">
     <div id="rhead" class="rhead">
       <div class="rtitle">
@@ -245,6 +253,7 @@
   </section>
 
   <div id="pop" class="pop" hidden></div>
+  <div id="tip" class="remains tip" role="tooltip" hidden></div>
   <div id="remains" class="remains" role="tooltip" hidden></div>
 
   <section class="about" aria-labelledby="about-h">

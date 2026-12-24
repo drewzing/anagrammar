@@ -15,6 +15,8 @@ the StreamingAssets folder inside it.
 
 import argparse
 import json
+import re
+import struct
 import sys
 from pathlib import Path
 
@@ -154,6 +156,58 @@ def describe(unit, defaults):
         else:
             parts.append(f"{d['op']} {stat} {fmt(v)}")
     return ", ".join(parts) or "-", attrs
+
+
+# Explained in the game under these names, besides the stats words have.
+OTHER_TOPICS = ("curse", "harvest amount", "harvest interval", "meta words", "semantic bonuses")
+
+
+def code_strings(data):
+    """The text strings stored in a .NET file, in order (its #US heap)."""
+    meta = data.index(b"BSJB")
+    pos = meta + 16 + struct.unpack_from("<I", data, meta + 12)[0] + 2
+    count = struct.unpack_from("<H", data, pos)[0]
+    pos += 2
+    heap = b""
+    for _ in range(count):
+        start, size = struct.unpack_from("<II", data, pos)
+        end = data.index(b"\0", pos + 8)
+        if data[pos + 8:end] == b"#US":
+            heap = data[meta + start:meta + start + size]
+        pos += 8 + ((end - pos - 8) // 4 + 1) * 4  # names are padded to 4 bytes
+    out = []
+    i = 1
+    while i < len(heap):
+        b = heap[i]
+        if b < 0x80:
+            size, i = b, i + 1
+        elif b < 0xC0:
+            size, i = (b & 0x3F) << 8 | heap[i + 1], i + 2
+        else:
+            size, i = (b & 0x1F) << 24 | heap[i + 1] << 16 | heap[i + 2] << 8 | heap[i + 3], i + 4
+        if size:
+            out.append(heap[i:i + size - 1].decode("utf-16-le", "replace"))
+        i += size
+    return out
+
+
+def read_explanations(path, entries):
+    """The game's own explanations of the stats its words have, as
+    [{"name", "text"}] in name order. They are in the game's code, as a name
+    followed by its text. Empty if they can't be found."""
+    dll = find_assets(path).parent / "Managed" / "Assembly-CSharp.dll"
+    try:
+        strings = code_strings(dll.read_bytes())
+    except (OSError, ValueError, IndexError, struct.error):
+        return []
+    plain = lambda s: s.lower().replace("-", " ")
+    wanted = {plain(n) for i in entries.values() for n in i["attrs"]} | set(OTHER_TOPICS)
+    found = {}
+    for name, text in zip(strings, strings[1:]):
+        key = plain(name)
+        if key in wanted and key not in found and len(text) > 60 and text.rstrip()[-1:] in (".", ")"):
+            found[key] = {"name": name, "text": re.sub(r"<[^>]*>", "", text)}
+    return [found[k] for k in sorted(found)]
 
 
 def load(path):

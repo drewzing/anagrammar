@@ -8,6 +8,9 @@ ANAGRAMMAR_GAME environment variable), GET /local/game.txt returns the merged
 word list, built in memory at start and never written to disk. Without one,
 that URL is a 404 and the page uses words.txt (ENABLE).
 
+GET /local/mechanics.json returns the game's explanations of its stats, also
+read at start. It is [] without a game folder.
+
 GET /local/odds.json returns local/odds.json (the game's letter odds, kept
 out of the repository) when that file exists, and is a 404 otherwise.
 
@@ -69,6 +72,7 @@ def check_for_update():
 class Handler(http.server.SimpleHTTPRequestHandler):
     game_text = None  # bytes, or None
     game_etag = None
+    mechanics = b"[]"
     _cache_set = False
 
     extensions_map = {
@@ -119,9 +123,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if self.command == "GET":
                 self.wfile.write(Handler.game_text)
             return
-        if path == "/local/odds.json":
+        if path in ("/local/odds.json", "/local/mechanics.json"):
             try:
-                body = ODDS.read_bytes()
+                body = Handler.mechanics if path == "/local/mechanics.json" else ODDS.read_bytes()
             except OSError:
                 self.send_error(404)
                 return
@@ -160,6 +164,7 @@ def main():
             sys.exit(str(e))
         Handler.game_text = babble.to_text(entries).encode("utf-8")
         Handler.game_etag = '"' + hashlib.sha256(Handler.game_text).hexdigest()[:32] + '"'
+        Handler.mechanics = json.dumps(babble.read_explanations(args.game, entries)).encode("utf-8")
         note = f"Towers of Babble: {len(entries):,} words"
 
     handler = functools.partial(Handler, directory=str(ROOT))

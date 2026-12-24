@@ -1,4 +1,5 @@
-import { cleanLetters, compileFilter, FilterError } from "./engine.js";
+import { cleanLetters, compileFilter, FilterError, parseOdds } from "./engine.js";
+import { AS_OF, setTopics, topic } from "./mechanics.js";
 import { count, counting } from "./stats.js";
 
 const $ = (id) => document.getElementById(id);
@@ -28,7 +29,8 @@ let typesOn = new Set(); // types the Type checklist shows
 let loadedText = "Loading the word list…";
 let nextId = 1;
 let pending = null; // { id, kind, opts, key } for a search; arrange: true to re-sort; more: true
-let tab = "solve";
+let tab = "solve"; // the last search tab open; Game Mechanics can cover it
+let mechanics = false;
 let openKeys = new Map(); // combo disclosure key -> open, kept across re-renders of one search
 
 // The result on screen for each kind of search, so tabs and modes keep theirs.
@@ -147,6 +149,7 @@ function addFilter() {
 
   const field = filterField(`f${n}-field`, "Field");
   const fieldSel = field.querySelector("select");
+  fieldSel.dataset.tip = ""; // the field chosen
   fillSelect(fieldSel, BUILT_IN.map((f) => [f, f === "sc" ? "Scrabble" : f]), "budget");
   const scOpt = fieldSel.querySelector('option[value="sc"]');
   if (scOpt) { scOpt.title = "Scrabble score"; scOpt.setAttribute("aria-label", "Scrabble score"); }
@@ -721,6 +724,7 @@ function onMessage({ data }) {
       countChanged();
       syncFilterButtons();
       render();
+      if (source === "game") loadMechanics();
     }
     setBusy(Boolean(pending));
     checkMeaning(checkExpr());
@@ -1061,6 +1065,7 @@ function renderColhead(k) {
       b.innerHTML = `${text} <span class="${dir ? "down" : "up"}">${ARROW}</span>${then ? '<span class="rank2" aria-hidden="true">2</span>' : ""}`;
       const name = field === "sc" ? "Scrabble score" : label;
       if (field === "sc") b.title = "Scrabble score";
+      else b.dataset.tip = field;
       b.setAttribute("aria-label", lead
         ? `${name}, sorted ${dirLabels(field)[a.d1 ? 1 : 0]}. Select to reverse.`
         : then ? `${name}, then by ${dirLabels(field)[a.d2 ? 1 : 0]}. Select to sort by ${name} first.`
@@ -1090,13 +1095,20 @@ function srHeader(k) {
 
 const cell = (c, html, num) => `<span role="cell" class="c-${c}${num ? " num" : ""}">${html}</span>`;
 
+// An effect line as HTML, each stat name in it set up for a hover note.
+let statNames = null;
+function effectHtml(text) {
+  statNames ||= new RegExp(`(?<![a-z-])(?:${[...attrNames].sort((a, b) => b.length - a.length).map((n) => esc(n).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![a-z-])`, "g");
+  return attrNames.length ? esc(text).replace(statNames, (n) => `<span data-tip="${n}">${n}</span>`) : esc(text);
+}
+
 function wordRow(w, info, cls) {
   const i = info[w];
   if (cls === "e-words") {
     return `<div role="row" class="row ${cls}">${cell("w", w)}${cell("len", w.length, true)}${cell("sc", scOf(w), true)}</div>`;
   }
   if (!i) return `<div role="row" class="row ${cls}">${cell("w", w)}${cell("type", "")}${cell("budget", "", true)}${cell("sc", "", true)}${cell("fx", "Not in the game's list.")}</div>`;
-  return `<div role="row" class="row ${cls}">${cell("w", w)}${cell("type", esc(i.type))}${cell("budget", esc(i.budget), true)}${cls === "g-combos" ? "" : cell("sc", i.sc, true)}${cell("fx", esc(i.effect))}</div>`;
+  return `<div role="row" class="row ${cls}">${cell("w", w)}${cell("type", esc(i.type))}${cell("budget", esc(i.budget), true)}${cls === "g-combos" ? "" : cell("sc", i.sc, true)}${cell("fx", effectHtml(i.effect))}</div>`;
 }
 
 const SC = { a: 1, b: 3, c: 3, d: 2, e: 1, f: 4, g: 2, h: 4, i: 1, j: 8, k: 5, l: 1, m: 3, n: 1, o: 1, p: 3, q: 10, r: 1, s: 1, t: 1, u: 1, v: 4, w: 4, x: 8, y: 4, z: 10 };
@@ -1263,7 +1275,7 @@ function comboItem(c, info) {
   s.innerHTML = part("w", `${CHEV}<span class="cw">${words}</span>${leftTiles(c.left)}`)
     + part("type", esc(kinds.join(", ")), kinds.length > 1 ? "Types" : "Type")
     + part("budget", budget, "Budget", true)
-    + part("fx", i ? `${esc(L)}: ${esc(i.effect)}` : "", "Effect");
+    + part("fx", i ? `${esc(L)}: ${effectHtml(i.effect)}` : "", "Effect");
   d.append(s);
   const key = `${words}|${c.left}`;
   const fill = () => {
@@ -1517,6 +1529,7 @@ function radios(box, name, items, value, onPick) {
     i.value = v;
     i.checked = v === value;
     i.addEventListener("change", () => onPick(v));
+    l.dataset.tip = v;
     if (v === "sc") { l.title = "Scrabble score"; i.setAttribute("aria-label", "Scrabble score"); }
     l.append(i, ` ${label}`);
     fs.append(l);
@@ -1744,18 +1757,23 @@ function drawRemains() {
     if (best === null) first.append(" - no word");
     else note.append(el("p", "", "…"));
   }
-  note.hidden = false;
-  note.style.left = "0"; // full width while it is measured
-  // Under the row, or above it when there is no room.
-  const r = row.getBoundingClientRect();
-  const left = Math.min(x, document.documentElement.clientWidth - note.offsetWidth - 8);
+  placeNote(note, row, x);
+}
+
+// Under the element, or above it when there is no room.
+function placeNote(box, target, x) {
+  box.hidden = false;
+  box.style.left = "0"; // full width while it is measured
+  const r = target.getBoundingClientRect();
+  const left = Math.min(x, document.documentElement.clientWidth - box.offsetWidth - 8);
   const below = r.bottom + 4;
-  note.style.left = `${Math.max(8, left)}px`;
-  note.style.top = `${below + note.offsetHeight > window.innerHeight ? r.top - note.offsetHeight - 4 : below}px`;
+  box.style.left = `${Math.max(8, left)}px`;
+  box.style.top = `${below + box.offsetHeight > window.innerHeight ? r.top - box.offsetHeight - 4 : below}px`;
 }
 
 out.addEventListener("pointerover", (e) => {
   if (e.pointerType === "touch") return;
+  if (tipFor(e.target)) { hideRemains(); return; } // the stat's own note shows instead
   const row = wordRowOf(e.target);
   if (row && hovered && hovered.row === row) return;
   hideRemains();
@@ -1764,12 +1782,97 @@ out.addEventListener("pointerover", (e) => {
 out.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") hideRemains(); });
 // Touch has no hover: a tap shows the note, and the next touch or scroll hides it.
 out.addEventListener("click", (e) => {
-  const row = e.pointerType === "touch" && wordRowOf(e.target);
+  const row = e.pointerType === "touch" && !tipFor(e.target) && wordRowOf(e.target);
   if (row) showRemains(row, e.clientX);
 });
 document.addEventListener("pointerdown", hideRemains);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideRemains(); });
 addEventListener("scroll", hideRemains, { passive: true });
+
+// ---------------------------------------------------------------- Game Mechanics
+
+// The tab lists every topic; anything with data-tip="<name>" shows that topic's
+// text on hover, keyboard focus or tap. Names without a topic show nothing.
+async function loadMechanics() {
+  const get = async (name) => {
+    const r = await fetch(`local/${name}.json`);
+    return r.ok ? r.json() : null;
+  };
+  const [stats, odds] = await Promise.all([
+    get("mechanics").catch(() => null),
+    get("odds").then((o) => o && parseOdds(o)).catch(() => null),
+  ]);
+  drawMechanics(Array.isArray(stats) ? stats : [], odds);
+}
+
+function drawMechanics(stats, odds) {
+  const list = setTopics(stats, odds);
+  const top = $("mech-top");
+  top.textContent = "";
+  for (const name of ["budget", "reroll odds"]) {
+    const t = topic(name);
+    top.append(el("h2", "", t.name), el("p", "", t.text));
+  }
+  $("mech-date").textContent = stats.length
+    ? `Read from your copy of the game. The rest of this tab is as of ${AS_OF}.`
+    : `As of ${AS_OF}. X is the stat's value.`;
+  $("mech-stats").replaceChildren(...list.map((t) => {
+    const d = el("div");
+    d.append(el("dt", "", t.name), ...[t.text, t.note].filter(Boolean).map((x) => el("dd", "", x)));
+    return d;
+  }));
+}
+drawMechanics([], null);
+
+const tip = $("tip");
+let tipTimer = null;
+let tipTarget = null;
+
+// { target, topic } when el sits in something with a hover note, else null.
+function tipFor(node) {
+  const target = node.closest && node.closest("[data-tip]");
+  const t = target && topic(target.tagName === "SELECT" ? target.value : target.dataset.tip);
+  return t ? { target, topic: t } : null;
+}
+
+function hideTip() {
+  clearTimeout(tipTimer);
+  if (tipTarget) tipTarget.removeAttribute("aria-describedby");
+  tipTarget = null;
+  tip.hidden = true;
+}
+
+function showTip({ target, topic: t }, x) {
+  hideTip();
+  tipTarget = target;
+  target.setAttribute("aria-describedby", "tip");
+  tip.replaceChildren(el("b", "", t.name), ...[t.text, t.note].filter(Boolean).map((s) => el("p", "", s)));
+  placeNote(tip, target, x);
+}
+
+document.addEventListener("pointerover", (e) => {
+  if (e.pointerType === "touch") return;
+  const found = tipFor(e.target);
+  if (found && found.target === tipTarget) return;
+  hideTip();
+  if (found) tipTimer = setTimeout(() => showTip(found, e.clientX + 12), 250);
+});
+document.documentElement.addEventListener("pointerleave", hideTip);
+document.addEventListener("focusin", (e) => {
+  const found = e.target.matches(":focus-visible") && e.target.tagName === "BUTTON" && tipFor(e.target);
+  if (found) showTip(found, found.target.getBoundingClientRect().left);
+});
+document.addEventListener("focusout", hideTip);
+document.addEventListener("pointerdown", hideTip);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideTip(); });
+addEventListener("scroll", hideTip, { passive: true });
+// A tap on a stat name shows its note, and doesn't open or close the combo it is in.
+document.addEventListener("click", (e) => {
+  const found = e.pointerType === "touch" && e.target.closest("span[data-tip]") && tipFor(e.target);
+  if (!found) return;
+  e.preventDefault();
+  showTip(found, e.clientX);
+}, true);
 
 // ---------------------------------------------------------------- Reroll
 
@@ -1956,8 +2059,12 @@ function typesNote() {
 function estNote(d) {
   const e = el("p", "est");
   e.innerHTML = `${INFO_ICON}<span></span>`;
-  e.lastChild.textContent = `${d.oddsLabel}, ${d.trials.toLocaleString()} trials`
-    + (d.ms !== undefined ? `, ${(d.ms / 1000).toFixed(1)} s.` : ".");
+  const odds = el("button", "linklike", d.oddsLabel);
+  odds.type = "button";
+  odds.dataset.tip = "reroll odds";
+  odds.addEventListener("click", () => { hideTip(); selectTab("mechanics", true); scrollTo({ top: 0 }); });
+  e.lastChild.append(odds, `, ${d.trials.toLocaleString()} trials`
+    + (d.ms !== undefined ? `, ${(d.ms / 1000).toFixed(1)} s.` : "."));
   out.append(e);
 }
 
@@ -2000,7 +2107,8 @@ function renderReroll(d) {
   if (d.have) {
     const { word, info: i, count } = d.have;
     const p = el("p", "rr-have", `${{ filter: "Best match", budget: "Highest budget", longest: "Longest word", every: "Every letter" }[d.goal]} ${d.goal === "every" ? "used" : "in this letter pool"}: `);
-    p.append(el("b", "", word), i ? ` - ${[i.type, `budget ${i.budget}`, i.effect].filter(Boolean).join(" - ")}` : "");
+    p.append(el("b", "", word), "");
+    if (i) p.insertAdjacentHTML("beforeend", ` - ${[esc(i.type), `<span data-tip="budget">budget</span> ${esc(i.budget)}`, effectHtml(i.effect)].filter(Boolean).join(" - ")}`);
     if (d.goal === "filter") p.append(` (${plural(count, "word")} ${count === 1 ? "matches" : "match"})`);
     out.append(p);
   }
@@ -2168,10 +2276,11 @@ function switchMode() {
 }
 
 function selectTab(t, focus) {
-  if (t === tab) return;
+  if (t === (mechanics ? "mechanics" : tab)) return;
   closePop();
   clearFieldErrors();
-  tab = t;
+  mechanics = t === "mechanics";
+  if (!mechanics) tab = t;
   if (t === "reroll") worker.postMessage({ type: "prepare" });
   for (const b of document.querySelectorAll('[role="tab"]')) {
     const on = b.dataset.tab === t;
@@ -2180,6 +2289,9 @@ function selectTab(t, focus) {
     if (on && focus) b.focus();
   }
   for (const f of document.querySelectorAll('form[role="tabpanel"]')) f.hidden = f.dataset.tab !== t;
+  $("panel-mechanics").hidden = !mechanics;
+  results.hidden = mechanics;
+  if (mechanics) return;
   homeFilters();
   countChanged();
   setBusy(Boolean(pending));
@@ -2290,15 +2402,15 @@ function resetTab() {
   focusBox();
 }
 
-const TABS = ["solve", "lookup", "reroll"];
+const TABS = ["solve", "lookup", "reroll", "mechanics"];
 document.querySelector('[role="tablist"]').addEventListener("click", (e) => {
   const b = e.target.closest('[role="tab"]');
   if (!b) return;
   selectTab(b.dataset.tab);
-  focusBox();
+  if (!mechanics) focusBox();
 });
 document.querySelector('[role="tablist"]').addEventListener("keydown", (e) => {
-  const i = TABS.indexOf(tab);
+  const i = TABS.indexOf(mechanics ? "mechanics" : tab);
   const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 }[e.key];
   if (to === undefined) return;
   e.preventDefault();

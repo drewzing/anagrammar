@@ -44,7 +44,8 @@ Restart `serve.py` after the game updates, so it reads the new files.
 |---|---|
 | the word list | display names for stats, such as `attack speed aura` (a new stat still shows, under the data file's name) |
 | cursed and blocked words | type names (tower, harvester, mod) |
-| each word's type, budget, stats and effects | letter odds and reroll costs, if you made a `local/odds.json` (anagrammar warns when the game's code has changed since) |
+| each word's type, budget, stats and effects, and the game's explanation of each stat | letter odds and reroll costs, if you made a `local/odds.json` (anagrammar warns when the game's code has changed since) |
+| | the Game Mechanics tab's other texts, dated on the tab |
 
 ## Command line
 Needs Python 3.8 or later and no packages.

@@ -402,6 +402,28 @@ details.crow .sub .c-w { padding-left: 2.1rem; }
   padding: .4rem .7rem; font-size: 15px; box-shadow: 0 8px 20px rgba(0,0,0,.5); overflow-wrap: anywhere;
 }
 .remains[hidden] { display: none; }
+.tip { font-size: 14px; }
+.tip b { font-family: inherit; }
+.tip p + p { margin-top: .3rem; }
+span[data-tip]:hover { text-decoration: underline dotted; text-underline-offset: .2em; }
+.linklike {
+  background: none; border: 0; padding: 0; min-height: 0; font: inherit; color: var(--pop);
+  text-decoration: underline; cursor: pointer;
+}
+.linklike:hover { color: var(--pop-hover); }
+
+/* ---------- Game Mechanics ---------- */
+.mechanics { background: var(--surface); border-radius: 0 0 10px 10px; padding: 1.25rem; }
+.mechanics h2 { font-size: 20px; margin: 0 0 .35rem; }
+.mechanics p { margin: 0 0 1.25rem; max-width: 44rem; }
+.mechanics .help { font-size: 15px; }
+.topics { margin: 0; }
+.topics > div { break-inside: avoid; padding: 0 0 1rem; }
+.topics dt { font-weight: 600; }
+.topics dd { margin: 0; font-size: 15px; }
+.topics dd + dd { margin-top: .25rem; color: var(--text-2); }
+@media (min-width: 860px) { .topics { columns: 2; column-gap: 2rem; } }
+
 .remains p { margin: 0; }
 .remains b { font-family: var(--mono); }
 .pop.wide { overflow-y: auto; width: min(36rem, calc(100vw - 16px)); max-width: none; }
@@ -510,6 +532,7 @@ details.crow .sub .c-w { padding-left: 2.1rem; }
   details.crow .sub .c-w { padding-left: 0; }
   details.crow[open] > summary > .c-type, details.crow[open] > summary > .c-fx { display: none; }
   .tab { padding: .5rem .55rem; font-size: 14px; }
+  .tab-long { display: none; }
   .verdict { column-gap: .4rem; }
   .vtile { width: max(2.2rem, calc(var(--sc-ch, 5) * 1ch + .3rem)); }
   .vtile .rtile { width: 2.1rem; height: 2.5rem; font-size: 18px; }
