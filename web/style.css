@@ -355,6 +355,14 @@ details.crow .sub .c-w { padding-left: 1.5rem; }
   padding: .5rem .85rem .65rem; box-shadow: 0 8px 20px rgba(0,0,0,.5);
 }
 .pop[hidden] { display: none; }
+.remains {
+  position: fixed; z-index: 30; max-width: min(26rem, calc(100vw - 16px)); pointer-events: none;
+  background: var(--code-bg); border: 1px solid var(--text-3); border-radius: 8px;
+  padding: .4rem .7rem; font-size: 15px; box-shadow: 0 8px 20px rgba(0,0,0,.5); overflow-wrap: anywhere;
+}
+.remains[hidden] { display: none; }
+.remains p { margin: 0; }
+.remains b { font-family: var(--mono); }
 .pop.wide { width: min(36rem, calc(100vw - 16px)); max-width: none; }
 .pop .pop-list { border: 0; padding: 0; margin: 0 0 .3rem; min-width: 0; }
 .pop .pop-list legend { padding: .2rem 0; color: var(--text-3); font-size: 14px; }

@@ -433,6 +433,8 @@ function startWorker() {
 function restart() {
   worker.terminate();
   pending = null;
+  hideRemains();
+  for (const [key, best] of bests) if (best === undefined) bests.delete(key); // never answered
   startWorker();
 }
 
@@ -645,6 +647,11 @@ function onMessage({ data }) {
     for (const t of ["solve", "lookup", "reroll"]) $(`go-${t}`).disabled = true;
     return;
   }
+  if (data.type === "remains") {
+    bests.set(data.key, data.best);
+    if (hovered && hovered.key === data.key) drawRemains();
+    return;
+  }
   if (!pending || data.id !== pending.id) return;
   if (data.type === "progress") {
     const before = Math.round((pending.progress || 0) * 100);
@@ -781,6 +788,7 @@ function focusKey() {
 }
 
 function draw() {
+  hideRemains();
   const k = activeKind();
   const v = views[k];
   rhead.append($("colhead")); // back from the results (narrow screens), before they are cleared
@@ -1580,6 +1588,94 @@ pop.addEventListener("focusout", (e) => {
   if (popAnchor && e.relatedTarget && !pop.contains(e.relatedTarget) && e.relatedTarget !== popAnchor) closePop();
 });
 addEventListener("resize", placePop);
+
+// ---------------------------------------------------------------- Remains
+
+// Resting on a word in Single word results shows the tiles it leaves, and the best
+// word they can make. The worker finds it; answers are kept by tiles left and types.
+const note = $("remains");
+const bests = new Map(); // key -> { word, info }, null for no word, undefined while asked
+let hovered = null; // { row, x, letters, blanks, types, key }
+let hoverTimer = null;
+
+function hideRemains() {
+  clearTimeout(hoverTimer);
+  hovered = null;
+  note.hidden = true;
+}
+
+// The tiles left once word is taken from the letters that made these results.
+function tilesLeft(word) {
+  const { data, opts } = views.single;
+  const left = [...data.letters].sort();
+  let blanks = opts.blanks;
+  for (const ch of word) {
+    const i = left.indexOf(ch);
+    if (i >= 0) left.splice(i, 1);
+    else blanks--;
+  }
+  return { letters: left.join(""), blanks };
+}
+
+const wordRowOf = (target) => (activeKind() === "single" && views.single && views.single.data
+  ? target.closest("#out .row, #out .words > span") : null);
+
+function showRemains(row, x) {
+  const { letters, blanks } = tilesLeft((row.querySelector(".c-w") || row).textContent);
+  const kinds = typesOpt();
+  const key = `${letters}|${blanks}|${kinds}`;
+  hovered = { row, x, letters, blanks, key };
+  if (letters.length + blanks >= 2 && !bests.has(key)) {
+    bests.set(key, undefined);
+    worker.postMessage({ type: "remains", key, letters, blanks, types: kinds });
+  }
+  drawRemains();
+}
+
+function drawRemains() {
+  const { row, x, letters, blanks, key } = hovered;
+  const tiles = [letters && spaced(letters), blanks && plural(blanks, "blank")].filter(Boolean).join(" + ");
+  const best = letters.length + blanks < 2 ? null : bests.get(key);
+  const first = el("p", "", "Remains: ");
+  first.append(el("b", "", tiles || "nothing"));
+  note.replaceChildren(first);
+  if (best) {
+    const i = best.info;
+    const line = el("p", "");
+    line.append(el("b", "", best.word), i
+      ? ` - ${[i.type, `budget ${i.budget}`, i.effect].filter(Boolean).join(" - ")}`
+      : ` - ${best.word.length} letters`);
+    note.append(line);
+  } else if (tiles) {
+    if (best === null) first.append(" - no word");
+    else note.append(el("p", "", "…"));
+  }
+  note.hidden = false;
+  note.style.left = "0"; // full width while it is measured
+  // Under the row, or above it when there is no room.
+  const r = row.getBoundingClientRect();
+  const left = Math.min(x, document.documentElement.clientWidth - note.offsetWidth - 8);
+  const below = r.bottom + 4;
+  note.style.left = `${Math.max(8, left)}px`;
+  note.style.top = `${below + note.offsetHeight > window.innerHeight ? r.top - note.offsetHeight - 4 : below}px`;
+}
+
+out.addEventListener("pointerover", (e) => {
+  if (e.pointerType === "touch") return;
+  const row = wordRowOf(e.target);
+  if (row && hovered && hovered.row === row) return;
+  hideRemains();
+  if (row) hoverTimer = setTimeout(() => showRemains(row, e.clientX + 12), 150);
+});
+out.addEventListener("pointerleave", (e) => { if (e.pointerType !== "touch") hideRemains(); });
+// Touch has no hover: a tap shows the note, and the next touch or scroll hides it.
+out.addEventListener("click", (e) => {
+  const row = e.pointerType === "touch" && wordRowOf(e.target);
+  if (row) showRemains(row, e.clientX);
+});
+document.addEventListener("pointerdown", hideRemains);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideRemains(); });
+addEventListener("scroll", hideRemains, { passive: true });
 
 // ---------------------------------------------------------------- Reroll
 

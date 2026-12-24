@@ -204,9 +204,24 @@ async function rerollRun({ id, opts }) {
   return { type: "result", kind: "reroll", ...job.result, ms: Date.now() - started };
 }
 
+// The best word the tiles left after another word can make: highest budget with
+// game data, else longest. null when they make none.
+function bestLeft({ letters, blanks, types }) {
+  const r = singleWords(words, {
+    letters, blanks, types, game, min: 2, group: "none",
+    order: game ? "budget:desc,length:desc" : "length:desc,sc:desc",
+  });
+  const word = r.hits[0];
+  return word ? { word, info: r.info[word] || null } : null;
+}
+
 onmessage = async ({ data }) => {
   await ready;
   if (!words) return;
+  if (data.type === "remains") {
+    postMessage({ type: "remains", key: data.key, best: bestLeft(data) });
+    return;
+  }
   const { id } = data;
   try {
     let r;
