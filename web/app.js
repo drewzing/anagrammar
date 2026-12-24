@@ -20,6 +20,8 @@ const PIN = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hi
 let worker = null;
 let wordCount = 0;
 let source = "enable"; // "game" when the local server supplies the game's list
+// A local copy may have game data: hold back the download notice until that's known.
+if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) document.body.dataset.source = "loading";
 let attrNames = [];
 let types = []; // the game's types, in TYPE_ORDER
 let typesOn = new Set(); // types the Type checklist shows
