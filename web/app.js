@@ -1926,8 +1926,16 @@ function renderReroll(d) {
   t.setAttribute("role", "table");
   t.style.setProperty("--n", String(Math.min(n, 4)));
   t.innerHTML = `<caption class="sr-only">Keep sets tried, best first${n > 1 ? `: ${label.toLowerCase()} after 1 to ${n} rerolls` : ""}</caption><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Option</th>${heads}</tr></thead><tbody role="rowgroup">${
-    d.sets.map((x, i) => `<tr role="row"${i >= 10 ? " hidden" : ""}${x.best ? ' class="best"' : ""}><th role="rowheader" scope="row">${setLabel(x, d.rack.length)}${x.best ? ' <span class="tag">best</span>' : ""}</th>${cells(x)}</tr>`).join("")
+    d.sets.map((x, i) => `<tr role="row"${i >= 10 ? " hidden" : ""}${x.best ? ' class="best"' : ""}><th role="rowheader" scope="row"><button type="button" class="take">${setLabel(x, d.rack.length)}</button>${x.best ? ' <span class="tag">best</span>' : ""}</th>${cells(x)}</tr>`).join("")
   }</tbody>`;
+  // Choosing a row means that reroll was done: its kept tiles become the rack, ready
+  // for the new ones. The button inside is the same thing for the keyboard.
+  t.addEventListener("click", (e) => {
+    const row = e.target.closest("tbody tr");
+    if (!row) return;
+    const x = d.sets[row.sectionRowIndex];
+    setBox(x.reroll ? x.keep : d.rack, true); // keep all: the rack as it was typed
+  });
   const wrap = el("div", "compare-wrap");
   wrap.append(t);
   out.append(wrap);
@@ -1939,6 +1947,7 @@ function renderReroll(d) {
   }
   estNote(d);
   out.append(el("p", "help", "The number under each tile is how much keeping it adds."));
+  out.append(el("p", "help", "After a reroll, select its row to leave only the kept tiles in Rack."));
 }
 
 // ---------------------------------------------------------------- tabs, mode, options fold
@@ -2003,10 +2012,42 @@ function selectTab(t, focus) {
 
 // The active tab's letter box, with the cursor at the end of its text.
 const BOX = { solve: "letters", lookup: "pattern", reroll: "rack" };
-function focusBox() {
+function focusBox(preventScroll = false) {
   const box = $(BOX[tab]);
-  box.focus();
+  box.focus({ preventScroll });
   box.setSelectionRange(box.value.length, box.value.length);
+}
+
+// Scroll up to an element: the speed is a parabola, rising to halfway, then falling.
+// The user's own scrolling or tapping takes over at once.
+function glideTo(target) {
+  const from = window.scrollY;
+  const to = Math.max(0, from + target.getBoundingClientRect().top - 80);
+  if (to >= from) return;
+  const go = (top) => window.scrollTo({ top, behavior: "instant" });
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { go(to); return; }
+  const ms = Math.min(900, 350 + (from - to) / 4);
+  const stop = new AbortController();
+  for (const type of ["wheel", "touchstart", "pointerdown"]) addEventListener(type, () => stop.abort(), { passive: true, signal: stop.signal });
+  const start = performance.now();
+  const step = (now) => {
+    if (stop.signal.aborted) return;
+    const t = Math.min(1, Math.max(0, (now - start) / ms));
+    go(from + (to - from) * t * t * (3 - 2 * t));
+    if (t < 1) requestAnimationFrame(step);
+    else stop.abort();
+  };
+  requestAnimationFrame(step);
+}
+
+// Put letters in the active tab's box as if typed, ready for more.
+function setBox(letters, glide = false) {
+  clearFieldErrors();
+  const box = $(BOX[tab]);
+  box.value = letters;
+  box.dispatchEvent(new Event("input", { bubbles: true }));
+  focusBox(glide);
+  if (glide) glideTo(box);
 }
 
 // Import: copy the letters from another tab's box into this one's.
@@ -2020,11 +2061,7 @@ function importMenu(box) {
     b.disabled = !letters;
     b.addEventListener("click", () => {
       closePop();
-      clearFieldErrors();
-      const to = $(BOX[tab]);
-      to.value = letters;
-      to.dispatchEvent(new Event("input", { bubbles: true }));
-      focusBox();
+      setBox(letters);
     });
     box.append(b);
   }

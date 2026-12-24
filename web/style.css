@@ -413,6 +413,9 @@ details.crow .sub .c-w { padding-left: 1.5rem; }
 .compare-wrap { overflow-x: auto; max-width: 100%; }
 .compare tr[hidden] { display: none !important; }
 .show-all { margin-bottom: 1rem; }
+.compare tbody tr { cursor: pointer; }
+.compare tbody tr:hover .take { color: var(--pop-hover); }
+.compare .take { font: inherit; color: inherit; background: none; border: 0; padding: 0; min-height: 0; text-align: left; cursor: pointer; }
 .compare .set { white-space: nowrap; font-family: var(--mono); }
 .compare .unit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .slow-note { margin-top: .4rem; }
