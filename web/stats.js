@@ -14,9 +14,10 @@ export const NAMES = new Set([
 ]);
 
 // The address that counts one use, or a visit with no name. null: not on the list.
+// The site also counts other projects, so each name starts with this one's.
 export function countUrl(name) {
   if (name !== undefined && !NAMES.has(name)) return null;
-  const q = new URLSearchParams(name === undefined ? { p: "/anagrammar/", t: "anagrammar" } : { p: name, e: "true" });
+  const q = new URLSearchParams(name === undefined ? { p: "/anagrammar/", t: "anagrammar" } : { p: `anagrammar: ${name}`, e: "true" });
   q.set("rnd", Math.random().toString(36).slice(2, 7));
   return `${ENDPOINT}?${q}`;
 }

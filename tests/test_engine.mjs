@@ -186,7 +186,7 @@ function check(name, ok) {
   check("usage counts: off here", counting === false && count("reset") === undefined);
   check("usage counts: only listed names", ["search: aeirtsn", "aeirtsn", "", null].every((x) => countUrl(x) === null));
   const q = new URL(countUrl("search: reroll")).searchParams;
-  check("usage counts: only the name is sent", [...q.keys()].join() === "p,e,rnd" && q.get("p") === "search: reroll" && q.get("e") === "true");
+  check("usage counts: only the name is sent", [...q.keys()].join() === "p,e,rnd" && q.get("p") === "anagrammar: search: reroll" && q.get("e") === "true");
 }
 console.log(`\n${cases.length + checks.length - fail}/${cases.length + checks.length} cases and checks pass`);
 process.exit(fail ? 1 : 0);
