@@ -2020,7 +2020,14 @@ function renderReroll(d) {
   const val = (x) => `${x.text}${d.unit}`;
   const n = d.rerolls || 1;
   const after = n > 1 ? `within ${n} rerolls` : "after this reroll";
-  out.append(el("p", "rr-sum", best.reroll
+  // Average goals compare with the word already in the pool; chance goals with keeping every tile.
+  const current = { budget: "Current highest budget", longest: "Current longest word" }[d.goal];
+  const has = current && `${current}: ${Number(now.text).toLocaleString()}${d.unit}`;
+  if (current) {
+    out.append(el("p", "rr-sum", best.reroll
+      ? `${has}; after ${n > 1 ? `up to ${n} rerolls` : "reroll"}: ${val(best)}`
+      : has));
+  } else out.append(el("p", "rr-sum", best.reroll
     ? `${label}: ${val(best)} ${after}, against ${val(now)} keeping all ${d.rack.length}.`
     : `${label}: ${val(now)} keeping all ${d.rack.length}.`));
   // What the figures mean, folded. Several rerolls: also how the plan stops, and that it is a floor (CLI wording).
