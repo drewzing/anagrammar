@@ -2166,6 +2166,7 @@ function selectTab(t, focus) {
   closePop();
   clearFieldErrors();
   tab = t;
+  if (t === "reroll") worker.postMessage({ type: "prepare" });
   for (const b of document.querySelectorAll('[role="tab"]')) {
     const on = b.dataset.tab === t;
     b.setAttribute("aria-selected", String(on));

@@ -1,7 +1,7 @@
 // Runs searches off the main thread. Loads the word list once per worker.
 
 import {
-  parseWords, parseGame, singleWords, multiSearch, multiTop, lookup, checkArrange, rerollJob, parseOdds,
+  parseWords, parseGame, singleWords, multiSearch, multiTop, lookup, checkArrange, rerollJob, wordTree, parseOdds,
   attrNames, canonical, UsageError, MULTI_ORDERS, TYPE_ORDER,
 } from "./engine.js";
 import { checkFilter } from "./check.js";
@@ -249,6 +249,10 @@ onmessage = async ({ data }) => {
       if (!(e instanceof UsageError)) throw e; // the page shows filter errors itself
     }
     postMessage({ type: "check", key: data.key, result: r });
+    return;
+  }
+  if (data.type === "prepare") { // Reroll was opened: build its word tree before the first search
+    wordTree(words);
     return;
   }
   if (data.type === "remains") {

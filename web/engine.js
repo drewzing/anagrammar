@@ -1414,116 +1414,136 @@ function makeDrawer(odds) {
   };
 }
 
-// Words keyed by their sorted letters, as flat arrays. Each node keeps the
-// best value in its subtree so the searches can prune. Children always have
-// higher indexes than their parent.
-function buildTrie(words, minLen, budgetOf, match) {
-  const letter = [0], first = [-1], next = [-1], parent = [-1], depth = [0];
-  const end = [0], budget = [0], hit = [0];
-  for (const w of words) {
-    if (!isAlpha(w) || w.length < minLen) continue;
-    const key = [...w].sort();
-    let node = 0;
-    for (const ch of key) {
-      const c = ch.charCodeAt(0) - A;
-      let k = first[node];
-      while (k !== -1 && letter[k] !== c) k = next[k];
-      if (k === -1) {
-        k = letter.length;
-        letter.push(c); first.push(-1); next.push(first[node]); parent.push(node);
-        depth.push(depth[node] + 1); end.push(0); budget.push(0); hit.push(0);
-        first[node] = k;
-      }
-      node = k;
-    }
-    end[node] = 1;
-    budget[node] = Math.max(budget[node], budgetOf(w));
-    if (match && match(w)) hit[node] = 1;
-  }
-  const n = letter.length;
-  const subDepth = new Int32Array(n), subBudget = new Float64Array(n), subHit = new Uint8Array(n);
-  for (let i = 0; i < n; i++) {
-    subDepth[i] = end[i] ? depth[i] : 0;
-    subBudget[i] = budget[i];
-    subHit[i] = hit[i];
-  }
-  for (let i = n - 1; i > 0; i--) {
-    const p = parent[i];
-    if (subDepth[i] > subDepth[p]) subDepth[p] = subDepth[i];
-    if (subBudget[i] > subBudget[p]) subBudget[p] = subBudget[i];
-    if (subHit[i]) subHit[p] = 1;
-  }
-  return {
-    letter: Int32Array.from(letter), first: Int32Array.from(first), next: Int32Array.from(next),
-    depth: Int32Array.from(depth), end: Uint8Array.from(end), budget: Float64Array.from(budget),
-    hit: Uint8Array.from(hit), subDepth, subBudget, subHit,
+// Every word by its letters, rarest letter first, as a tree in depth-first order:
+// node k's first child is k + 1 (when kids[k]), its next sibling next[k]. Built once
+// per word list; fillTree then marks which words count, so a new goal or filter
+// doesn't rebuild it. Rare letters first means a pool without q skips every q word.
+const trees = new WeakMap(); // word list -> tree
+export function wordTree(words) {
+  let t = trees.get(words);
+  if (t) return t;
+  const freq = new Array(26).fill(0);
+  const alpha = words.map(isAlpha);
+  words.forEach((w, i) => { if (alpha[i]) for (const ch of new Set(w)) freq[ch.charCodeAt(0) - A]++; });
+  const order = [...freq.keys()].sort((a, b) => freq[a] - freq[b] || a - b);
+  const rank = [];
+  order.forEach((c, r) => { rank[c] = r; });
+  const keys = words.map((w, i) => (alpha[i]
+    ? String.fromCharCode(...Array.from(w, (ch) => A + rank[ch.charCodeAt(0) - A]).sort((a, b) => a - b)) : ""));
+  const sorted = [...keys.keys()].filter((i) => keys[i]).sort((a, b) => (keys[a] < keys[b] ? -1 : keys[a] > keys[b] ? 1 : 0));
+  const shared = (a, b) => { let c = 0; while (c < a.length && c < b.length && a[c] === b[c]) c++; return c; };
+  let size = 1, last = "";
+  for (const i of sorted) { size += keys[i].length - shared(last, keys[i]); last = keys[i]; }
+  t = {
+    order, size, letter: new Uint8Array(size), next: new Int32Array(size).fill(-1), parent: new Int32Array(size),
+    depth: new Uint16Array(size), kids: new Uint8Array(size), at: new Int32Array(words.length).fill(-1), // word -> node
   };
+  const path = [0]; // the last word's node at each depth
+  let node = 1;
+  last = "";
+  for (const i of sorted) {
+    const key = keys[i], c = shared(last, key);
+    for (let d = c; d < key.length; d++) {
+      t.letter[node] = key.charCodeAt(d) - A;
+      t.parent[node] = path[d];
+      t.depth[node] = d + 1;
+      t.kids[path[d]] = 1;
+      if (d === c && d < last.length) t.next[path[d + 1]] = node;
+      path[d + 1] = node++;
+    }
+    t.at[i] = path[key.length];
+    last = key;
+  }
+  trees.set(words, t);
+  return t;
+}
+
+// Each node's own best value and the best in its subtree, so searches can prune.
+// valueOf(word) is 0 for a word that doesn't count.
+function fillTree(t, words, valueOf) {
+  const own = new Float64Array(t.size);
+  words.forEach((w, i) => {
+    const k = t.at[i];
+    if (k < 0) return;
+    const v = valueOf(w);
+    if (v > own[k]) own[k] = v;
+  });
+  const sub = Float64Array.from(own);
+  for (let k = t.size - 1; k > 0; k--) if (sub[k] > sub[t.parent[k]]) sub[t.parent[k]] = sub[k];
+  return { ...t, own, sub };
 }
 
 // score(cnt, n) -> the goal's value for a rack (cnt: 26 counts, n tiles).
 function makeScorer(t, goal, minLen, maxWords) {
-  const { letter, first, next, depth, end, budget, hit, subDepth, subBudget, subHit } = t;
+  const { order, letter, next, depth, kids, own, sub } = t;
+  const cnt = new Int32Array(26); // by rarity, like the tree
+  const from = new Int32Array(27); // tiles of each letter or a commoner one
+  const byLength = goal === "longest";
 
-  function longest(node, cnt, best) {
-    if (end[node] && depth[node] > best) best = depth[node];
-    for (let k = first[node]; k !== -1; k = next[k]) {
-      const c = letter[k];
-      if (cnt[c] && subDepth[k] > best) { cnt[c]--; best = longest(k, cnt, best); cnt[c]++; }
+  // The best value among the words the tiles below node k can finish.
+  function best(k, b) {
+    for (let q = k + 1; q !== -1; q = next[q]) {
+      const c = letter[q];
+      if (sub[q] <= b || !cnt[c] || (byLength && depth[k] + from[c] <= b)) continue;
+      cnt[c]--;
+      if (own[q] > b) b = own[q];
+      if (kids[q]) b = best(q, b);
+      cnt[c]++;
     }
-    return best;
+    return b;
   }
-  function bestBudget(node, cnt, best) {
-    if (end[node] && budget[node] > best) best = budget[node];
-    for (let k = first[node]; k !== -1; k = next[k]) {
-      const c = letter[k];
-      if (cnt[c] && subBudget[k] > best) { cnt[c]--; best = bestBudget(k, cnt, best); cnt[c]++; }
-    }
-    return best;
+
+  // Every letter: can n tiles be used up by at most `left` words? Some word must
+  // use the rarest tile, and in the tree such a word starts with it.
+  const root = new Int32Array(26).fill(-1);
+  if (kids[0]) for (let q = 1; q !== -1; q = next[q]) root[letter[q]] = q;
+  function split(n, left) {
+    let c = 0;
+    while (!cnt[c]) c++;
+    if (left === 1) return whole(c);
+    const k = root[c];
+    if (k === -1) return false;
+    cnt[c]--;
+    const h = walk(k, n - 1, left);
+    cnt[c]++;
+    return h;
   }
-  function matches(node, cnt) {
-    if (hit[node]) return true;
-    for (let k = first[node]; k !== -1; k = next[k]) {
-      const c = letter[k];
-      if (cnt[c] && subHit[k]) {
-        cnt[c]--;
-        const h = matches(k, cnt);
-        cnt[c]++;
-        if (h) return true;
+  // Do all the tiles, the rarest being c, make one word?
+  function whole(c) {
+    let k = 0;
+    for (; c < 26; c++) {
+      for (let m = cnt[c]; m > 0; m--) {
+        if (!kids[k]) return false;
+        let q = k + 1;
+        while (q !== -1 && letter[q] !== c) q = next[q];
+        if (q === -1 || !sub[q]) return false;
+        k = q;
       }
+    }
+    return own[k] > 0;
+  }
+  function walk(k, n, left) {
+    if (own[k] > 0 && (n === 0 || (n >= minLen && split(n, left - 1)))) return true;
+    if (n === 0 || !kids[k]) return false;
+    for (let q = k + 1; q !== -1; q = next[q]) {
+      const c = letter[q];
+      if (!cnt[c] || !sub[q]) continue;
+      cnt[c]--;
+      const h = walk(q, n - 1, left);
+      cnt[c]++;
+      if (h) return true;
     }
     return false;
   }
-  // Can n tiles be used up by at most `left` words?
-  // Can n tiles be used up by at most `left` words of at most maxLen letters?
-  // Words are taken longest first, so this word has at least n / left letters
-  // and the words after it are no longer than it.
-  function split(cnt, n, left, maxLen) {
-    if (n === 0) return true;
-    if (left === 0 || n < minLen || n > left * maxLen) return false;
-    return walk(0, cnt, n, left, Math.max(minLen, Math.ceil(n / left)), maxLen);
-  }
-  function walk(node, cnt, n, left, need, maxLen) {
-    const d = depth[node];
-    if (end[node] && d >= need) {
-      const rest = n - d;
-      if (rest === 0 || (left > 1 && split(cnt, rest, left - 1, d))) return true;
-    }
-    if (d >= maxLen) return false;
-    for (let k = first[node]; k !== -1; k = next[k]) {
-      const c = letter[k];
-      if (cnt[c] && subDepth[k] >= need) {
-        cnt[c]--;
-        const h = walk(k, cnt, n, left, need, maxLen);
-        cnt[c]++;
-        if (h) return true;
-      }
-    }
-    return false;
-  }
-  if (goal === "longest") return (cnt) => longest(0, cnt, 0);
-  if (goal === "budget") return (cnt) => bestBudget(0, cnt, 0);
-  if (goal === "filter") return (cnt) => (matches(0, cnt) ? 1 : 0);
-  return (cnt, n) => (split(cnt, n, maxWords, n) ? 1 : 0);
+
+  const load = (counts) => { for (let r = 0; r < 26; r++) cnt[r] = counts[order[r]]; };
+  if (goal === "every") return (counts, n) => { load(counts); return maxWords > 0 && n >= minLen && split(n, maxWords) ? 1 : 0; };
+  return (counts) => {
+    if (!kids[0]) return 0;
+    load(counts);
+    for (let r = 25; r >= 0; r--) from[r] = from[r + 1] + cnt[r];
+    return best(0, 0);
+  };
 }
 
 // x rounded half up to `places` decimals, the same in anagrammar.py.
@@ -1614,17 +1634,13 @@ function* rerollSteps(words, opts) {
   if (trieCache && trieCache.words === words && trieCache.game === game && trieCache.key === tkey) {
     trie = trieCache.trie;
   } else {
-    let list = typeOk ? words.filter(typeOk) : words;
-    const budgetOf = (w) => (game && game.has(w) ? Number(game.get(w).budget) : 0);
-    // --type has already narrowed the list, so with no --has, --where or
-    // --filter every word matches.
-    let m = filtered ? (w) => (!match || match(w)) && (!filt || filt(w, [w], "")) : null;
-    if (m && (goal === "longest" || goal === "budget")) {
-      // The best length or budget among the words that match.
-      list = list.filter(m);
-      m = null;
-    }
-    trie = buildTrie(list, o.min, budgetOf, m);
+    // --type has already ruled words out, so with no --has, --where or --filter
+    // every word left matches.
+    const ok = (w) => w.length >= o.min && (!typeOk || typeOk(w))
+      && (!filtered || ((!match || match(w)) && (!filt || filt(w, [w], ""))));
+    const worth = goal === "longest" ? (w) => w.length
+      : goal === "budget" ? (w) => (game.has(w) ? Number(game.get(w).budget) : 0) : () => 1;
+    trie = fillTree(wordTree(words), words, (w) => (ok(w) ? worth(w) : 0));
     trieCache = { words, game, key: tkey, trie };
   }
   const score = makeScorer(trie, goal, o.min, o.maxWords);
