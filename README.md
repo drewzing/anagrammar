@@ -5,11 +5,11 @@ Find words in a pool of letters, or split the whole pool into multi-word combos 
 - splits the whole pool into combos of two or more words that use each letter once
 - ranks combos by fewest words, then longest words
 - shows near misses that leave 1 to 3 letters unused, each in its own section
-- has no letter limit, so a 25-letter pool works the same as a 7-letter rack
+- has no letter limit, so a 25-letter pool works the same as a 7-letter pool
 - filters combos by a word that must appear, or by letters that some word must start with
 - groups and sorts results SQL-style (`--group-by`, `--order-by`)
 - looks up words by pattern (`*`, `?`) with the same filters and sorting
-- Reroll: simulates rerolls and says which rack letters to keep
+- Reroll: simulates rerolls and says which letters in the pool to keep
 - run on your own computer, reads *Towers of Babble*'s own word list and each word's game stats
 
 ## Use the game's word list (local only)
@@ -79,7 +79,7 @@ python anagrammar.py --lookup "qu?z*"
 python anagrammar.py --lookup "*ing" --game "<game folder>" --type tower --order-by budget
 ```
 
-Reroll (which rack tiles to keep before rerolling the rest):
+Reroll (which tiles in the letter pool to keep before rerolling the rest):
 
 ```
 python anagrammar.py --reroll aeirqtx
@@ -122,11 +122,11 @@ python anagrammar.py aelrstnodcipmughb --game "<game folder>" --multi --has "bur
 | `--type LIST` | both | With game data: only these types, e.g. `tower,mod` (default all). Multi: every word must be one |
 | `--filter "EXPR"` | both | An SQL-style filter; see [Advanced filter](#advanced-filter). Combines with the other options by AND |
 | `--lookup [PATTERN]` | | List words matching PATTERN (`*` any letters, `?` one letter; blank = all). Takes the filter and arrange options |
-| `--reroll RACK` | | Keep or reroll advice for RACK |
+| `--reroll POOL` | | Keep or reroll advice for the letter pool POOL |
 | `--keep LETTERS` | reroll | Letters always kept |
 | `--toss LETTERS` | reroll | Letters always rerolled. A tile can't be both kept and tossed |
 | `--goal GOAL` | reroll | `longest` (default), `every` (uses every letter), `budget` (best word's budget), `filter` (a word matching `--has`/`--where`/`--type`/`--filter`); `budget` and `filter` need game data. `longest` and `budget` count only words that match those options, e.g. `--goal budget --type mod --has multishot` for the highest-budget multishot mod |
-| `--rerolls N` | reroll | Plan for up to N rerolls (1 to 8, default 1), keeping the same tiles each time. The 1 reroll figures are the same whatever N is. Chance goals give the chance of a hit within 1..N rerolls; `longest` and `budget` give the expected value when rerolling stops once the rack beats what more rerolls are expected to give. The figures are a floor, since choosing again after each reroll can only do better. With an odds file that has a reroll cost, the output also gives the total ore cost per schedule, under the schedule's `label` when the file gives one |
+| `--rerolls N` | reroll | Plan for up to N rerolls (1 to 8, default 1), keeping the same tiles each time. The 1 reroll figures are the same whatever N is. Chance goals give the chance of a hit within 1..N rerolls; `longest` and `budget` give the expected value when rerolling stops once the letter pool beats what more rerolls are expected to give. The figures are a floor, since choosing again after each reroll can only do better. With an odds file that has a reroll cost, the output also gives the total ore cost per schedule, under the schedule's `label` when the file gives one |
 | `--trials N`, `--seed N` | reroll | Practice draws for each set of tiles it tries keeping (default 200; more give steadier results but take longer), random seed (default 1) |
 | `--odds FILE` | reroll | Letter odds file (default `local/odds.json` when present; `none` for Scrabble tile counts) |
 

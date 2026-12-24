@@ -1453,21 +1453,21 @@ def reroll_plan(rack, pins, goal, trials, seed, scorer, drawer, vowels, tick=Non
 def reroll_mode(args, words, game, odds, odds_label):
     rack = letters_only(args.reroll)
     if not rack:
-        sys.exit("--reroll: give the rack's letters, e.g. --reroll aeiqrtx")
+        sys.exit("--reroll: give the letter pool, e.g. --reroll aeiqrtx")
     if args.trials < 1:
         sys.exit("--trials must be 1 or more.")
     if not 1 <= args.rerolls <= MAX_REROLLS:
         sys.exit(f"--rerolls: use 1 to {MAX_REROLLS}.")
     pins = letters_only(args.keep)
     if Counter(pins) - Counter(rack):
-        sys.exit(f"--keep: {pins} isn't part of the rack {rack}.")
+        sys.exit(f"--keep: {pins} isn't part of the letter pool {rack}.")
     tosses = letters_only(args.toss)
     if Counter(tosses) - Counter(rack):
-        sys.exit(f"--toss: {tosses} isn't part of the rack {rack}.")
+        sys.exit(f"--toss: {tosses} isn't part of the letter pool {rack}.")
     over = Counter(pins) + Counter(tosses) - Counter(rack)
     if over:
         ch = min(over)
-        sys.exit(f"--keep and --toss: the rack {rack} has {rack.count(ch)} {ch}, "
+        sys.exit(f"--keep and --toss: the letter pool {rack} has {rack.count(ch)} {ch}, "
                  f"not {pins.count(ch) + tosses.count(ch)}.")
     goal = args.goal
     if goal in ("budget", "filter") and not game:
@@ -1518,7 +1518,7 @@ def format_reroll(rack, pins, goal, args, odds_label, sets, best, now, tiles, to
     out = []
     pin_note = f", always keeping {', '.join(pins)}" if pins else ""
     pin_note += f", always rerolling {', '.join(tosses)}" if tosses else ""
-    out.append(f"Rack: {rack} ({len(rack)} tiles{pin_note}).")
+    out.append(f"Letter pool: {rack} ({len(rack)} tiles{pin_note}).")
     if goal == "every":
         rule = f"at most {args.max_words} words of at least {args.min} letters"
     else:
@@ -1547,7 +1547,7 @@ def format_reroll(rack, pins, goal, args, odds_label, sets, best, now, tiles, to
         steps = " / ".join(reroll_text(goal, t, T) + each for t in sets[best][2])
         out.append(f"After 1 to {N} rerolls: {steps}{'' if each else unit}.")
         if goal not in CHANCE_GOALS:
-            out.append("Rerolling stops once the rack beats what more rerolls are expected to give.")
+            out.append("Rerolling stops once the letter pool beats what more rerolls are expected to give.")
         out.append("These figures are a floor: they keep the same tiles every time, and "
                    "choosing again after each reroll can only do better.")
         if cost:
@@ -1645,8 +1645,8 @@ def main():
                    help="multi mode: how many combos to print (default 10)")
     p.add_argument("--out", default="",
                    help="multi mode: save every combo to this file")
-    p.add_argument("--reroll", default=None, metavar="RACK",
-                   help="keep or reroll: which rack tiles to keep before a reroll; "
+    p.add_argument("--reroll", default=None, metavar="POOL",
+                   help="keep or reroll: which tiles in the letter pool to keep before a reroll; "
                         "no LETTERS needed")
     p.add_argument("--keep", default="",
                    help="reroll: letters always kept (pinned)")
@@ -1673,7 +1673,7 @@ def main():
         sys.exit("--top must be 1 or more.")
     if args.reroll is not None:
         if args.letters is not None:
-            sys.exit("Give LETTERS or --reroll RACK, not both.")
+            sys.exit("Give LETTERS or --reroll POOL, not both.")
         if args.lookup is not None:
             sys.exit("--reroll can't be used with --lookup.")
         if args.multi:
@@ -1684,7 +1684,7 @@ def main():
         if args.multi:
             sys.exit("--lookup can't be used with --multi.")
     elif args.letters is None:
-        p.error("give LETTERS, --lookup PATTERN or --reroll RACK")
+        p.error("give LETTERS, --lookup PATTERN or --reroll POOL")
     args.prefix = letters_only(args.prefix)
     if args.prefix and args.multi:
         sys.exit("--prefix can't be used with --multi; use --starts.")

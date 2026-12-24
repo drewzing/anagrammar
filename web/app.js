@@ -259,7 +259,7 @@ function readFilters() {
         return null;
       }
       if (!isNumber(value)) {
-        fieldError(`f${n}-value`, `Type a number for ${field}, not “${value}”.`);
+        fieldError(`f${n}-value`, `Type a number for ${field}, not "${value}".`);
         return null;
       }
     }
@@ -809,8 +809,8 @@ function usageError({ code, message, pos, reason }, job) {
   if (code === "include-unbuildable" || code === "include-max-words") {
     const word = cleanLetters(job.opts.include);
     fieldError("include", code === "include-unbuildable"
-      ? `“${word}” can't be made from these letters. Change the word or add letters.`
-      : `“${word}” uses every word slot. Raise Max words, or clear this field.`);
+      ? `"${word}" can't be made from these letters. Change the word or add letters.`
+      : `"${word}" uses every word slot. Raise Max words, or clear this field.`);
     return;
   }
   // Filter errors the page's own checks should catch first. The engine's
@@ -835,7 +835,7 @@ function filterError(code, message) {
     || rows.find((r) => r.field === name) || rows[0];
   if (!row) return null;
   const n = row.n;
-  if (code === "where-number") return { id: `f${n}-value`, text: `Type a number for ${row.field}, not “${row.value}”.` };
+  if (code === "where-number") return { id: `f${n}-value`, text: `Type a number for ${row.field}, not "${row.value}".` };
   if (code === "where-syntax") return { id: `f${n}-value`, text: "Type a number, or remove this filter." };
   if (code === "where-text-op") return { id: `f${n}-cond`, text: `${row.field} can only use = or ≠.` };
   if (code === "has-unknown" || code === "where-unknown") return { id: `f${n}-field`, text: `No word has an attribute called ${row.field}.` };
@@ -1134,9 +1134,9 @@ function narrowing(k, o) {
   if (k !== "lookup") {
     if (o.min > Number($("min").defaultValue)) field("min", "Min length", `Min length ${o.min}`);
     if (k === "multi" && o.maxWords < Number($("maxWords").defaultValue)) field("maxWords", "Max words", `Max words ${o.maxWords}`);
-    for (const [id, name] of [["req", "Must contain"], ["prefix", "Starts with"], ["include", "Must include"], ["starts", "First letters"], ["contains", "Contains"]]) {
+    for (const [id, name] of [["req", "Must contain"], ["prefix", "Starts with"], ["include", "Must include"], ["starts", "First letters"], ["contains", "Must contain"]]) {
       const text = document.querySelector(`#${id}`).closest(k === "multi" ? ".multi-only" : ".single-only") && cleanLetters(o[id]);
-      if (text) field(id, name, `${name} “${text}”`);
+      if (text) field(id, name, `${name} "${text}"`);
     }
   }
   const rows = o.has.length + o.where.length;
@@ -1339,7 +1339,7 @@ function renderMulti(d, opts) {
   }
   out.textContent = "";
   if (d.containsWarning) {
-    setStatus(d.containsWarning.replace(/^Contains letters:/, "Contains:"));
+    setStatus(d.containsWarning.replace(/^Contains letters:/, "Must contain:"));
     action("Edit letters", true, () => {
       $("more").open = true;
       $("contains").focus();
@@ -1603,7 +1603,7 @@ function typesMenu(box) {
 function typesChanged() {
   checkMeaning(checkExpr());
   for (const k of ["single", "multi", "lookup"]) {
-    if (views[k] && views[k].data && k !== activeKind()) views[k] = { status: "Types changed. Search to update." };
+    if (views[k] && views[k].data && k !== activeKind()) views[k] = { status: "Stale results; click Search again." };
   }
   const k = activeKind();
   if (k !== "reroll" && views[k] && views[k].data) run(k);

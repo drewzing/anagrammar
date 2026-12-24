@@ -211,7 +211,7 @@ export function checkArrange(opts) {
   const o = { ...DEFAULTS, ...opts };
   if (o.multi && o.top < 1) throw new UsageError("top", "--top must be 1 or more.");
   if (o.reroll !== null && o.reroll !== undefined) {
-    if (cleanLetters(o.letters)) throw new UsageError("reroll-letters", "Give LETTERS or --reroll RACK, not both.");
+    if (cleanLetters(o.letters)) throw new UsageError("reroll-letters", "Give LETTERS or --reroll POOL, not both.");
     if (o.lookup !== null && o.lookup !== undefined) throw new UsageError("reroll-lookup", "--reroll can't be used with --lookup.");
     if (o.multi) throw new UsageError("reroll-multi", "--reroll can't be used with --multi.");
   } else if (o.lookup !== null && o.lookup !== undefined) {
@@ -1558,7 +1558,7 @@ function* rerollSteps(words, opts) {
   const p = prepare(o);
   const { game, match, typeOk, filt } = p;
   const rack = cleanLetters(o.reroll);
-  if (!rack) throw new UsageError("reroll-empty", "--reroll: give the rack's letters, e.g. --reroll aeiqrtx");
+  if (!rack) throw new UsageError("reroll-empty", "--reroll: give the letter pool, e.g. --reroll aeiqrtx");
   const trials = o.trials;
   if (!(trials >= 1)) throw new UsageError("trials", "--trials must be 1 or more.");
   const rerolls = o.rerolls;
@@ -1571,7 +1571,7 @@ function* rerollSteps(words, opts) {
   const pins = pinnedAt ? [...pinnedAt].sort((a, b) => a - b).map((i) => rack[i]).join("") : cleanLetters(o.keep);
   const pinned = counts(pins);
   for (let i = 0; i < 26; i++) {
-    if (pinned[i] > full[i]) throw new UsageError("keep", `--keep: ${pins} isn't part of the rack ${rack}.`);
+    if (pinned[i] > full[i]) throw new UsageError("keep", `--keep: ${pins} isn't part of the letter pool ${rack}.`);
   }
   // opts.tossed: rack positions the user marked to reroll; otherwise opts.toss letters.
   const tossedAt = Array.isArray(o.tossed) ? new Set(o.tossed.filter((i) => i >= 0 && i < rack.length)) : null;
@@ -1583,12 +1583,12 @@ function* rerollSteps(words, opts) {
   const tosses = tossedAt ? [...tossedAt].sort((a, b) => a - b).map((i) => rack[i]).join("") : cleanLetters(o.toss);
   const tossed = counts(tosses);
   for (let i = 0; i < 26; i++) {
-    if (tossed[i] > full[i]) throw new UsageError("toss", `--toss: ${tosses} isn't part of the rack ${rack}.`);
+    if (tossed[i] > full[i]) throw new UsageError("toss", `--toss: ${tosses} isn't part of the letter pool ${rack}.`);
   }
   for (let i = 0; i < 26; i++) {
     if (pinned[i] + tossed[i] > full[i]) {
       const ch = String.fromCharCode(A + i);
-      throw new UsageError("keep-toss", `--keep and --toss: the rack ${rack} has ${full[i]} ${ch}, not ${pinned[i] + tossed[i]}.`);
+      throw new UsageError("keep-toss", `--keep and --toss: the letter pool ${rack} has ${full[i]} ${ch}, not ${pinned[i] + tossed[i]}.`);
     }
   }
   const avail = full.map((m, i) => m - tossed[i]); // the most of each letter a keep set may hold
@@ -1859,7 +1859,7 @@ export function formatReroll(r) {
   const out = [];
   let pinNote = r.pins ? `, always keeping ${[...r.pins].join(", ")}` : "";
   if (r.tosses) pinNote += `, always rerolling ${[...r.tosses].join(", ")}`;
-  out.push(`Rack: ${r.rack} (${r.rack.length} tiles${pinNote}).`);
+  out.push(`Letter pool: ${r.rack} (${r.rack.length} tiles${pinNote}).`);
   const rule = r.goal === "every"
     ? `at most ${r.maxWords} words of at least ${r.min} letters`
     : `words of at least ${r.min} letters`;
@@ -1881,7 +1881,7 @@ export function formatReroll(r) {
   if (N > 1) {
     const each = r.unit === "%" ? "%" : "";
     out.push(`After 1 to ${N} rerolls: ${r.best.byReroll.map((b) => b.text + each).join(" / ")}${each ? "" : r.unit}.`);
-    if (!r.chance) out.push("Rerolling stops once the rack beats what more rerolls are expected to give.");
+    if (!r.chance) out.push("Rerolling stops once the letter pool beats what more rerolls are expected to give.");
     out.push("These figures are a floor: they keep the same tiles every time, and "
       + "choosing again after each reroll can only do better.");
     if (r.cost) out.push(`Ore cost of ${N} rerolls: ${r.cost.map((c) => `${c.total} (${c.label})`).join(", ")}.`);
