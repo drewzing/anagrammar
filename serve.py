@@ -36,7 +36,7 @@ import babble
 
 ROOT = Path(__file__).resolve().parent
 ODDS = ROOT / "local" / "odds.json"
-VERSION = "1.6.2"  # set to the new number in the commit each release tags
+VERSION = "1.6.3"  # set to the new number in the commit each release tags
 RELEASES = "https://github.com/drewzing/anagrammar/releases/latest"
 LATEST_API = "https://api.github.com/repos/drewzing/anagrammar/releases/latest"
 

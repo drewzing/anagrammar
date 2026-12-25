@@ -2,7 +2,7 @@
 
 Newest first. "Game data" means a copy on your own computer linked to your *Towers of Babble* files.
 
-## Unreleased
+## [1.6.3] - 2026-12-25
 
 **Fixed**
 - Combos: a combo with two words from the same letters, such as `act cat`, is listed once. It also showed as `cat act`.
@@ -124,6 +124,7 @@ Newest first. "Game data" means a copy on your own computer linked to your *Towe
 
 - First release: single words, combos that use every letter, and near misses, on the command line and a web page, with the ENABLE word list.
 
+[1.6.3]: https://github.com/drewzing/anagrammar/releases/tag/v1.6.3
 [1.6.2]: https://github.com/drewzing/anagrammar/releases/tag/v1.6.2
 [1.6.1]: https://github.com/drewzing/anagrammar/releases/tag/v1.6.1
 [1.6]: https://github.com/drewzing/anagrammar/releases/tag/v1.6
