@@ -2343,7 +2343,7 @@ function setBox(letters, glide = false) {
 function importMenu(box) {
   box.classList.add("import-pop");
   box.append(el("p", "", "Import letters from"));
-  for (const t of TABS.filter((x) => x !== tab)) {
+  for (const t of Object.keys(BOX).filter((x) => x !== tab)) {
     const letters = cleanLetters($(BOX[t]).value);
     const b = el("button", "secondary", `${$(`tab-${t}`).textContent}: ${letters || "empty"}`);
     b.type = "button";

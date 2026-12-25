@@ -5,6 +5,7 @@ Newest first. "Game data" means a copy on your own computer linked to your *Towe
 ## [1.6.1] - 2026-12-24
 
 **Fixed**
+- Import opens its menu again. It did nothing in 1.6.
 - Reroll: with several rerolls, the table says what its figures are, such as "Expected highest budget".
 
 ## [1.6] - 2026-12-24
