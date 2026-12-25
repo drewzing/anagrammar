@@ -64,3 +64,23 @@ def test_word_list_comments_are_skipped(tmp_path):
     path = tmp_path / "list.txt"
     path.write_text("# A note\ncat\n#dog\nowl\n", encoding="utf-8")
     assert load_words(path) == {"cat", "owl"}
+
+
+@pytest.mark.parametrize("args", [
+    ["listenpot"],
+    ["--lookup", "*ing"],
+    ["--reroll", "aeinrst", "--trials", "20"],
+    ["--reroll", "listnox", "--game", "tests/fixtures/fake_game", "--goal", "budget", "--trials", "20"],
+    ["--reroll", "listnox", "--game", "tests/fixtures/fake_game", "--goal", "filter", "--trials", "20"],
+], ids=["single", "lookup", "reroll longest", "reroll budget", "reroll filter"])
+def test_several_prefixes_match_the_same_filter(args):
+    """--prefix "po, ti" keeps the words that start with either, like the filter with OR."""
+    got = run([*args, "--prefix", "po, TI,"])
+    assert got["stderr"] == "" and got["code"] == 0
+    assert got == run([*args, "--filter", "word LIKE 'po*' OR word LIKE 'ti*'"])
+    assert got["stdout"] != run([*args, "--prefix", "po"])["stdout"]
+
+
+def test_goal_every_ignores_prefix():
+    args = ["--reroll", "aeilrtxq", "--goal", "every", "--trials", "20"]
+    assert run([*args, "--prefix", "po, ti"]) == run(args)

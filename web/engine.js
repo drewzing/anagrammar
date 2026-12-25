@@ -144,6 +144,13 @@ export function containsWarning(missing, pool) {
   return `Contains letters: ${text} ${total === 1 ? "isn't" : "aren't"} in your letters, so nothing can match.`;
 }
 
+// Starts with text as a list: "pre, un" is ["pre", "un"]. Commas or spaces separate.
+export function prefixList(s) {
+  return (s || "").split(/[, \t\r\n]/).map(cleanLetters).filter(Boolean);
+}
+
+const startsWithAny = (w, prefixes) => !prefixes.length || prefixes.some((p) => w.startsWith(p));
+
 // Turn raw options into the CLI's resolved letters, pool and required counts.
 // Required letters the pool can't supply are dropped from the requirement:
 // ignored holds them a-z (e.g. "qz"), and warning the sentence for them, or null.
@@ -218,11 +225,7 @@ export function checkArrange(opts) {
     if (cleanLetters(o.letters)) throw new UsageError("lookup-letters", "Give LETTERS or --lookup PATTERN, not both.");
     if (o.multi) throw new UsageError("lookup-multi", "--lookup can't be used with --multi.");
   }
-  const prefix = cleanLetters(o.prefix);
-  if (prefix && o.multi) throw new UsageError("prefix-multi", "--prefix can't be used with --multi; use --starts.");
-  if (prefix && o.reroll !== null && o.reroll !== undefined) {
-    throw new UsageError("prefix-reroll", "--prefix can't be used with --reroll.");
-  }
+  if (prefixList(o.prefix).length && o.multi) throw new UsageError("prefix-multi", "--prefix can't be used with --multi; use --starts.");
   if (cleanLetters(o.contains) && !o.multi) throw new UsageError("contains-single", "--contains only works with --multi.");
   if (!["word", "run", "combo"].includes(o.containsMode ?? "word")) {
     throw new UsageError("contains-mode", "--contains-mode: use word, run or combo.");
@@ -847,12 +850,12 @@ export function singleWords(words, opts) {
   const { match, typeOk, filt } = p;
   const { letters, pool, must, ignored, warning } = resolveInput(o);
   const maxLen = letters.length + o.blanks;
-  const prefix = cleanLetters(o.prefix);
+  const prefixes = prefixList(o.prefix);
   const c = new Int32Array(26); // one word's letters, reused for each word
 
   function fits(w) {
     if (w.length < o.min || w.length > maxLen) return false;
-    if (!w.startsWith(prefix)) return false;
+    if (!startsWithAny(w, prefixes)) return false;
     c.fill(0);
     for (let i = 0; i < w.length; i++) c[w.charCodeAt(i) - A]++;
     let short = 0;
@@ -905,8 +908,8 @@ export function lookup(words, opts) {
   const { match, typeOk, filt } = p;
   const pattern = cleanPattern(o.lookup);
   const rx = patternRegex(pattern);
-  const prefix = cleanLetters(o.prefix);
-  const fits = (w) => rx.test(w) && w.startsWith(prefix) && (!match || match(w))
+  const prefixes = prefixList(o.prefix);
+  const fits = (w) => rx.test(w) && startsWithAny(w, prefixes) && (!match || match(w))
     && (!typeOk || typeOk(w)) && (!filt || filt(w, [w], ""));
   return { pattern, ...listWords(words, p, fits) };
 }
@@ -1630,25 +1633,26 @@ function* rerollSteps(words, opts) {
   if ((goal === "budget" || goal === "filter") && !game) {
     throw new UsageError("goal-needs-game", `--goal ${goal} needs the game's data (--game).`);
   }
-  if (goal === "filter" && !match && !typeOk && !filt) {
-    throw new UsageError("goal-filter", "--goal filter needs --has, --where, --type or --filter.");
+  const prefixes = prefixList(o.prefix);
+  if (goal === "filter" && !match && !typeOk && !filt && !prefixes.length) {
+    throw new UsageError("goal-filter", "--goal filter needs --has, --where, --type, --filter or --prefix.");
   }
   const odds = o.odds ? (o.odds.weights ? o.odds : parseOdds(o.odds)) : null;
   const seed = o.seed;
   const n = rack.length;
 
   // The trie depends on the word list, --min, --type, the goal and, but for
-  // every, the filter.
-  const filtered = goal === "filter" || (goal !== "every" && Boolean(match || filt));
-  const tkey = JSON.stringify([o.min, filtered ? [o.has, o.where, o.filter] : null, o.types, goal]);
+  // every, the filter and prefixes.
+  const filtered = goal === "filter" || (goal !== "every" && Boolean(match || filt || prefixes.length));
+  const tkey = JSON.stringify([o.min, filtered ? [o.has, o.where, o.filter, prefixes] : null, o.types, goal]);
   let trie;
   if (trieCache && trieCache.words === words && trieCache.game === game && trieCache.key === tkey) {
     trie = trieCache.trie;
   } else {
-    // --type has already ruled words out, so with no --has, --where or --filter
-    // every word left matches.
+    // --type has already ruled words out, so with no --has, --where, --filter or
+    // --prefix every word left matches.
     const ok = (w) => w.length >= o.min && (!typeOk || typeOk(w))
-      && (!filtered || ((!match || match(w)) && (!filt || filt(w, [w], ""))));
+      && (!filtered || (startsWithAny(w, prefixes) && (!match || match(w)) && (!filt || filt(w, [w], ""))));
     const worth = goal === "longest" ? (w) => w.length
       : goal === "budget" ? (w) => (game.has(w) ? Number(game.get(w).budget) : 0) : () => 1;
     trie = fillTree(wordTree(words), words, (w) => (ok(w) ? worth(w) : 0));

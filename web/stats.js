@@ -10,7 +10,7 @@ const KINDS = ["multi word", "single word", "dictionary", "reroll"];
 export const NAMES = new Set([
   ...["search", "no results", "stopped"].flatMap((x) => KINDS.map((k) => `${x}: ${k}`)),
   "advanced filter", "filter error", "sort or group", "import", "reset",
-  "reroll goal: longest", "reroll goal: every", "reroll: must contain",
+  "reroll goal: longest", "reroll goal: every", "reroll: must contain", "reroll: starts with",
 ]);
 
 // The address that counts one use, or a visit with no name. null: not on the list.

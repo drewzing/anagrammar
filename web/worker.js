@@ -228,7 +228,7 @@ function already(o) {
   const byLength = o.goal === "longest" || !game;
   const r = singleWords(words, {
     letters: o.reroll, blanks: 0, types: o.types, game, group: "none",
-    has: o.has, where: o.where, filter: o.filter,
+    has: o.has, where: o.where, filter: o.filter, prefix: o.prefix,
     order: !game ? "length:desc,sc:desc" : byLength ? "length:desc,budget:desc" : "budget:desc,length:desc",
   });
   const word = r.hits[0];

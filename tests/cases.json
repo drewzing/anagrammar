@@ -2307,7 +2307,7 @@
    "filter"
   ],
   "stdout": "",
-  "stderr": "--goal filter needs --has, --where, --type or --filter.\n",
+  "stderr": "--goal filter needs --has, --where, --type, --filter or --prefix.\n",
   "code": 1,
   "out_file": null
  },
@@ -3286,6 +3286,159 @@
   "out_file": null
  },
  {
+  "name": "single prefixes",
+  "args": [
+   "aelrstnodcipmughb",
+   "--prefix",
+   "pro, un"
+  ],
+  "stdout": "\n--- 13 letters ---\nunproblematic\n\n--- 12 letters ---\nproblematics\n\n--- 11 letters ---\nproblematic\nprognathism\npromulgated\npromulgates\nprosecuting\nunscrambled\n\n--- 10 letters ---\nproclaimed\nprocumbent\nproducible\nprolactins\nprolamines\npromulgate\nproscenium\nprosecting\nprotamines\nunactorish\nundercoats\nunderplots\nundogmatic\nundomestic\nunemphatic\nungodliest\nunpolished\nunscramble\nunscripted\nunsociable\n\n--- 9 letters ---\nprobating\nprocaines\nproclaims\nprodigals\nproducing\nprogestin\nprolactin\nprolamine\nprolamins\npromulged\npromulges\npronuclei\nprotamine\nprotamins\nunbridles\nuncharged\nuncharges\nuncharted\nunclaimed\nunclamped\nunclasped\nunclothed\nunclothes\nunderacts\nundercoat\nunderlaps\nunderlips\nundermost\nunderplot\nundershot\nunethical\nungodlier\nunholiest\nunlatched\nunlatches\nunlimbers\nunloaders\nunmatched\nunplaited\nunpoliced\nunridable\nunscathed\nunsighted\nunspoiled\nunstabler\nunthreads\n\n--- 8 letters ---\nprobands\nprobangs\nprobated\nprobates\nproblems\nprocaine\nprochain\nprochein\nproclaim\nprodigal\nproduces\nproducts\nproemial\nprolamin\nprolines\npromines\npromised\npromulge\npronated\npronates\nprotamin\nproteans\nproteids\nproteins\nprotends\nprotiums\nproudest\nunbathed\nunbiased\nunblamed\nunbolted\nunbraced\nunbraces\nunbraids\nunbridle\nunbright\nuncashed\nuncharge\nunchaste\nunclamps\nunclosed\nunclothe\nuncoated\nuncoiled\nuncombed\nuncrated\nuncrates\nunderact\nunderlap\nunderlip\nunderlit\nundoable\nundocile\nundrapes\nundreamt\nunearths\nunerotic\nungraced\nunhailed\nunhaired\nunharmed\nunheroic\nunholier\nunhorsed\nunilobed\nunipolar\nunitages\nunitards\nunlashed\nunlimber\nunlisted\nunloader\nunmiters\nunmitred\nunmitres\nunmodish\nunpaired\nunparted\nunplaced\nunplaits\nunpoetic\nunpoised\nunpolite\nunposted\nunpriced\nunprimed\nunprobed\nunraised\nunrepaid\nunripest\nunsalted\nunscaled\nunshamed\nunshaped\nunshared\nunsliced\nunsocial\nunsoiled\nunsolder\nunsorted\nunspoilt\nunstable\nunthread\nuntraced\nuntreads\n\n--- 7 letters ---\nproband\nprobang\nprobate\nprobing\nprobits\nproblem\nproduce\nproduct\nprolans\nprolate\nprolegs\nproline\npromine\npromise\npronate\npronged\nprosaic\nprosect\nprosing\nprostie\nprotean\nproteas\nproteid\nprotein\nprotend\nproteus\nprotium\nunacted\nunagile\nunaimed\nunaired\nunarmed\nunbased\nunbated\nunbears\nunbelts\nunblest\nunbolts\nunbrace\nunbraid\nuncaged\nuncages\nuncased\nuncials\nunclamp\nunclasp\nunclear\nunclips\nunclogs\nunclose\nuncoils\nuncrate\nundergo\nundoers\nundrape\nundrest\nunearth\nungirds\nunhairs\nunheard\nunhelms\nunhired\nunhoped\nunhorse\nunideal\nunipods\nunitage\nunitard\nuniters\nunlaced\nunlaces\nunlades\nunlatch\nunleads\nunleash\nunloads\nunlobed\nunmacho\nunmated\nunmiter\nunmitre\nunmolds\nunmoral\nunoiled\nunpaged\nunpiled\nunpiles\nunplait\nunposed\nunrated\nunrimed\nunrobed\nunrobes\nunroped\nunsated\nunsharp\nunsight\nunsmart\nunsober\nunsolid\nunspilt\nunsplit\nunstrap\nuntamed\nunteach\nuntired\nuntread\nuntried\nuntrims\n\n--- 6 letters ---\nprobed\nprobes\nprobit\nproems\nprolan\nproleg\nproles\nprongs\nprosed\nprosit\nprotea\nprotei\nunable\nunaged\nunarms\nunbars\nunbear\nunbelt\nunbolt\nunbred\nuncage\nuncaps\nuncase\nunciae\nuncial\nunclad\nuncles\nunclip\nunclog\nuncoil\nundies\nundoer\nundoes\nungird\nungirt\nunhair\nunhats\nunhelm\nunipod\nunited\nuniter\nunites\nunlace\nunlade\nunlaid\nunlash\nunlead\nunload\nunmade\nunmesh\nunmold\nunpaid\nunpegs\nunpile\nunread\nunreal\nunrest\nunrigs\nunripe\nunrips\nunrobe\nunsaid\nunseal\nunseam\nunseat\nunshed\nunship\nunshod\nunsold\nunstep\nunstop\nuntame\nuntied\nunties\nuntold\nuntrim\nuntrod\n\n--- 5 letters ---\nproas\nprobe\nprods\nproem\nprogs\nprole\nproms\nprone\nprong\nprose\nprost\nproud\nunais\nunapt\nunarm\nunbar\nunbid\nuncap\nuncia\nuncle\nuncos\nunder\nungot\nunhat\nunhip\nunite\nunits\nunled\nunlet\nunlit\nunmet\nunpeg\nunrig\nunrip\nunset\nuntie\nuntil\n\n--- 4 letters ---\nproa\nprod\nprog\nprom\npros\nunai\nunbe\nunci\nunco\nunde\nundo\nunit\nunto\n\n--- 3 letters ---\npro\nuns\n\n417 words from 17 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "single prefixes spaces and case",
+  "args": [
+   "listenpot",
+   "--prefix",
+   " PO ti,,"
+  ],
+  "stdout": "\n--- 8 letters ---\npolitest\npotlines\n\n--- 7 letters ---\npointes\npontils\npotline\npotties\npottles\ntiptoes\n\n--- 6 letters ---\npointe\npoints\npoleis\npolite\nponies\npontes\npontil\npostin\npotent\npotsie\npottle\ntinsel\ntiptoe\ntitles\n\n--- 5 letters ---\npoets\npoint\npoise\npoles\npolis\npones\nposit\ntiles\ntilts\ntines\ntints\ntitle\n\n--- 4 letters ---\npoet\npois\npole\npols\npone\npons\npose\npost\npots\nties\ntile\ntils\ntilt\ntine\ntins\ntint\ntips\ntits\n\n--- 3 letters ---\npoi\npol\npot\ntie\ntil\ntin\ntip\ntis\ntit\n\n61 words from 9 letters.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "lookup prefixes",
+  "args": [
+   "--lookup",
+   "*ing",
+   "--prefix",
+   "zo,ya"
+  ],
+  "stdout": "\n--- 10 letters ---\nzombifying\n\n--- 9 letters ---\nyabbering\nyammering\nyattering\n\n--- 8 letters ---\nyachting\n\n--- 7 letters ---\nyacking\nyaffing\nyakking\nyanking\nyapping\nyarding\nyarning\nyauping\nyawling\nyawning\nyawping\nzonking\nzooming\n\n--- 6 letters ---\nyawing\nzoning\n\n20 words match *ing.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "reroll prefix",
+  "args": [
+   "--reroll",
+   "aeinrst",
+   "--prefix",
+   "re",
+   "--trials",
+   "40",
+   "--seed",
+   "9"
+  ],
+  "stdout": "Letter pool: aeinrst (7 tiles).\nGoal: longest word (words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 40 trials per keep set, seed 9.\n\n--- letters ---\na  keep      +0.83\ne  keep      +5.60\ni  keep      +1.25\nn  keep      +1.35\nr  keep      +6.65\ns  keep      +0.63\nt  keep      +1.23\n\nKeep a, e, i, n, r, s, t; reroll nothing.\nExpected longest word: 7.00 letters after this reroll, 7.00 letters now.\n\n--- keep sets tried (10 best of 29) ---\nkeep     reroll   expected\naeinrst  -            7.00\naeinrt   s            6.38\neinrst   a            6.18\naeinrs   t            5.78\naenrst   i            5.75\naeirst   n            5.65\neinrt    as           5.65\naeinr    st           5.55\naeirt    ns           5.50\neinr     ast          5.43\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "reroll prefixes",
+  "args": [
+   "--reroll",
+   "aeinrst",
+   "--prefix",
+   "re, un",
+   "--trials",
+   "40",
+   "--seed",
+   "9"
+  ],
+  "stdout": "Letter pool: aeinrst (7 tiles).\nGoal: longest word (words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 40 trials per keep set, seed 9.\n\n--- letters ---\na  keep      +0.78\ne  keep      +5.48\ni  keep      +1.23\nn  keep      +1.35\nr  keep      +6.50\ns  keep      +0.63\nt  keep      +1.23\n\nKeep a, e, i, n, r, s, t; reroll nothing.\nExpected longest word: 7.00 letters after this reroll, 7.00 letters now.\n\n--- keep sets tried (10 best of 29) ---\nkeep     reroll   expected\naeinrst  -            7.00\naeinrt   s            6.38\neinrst   a            6.23\naenrst   i            5.78\naeinrs   t            5.78\neinrt    as           5.73\naeirst   n            5.65\naeinr    st           5.55\naeirt    ns           5.50\neinr     ast          5.45\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "reroll prefixes and filter",
+  "args": [
+   "--reroll",
+   "aeinrst",
+   "--prefix",
+   "re, un",
+   "--filter",
+   "length < 6",
+   "--rerolls",
+   "2",
+   "--trials",
+   "20",
+   "--seed",
+   "9"
+  ],
+  "stdout": "Letter pool: aeinrst (7 tiles).\nGoal: longest word (words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 20 trials per keep set, up to 2 rerolls, seed 9.\n\n--- letters ---\na  keep       0.00\ne  keep      +2.91\ni  keep       0.00\nn  keep       0.00\nr  keep      +3.72\ns  keep       0.00\nt  keep       0.00\n\nKeep a, e, i, n, r, s, t; reroll nothing.\nExpected longest word: 5.00 letters within 2 rerolls, 5.00 letters now.\nAfter 1 to 2 rerolls: 5.00 / 5.00 letters.\nRerolling stops once the letter pool beats what more rerolls are expected to give.\nThese figures are a floor: they keep the same tiles every time, and choosing again after each reroll can only do better.\n\n--- keep sets tried (10 best of 29) ---\nkeep     reroll    1 reroll  2 rerolls\naeinrst  -             5.00       5.00\neinrst   a             5.00       5.00\naenrst   i             5.00       5.00\naeirst   n             5.00       5.00\naeinrt   s             5.00       5.00\naeinrs   t             5.00       5.00\nenrst    ai            5.00       5.00\neinrs    at            5.00       5.00\neinrt    as            4.85       4.98\nerst     ain           4.85       4.96\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "reroll prefix every",
+  "args": [
+   "--reroll",
+   "aeilrtxq",
+   "--goal",
+   "every",
+   "--prefix",
+   "re",
+   "--trials",
+   "20",
+   "--seed",
+   "9"
+  ],
+  "stdout": "Letter pool: aeilrtxq (8 tiles).\nGoal: uses every letter (at most 3 words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 20 trials per keep set, seed 9.\n\n--- letters ---\na  keep        0.0\ne  keep      +15.0\ni  keep      +10.0\nl  keep        0.0\nr  keep        0.0\nt  keep        0.0\nx  keep        0.0\nq  reroll   -100.0\n\nKeep a, e, i, l, r, t, x; reroll q.\nChance of using every letter: 100.0% after this reroll, 0.0% now.\n\n--- keep sets tried (10 best of 37) ---\nkeep      reroll    expected\naeilrtx   q            100.0\neilrtx    aq           100.0\naeirtx    lq           100.0\naeiltx    qr           100.0\naeilrx    qt           100.0\naeilrt    qx           100.0\neiltx     aqr          100.0\neilrt     aqx          100.0\neil       aqrtx        100.0\neilrx     aqt           95.0\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "reroll prefixes game budget",
+  "args": [
+   "--reroll",
+   "listnox",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--goal",
+   "budget",
+   "--prefix",
+   "l, s",
+   "--trials",
+   "40",
+   "--seed",
+   "5"
+  ],
+  "stdout": "Letter pool: listnox (7 tiles).\nGoal: highest budget word (words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 40 trials per keep set, seed 5.\n\n--- letters ---\nl  keep      +9.41\ni  keep      +0.11\ns  keep     +10.79\nt  keep      +2.94\nn  reroll    -0.06\no  keep      +7.67\nx  reroll    -0.06\n\nKeep i, l, o, s, t; reroll n, x.\nExpected highest budget: 32.71 after this reroll, 32.60 now.\n\n--- keep sets tried (10 best of 29) ---\nkeep     reroll   expected\nilost    nx          32.71\nilostx   n           32.65\nilnost   x           32.65\nilnostx  -           32.60\nlnostx   i           32.60\nlostx    in          32.60\nlost     inx         32.60\nilos     ntx         29.76\nilosx    nt          29.51\nilnosx   t           28.96\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "reroll prefixes game filter",
+  "args": [
+   "--reroll",
+   "listnox",
+   "--game",
+   "tests/fixtures/fake_game",
+   "--goal",
+   "filter",
+   "--prefix",
+   "l, s",
+   "--trials",
+   "40",
+   "--seed",
+   "5"
+  ],
+  "stdout": "Letter pool: listnox (7 tiles).\nGoal: attribute target (words of at least 3 letters).\nEstimated odds (Scrabble tile counts). 40 trials per keep set, seed 5.\n\n--- letters ---\nl  keep        0.0\ni  keep        0.0\ns  keep        0.0\nt  keep        0.0\nn  keep        0.0\no  keep        0.0\nx  keep        0.0\n\nKeep i, l, n, o, s, t, x; reroll nothing.\nChance of a matching word: 100.0% after this reroll, 100.0% now.\n\n--- keep sets tried (10 best of 29) ---\nkeep     reroll   expected\nilnostx  -           100.0\nlnostx   i           100.0\ninostx   l           100.0\nilostx   n           100.0\nilnstx   o           100.0\nilnotx   s           100.0\nilnosx   t           100.0\nilnost   x           100.0\nlostx    in          100.0\nlnotx    is          100.0\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
   "name": "lookup filter",
   "args": [
    "--lookup",
@@ -3830,19 +3983,6 @@
   ],
   "stdout": "",
   "stderr": "--prefix can't be used with --multi; use --starts.\n",
-  "code": 1,
-  "out_file": null
- },
- {
-  "name": "err prefix reroll",
-  "args": [
-   "--reroll",
-   "abc",
-   "--prefix",
-   "a"
-  ],
-  "stdout": "",
-  "stderr": "--prefix can't be used with --reroll.\n",
   "code": 1,
   "out_file": null
  },

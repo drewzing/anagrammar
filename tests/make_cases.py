@@ -321,6 +321,20 @@ CASES = [
     ("single prefix", [POOL, "--prefix", "pro"]),
     ("single prefix none", ["listenpot", "--prefix", "xyz"]),
     ("lookup prefix", ["--lookup", "*ing", "--prefix", "zo"]),
+    # Several prefixes: a word may start with any of them. Reroll's every goal ignores them.
+    ("single prefixes", [POOL, "--prefix", "pro, un"]),
+    ("single prefixes spaces and case", ["listenpot", "--prefix", " PO ti,,"]),
+    ("lookup prefixes", ["--lookup", "*ing", "--prefix", "zo,ya"]),
+    ("reroll prefix", ["--reroll", "aeinrst", "--prefix", "re", "--trials", "40", "--seed", "9"]),
+    ("reroll prefixes", ["--reroll", "aeinrst", "--prefix", "re, un", "--trials", "40", "--seed", "9"]),
+    ("reroll prefixes and filter", ["--reroll", "aeinrst", "--prefix", "re, un", "--filter",
+                                    "length < 6", "--rerolls", "2", "--trials", "20", "--seed", "9"]),
+    ("reroll prefix every", ["--reroll", "aeilrtxq", "--goal", "every", "--prefix", "re",
+                             "--trials", "20", "--seed", "9"]),
+    ("reroll prefixes game budget", ["--reroll", "listnox", *G, "--goal", "budget", "--prefix",
+                                     "l, s", "--trials", "40", "--seed", "5"]),
+    ("reroll prefixes game filter", ["--reroll", "listnox", *G, "--goal", "filter", "--prefix",
+                                     "l, s", "--trials", "40", "--seed", "5"]),
     ("lookup filter", ["--lookup", "q*", "--filter", "length = 5 AND NOT word CONTAINS 'u'"]),
     ("lookup filter game", ["--lookup", *G, "--filter", "budget > 40", "--attrs"]),
     # --filter as the reroll goal's filter.
@@ -367,7 +381,6 @@ CASES = [
     ("err where type value", ["listenpot", *G, "--where", "type=towr"]),
     ("err where cat value", ["listenpot", *G, "--where", "cat!=foo"]),
     ("err prefix multi", ["listenpot", "--multi", "--prefix", "p"]),
-    ("err prefix reroll", ["--reroll", "abc", "--prefix", "a"]),
     ("err contains single", ["listenpot", "--contains", "p"]),
     ("err contains mode", ["listenpot", "--multi", "--contains", "p", "--contains-mode", "all"]),
     # Usage errors.

@@ -1,4 +1,4 @@
-import { cleanLetters, compileFilter, FilterError, parseOdds } from "./engine.js";
+import { cleanLetters, prefixList, compileFilter, FilterError, parseOdds } from "./engine.js";
 import { AS_OF, setTopics, topic } from "./mechanics.js";
 import { count, counting } from "./stats.js";
 
@@ -47,6 +47,7 @@ function countSearch(k, d, o) {
   if (k === "reroll") {
     count(`reroll goal: ${o.goal}`);
     if (o.req) count("reroll: must contain");
+    if (o.prefix) count("reroll: starts with");
   }
   const none = k === "reroll" ? noAdvice(d)
     : k === "multi" ? !d.done && !d.sections.some((s) => s.count)
@@ -568,7 +569,7 @@ function formKey(k) {
   const rows = [...$("filter-rows").children].map((r) => [...r.querySelectorAll("select, input")].map((c) => c.value))
     .filter((r) => r[1] === "has" || r[2].trim());
   const filter = [rows, $("expr").value.trim()];
-  if (k === "reroll") return JSON.stringify([rackLetters(), goal(), num("rerolls", 1), num("trials", 200), typesOpt(), rerollReq(), goal() === "every" ? "" : filter]);
+  if (k === "reroll") return JSON.stringify([rackLetters(), goal(), num("rerolls", 1), num("trials", 200), typesOpt(), rerollReq(), rerollPrefix(), goal() === "every" ? "" : filter]);
   const { group, order, types: t, ...o } = readOpts(k);
   if ("letters" in o) o.letters = [...cleanLetters(o.letters)].sort().join("");
   return JSON.stringify([o, filter]);
@@ -1151,7 +1152,8 @@ function narrowing(k, o) {
     if (o.min > Number($("min").defaultValue)) field("min", "Min length", `Min length ${o.min}`);
     if (k === "multi" && o.maxWords < Number($("maxWords").defaultValue)) field("maxWords", "Max words", `Max words ${o.maxWords}`);
     for (const [id, name] of [["req", "Must contain"], ["prefix", "Starts with"], ["include", "Must include"], ["starts", "First letters"], ["contains", "Must contain"]]) {
-      const text = document.querySelector(`#${id}`).closest(k === "multi" ? ".multi-only" : ".single-only") && cleanLetters(o[id]);
+      const text = document.querySelector(`#${id}`).closest(k === "multi" ? ".multi-only" : ".single-only")
+        && (id === "prefix" ? prefixList(o[id]).join(", ") : cleanLetters(o[id]));
       if (text) field(id, name, `${name} "${text}"`);
     }
   }
@@ -1901,6 +1903,7 @@ function syncGoal() {
   const g = goal();
   home.hidden = g === "every";
   $("rr-req-field").hidden = g === "every";
+  $("rr-prefix-field").hidden = g === "every";
   $("every-note").hidden = g !== "every" || !filterCount();
   syncMargins(g);
 }
@@ -1920,25 +1923,35 @@ function syncMargins(g) {
     : `± is a typical margin of error: 19 times in 20, the true average is about that close${g === "budget" ? ", as a share of the budget" : ""}. Your letters can make it larger.`;
 }
 
-// Reroll's Must contain letters. Every letter uses the whole rack, so it has none.
+// Reroll's Must contain letters and Starts with. Every letter uses the whole rack, so it has neither.
 const rerollReq = () => (goal() === "every" ? "" : cleanLetters($("rr-req").value));
+const rerollPrefix = () => (goal() === "every" ? "" : prefixList($("rr-prefix").value).join(", "));
 
-function clearReq() {
-  $("rr-req").value = "";
-  runReroll();
-  return pending ? "" : "stay"; // not running: an error has the focus
-}
+// The two boxes a search used: [{ name, text, clear }].
+const LIMITS = [
+  ["req", "rr-req", "Must contain", (v) => `with ${spaced(v)}`],
+  ["prefix", "rr-prefix", "Starts with", (v) => `starting with ${v.split(", ").join(" or ")}`],
+];
+const limitsOf = (o) => LIMITS.filter(([key]) => o[key]).map(([key, id, name, text]) => ({
+  name,
+  text: text(o[key]),
+  clear: () => {
+    $(id).value = "";
+    runReroll();
+    return pending ? "" : "stay"; // not running: an error has the focus
+  },
+}));
 
-// Must contain limits every figure, so the results say so.
-function reqNote() {
-  const { req } = views.reroll.opts;
-  if (!req) return;
-  const note = el("div", "rr-types");
-  const b = el("button", "secondary", "Clear Must contain");
-  b.type = "button";
-  b.addEventListener("click", () => { if (clearReq() !== "stay") focusStatus(); });
-  note.append(el("p", "", `Counting only words with ${spaced(req)}.`), b);
-  out.append(note);
+// They limit every figure, so the results say so.
+function limitNotes() {
+  for (const { name, text, clear } of limitsOf(views.reroll.opts)) {
+    const note = el("div", "rr-types");
+    const b = el("button", "secondary", `Clear ${name}`);
+    b.type = "button";
+    b.addEventListener("click", () => { if (clear() !== "stay") focusStatus(); });
+    note.append(el("p", "", `Counting only words ${text}.`), b);
+    out.append(note);
+  }
 }
 
 // After choosing a row, Rack holds only the kept tiles: { rack, drawn }.
@@ -1960,7 +1973,8 @@ function runReroll() {
   const g = goal();
   let filters = { has: [], where: [], filter: "" };
   const req = rerollReq();
-  if (g === "filter" && !filterCount() && !typesOpt() && !req) {
+  const prefix = rerollPrefix();
+  if (g === "filter" && !filterCount() && !typesOpt() && !req && !prefix) {
     fieldError("add-filter", "Add a filter for this goal, or pick another goal.");
     return;
   }
@@ -1971,7 +1985,7 @@ function runReroll() {
   stopPending();
   const opts = {
     reroll: rack, goal: g, rerolls: num("rerolls", 1),
-    trials: num("trials", 200), seed: 1, types: typesOpt(), req, ...filters,
+    trials: num("trials", 200), seed: 1, types: typesOpt(), req, prefix, ...filters,
   };
   // The engine takes the required letters as one more part of the filter.
   const filter = [filters.filter && `(${filters.filter})`, req && `letters CONTAINS '${req}'`].filter(Boolean).join(" AND ");
@@ -2072,11 +2086,12 @@ function estNote(d) {
 function renderRerollNone(d) {
   const o = views.reroll.opts;
   const filtered = o.has.length + o.where.length > 0 || Boolean(o.filter);
+  const limits = limitsOf(o);
   setStatus(d.goal === "every"
     ? "No advice: no trial used every letter."
-    : `No advice: no ${filtered ? "word matching the filter" : "word"}${o.req ? ` with ${spaced(o.req)}` : ""} turned up in this letter pool or any trial reroll.`);
+    : `No advice: no ${filtered ? "word matching the filter" : "word"}${limits.map((x) => ` ${x.text}`).join("")} turned up in this letter pool or any trial reroll.`);
   const tips = [];
-  if (o.req) tips.push("change Must contain");
+  for (const x of limits) tips.push(`change ${x.name}`);
   if (filtered) tips.push("change the filter");
   // More draws can't help when both are at their most.
   const raise = ["rerolls", "trials"].filter((id) => o[id] < Number($(id).lastElementChild.value));
@@ -2084,7 +2099,7 @@ function renderRerollNone(d) {
   if (!tips.length) tips.push("try a different letter pool");
   const tip = tips.length > 1 ? `${tips.slice(0, -1).join(", ")}, or ${tips.at(-1)}` : tips[0];
   out.append(el("p", "rr-sum", `${tip[0].toUpperCase()}${tip.slice(1)}.`));
-  if (o.req) action("Clear Must contain", true, clearReq);
+  limits.forEach((x, i) => action(`Clear ${x.name}`, i === 0, x.clear));
   typesNote();
   estNote(d);
 }
@@ -2098,7 +2113,7 @@ function renderReroll(d) {
     return;
   }
   setStatus(`${plural(d.sets.length, "option")}, best first.`);
-  reqNote();
+  limitNotes();
   typesNote();
   compareTable(d);
   out.append(el("p", "rr-verdict", best.reroll

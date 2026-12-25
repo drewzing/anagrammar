@@ -2,6 +2,12 @@
 
 Newest first. "Game data" means a copy on your own computer linked to your *Towers of Babble* files.
 
+## Unreleased
+
+**Added**
+- Reroll: Starts with, on the page and as `--prefix` with `--reroll`.
+- Starts with takes several beginnings, such as `pre, un`, and keeps words that start with any of them. On the command line, `--prefix "pre, un"`.
+
 ## [1.6.1] - 2026-12-24
 
 **Fixed**

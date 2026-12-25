@@ -113,7 +113,7 @@ python anagrammar.py aelrstnodcipmughb --game "<game folder>" --multi --has "bur
 | `--min N` | both | Shortest word allowed (default 3) |
 | `--blanks N` | single | Wildcard tiles (ignored in multi mode) |
 | `--req LETTERS` | single | Letters every word must contain; letters not in the pool are ignored, with a warning |
-| `--prefix TEXT` | single | Words that start with TEXT, e.g. `pre` keeps `preset`. Also works with `--lookup` |
+| `--prefix TEXT` | single | Words that start with TEXT, e.g. `pre` keeps `preset`; `"pre, un"` keeps words that start with either. Also works with `--lookup`, and with `--reroll` except `--goal every` |
 | `--multi` | | Find combos that use every letter |
 | `--max-words N` | multi | Most words per combo (default 3) |
 | `--include WORD` | multi | A word every combo must contain |
@@ -135,7 +135,7 @@ python anagrammar.py aelrstnodcipmughb --game "<game folder>" --multi --has "bur
 | `--reroll POOL` | | Keep or reroll advice for the letter pool POOL |
 | `--keep LETTERS` | reroll | Letters always kept |
 | `--toss LETTERS` | reroll | Letters always rerolled. A tile can't be both kept and tossed |
-| `--goal GOAL` | reroll | `longest` (default), `every` (uses every letter), `budget` (best word's budget), `filter` (a word matching `--has`/`--where`/`--type`/`--filter`); `budget` and `filter` need game data. `longest` and `budget` count only words that match those options, e.g. `--goal budget --type mod --has multishot` for the highest-budget multishot mod |
+| `--goal GOAL` | reroll | `longest` (default), `every` (uses every letter), `budget` (best word's budget), `filter` (a word matching `--has`/`--where`/`--type`/`--filter`/`--prefix`); `budget` and `filter` need game data. `longest` and `budget` count only words that match those options, e.g. `--goal budget --type mod --has multishot` for the highest-budget multishot mod |
 | `--rerolls N` | reroll | Plan for up to N rerolls (1 to 8, default 1), keeping the same tiles each time. The 1 reroll figures are the same whatever N is. Chance goals give the chance of a hit within 1..N rerolls; `longest` and `budget` give the expected value when rerolling stops once the letter pool beats what more rerolls are expected to give. The figures are a floor, since choosing again after each reroll can only do better. With an odds file that has a reroll cost, the output also gives the total ore cost per schedule, under the schedule's `label` when the file gives one |
 | `--trials N`, `--seed N` | reroll | Practice draws for each set of tiles it tries keeping (default 200; more give steadier results but take longer), random seed (default 1) |
 | `--odds FILE` | reroll | Letter odds file (default `local/odds.json` when present; `none` for Scrabble tile counts) |

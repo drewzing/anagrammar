@@ -15,6 +15,7 @@ Single-word mode examples:
     python anagrammar.py aelrstnodcipmughb --blanks 1   (one wildcard tile)
     python anagrammar.py aelrstnodcipmughb --req g      (every word contains g)
     python anagrammar.py aelrstnodcipmughb --prefix pre (words that start with pre)
+    python anagrammar.py aelrstnodcipmughb --prefix "pre, un" (start with pre or un)
   --req letters your letters don't have are ignored, with a warning.
 
 Multi-word mode (every letter used exactly once):
@@ -79,6 +80,11 @@ A = ord("a")
 def letters_only(s):
     """Keep a-z only, lowercased. Accented and other non-ASCII letters are dropped."""
     return "".join(c for c in s.lower() if "a" <= c <= "z")
+
+
+def prefix_list(s):
+    """--prefix TEXT as a tuple: "pre, un" is ("pre", "un"). Commas or spaces separate."""
+    return tuple(p for p in map(letters_only, re.split(r"[, \t\r\n]", s)) if p)
 
 
 def can_build(word_counts, pool, blanks):
@@ -693,7 +699,7 @@ def single_mode(args, letters, pool, must, words, game):
 
     def fits(w):
         return (args.min <= len(w) <= max_len
-                and w.startswith(args.prefix)
+                and (not args.prefix or w.startswith(args.prefix))
                 and all(w.count(ch) >= n for ch, n in must.items())
                 and can_build(Counter(w), pool, args.blanks)
                 and (args.match is None or args.match(w))
@@ -718,7 +724,7 @@ def lookup_mode(args, words, game):
 
     def fits(w):
         return (rx.match(w) is not None
-                and w.startswith(args.prefix)
+                and (not args.prefix or w.startswith(args.prefix))
                 and (args.match is None or args.match(w))
                 and (args.type_ok is None or args.type_ok(w))
                 and (args.filt is None or args.filt(w, [w], "")))
@@ -1492,17 +1498,19 @@ def reroll_mode(args, words, game, odds, odds_label):
     goal = args.goal
     if goal in ("budget", "filter") and not game:
         sys.exit(f"--goal {goal} needs the game's data (--game).")
-    if goal == "filter" and args.match is None and args.type_ok is None and args.filt is None:
-        sys.exit("--goal filter needs --has, --where, --type or --filter.")
+    if (goal == "filter" and args.match is None and args.type_ok is None and args.filt is None
+            and not args.prefix):
+        sys.exit("--goal filter needs --has, --where, --type, --filter or --prefix.")
 
     def budget_of(w):
         return float(game[w]["budget"]) if w in game else 0.0
-    # --type has already narrowed the word list, so with no --has, --where
-    # or --filter every word left matches.
+    # --type has already narrowed the word list, so with no --has, --where,
+    # --filter or --prefix every word left matches.
     match = None
-    if goal == "filter" or (goal != "every" and (args.match or args.filt)):
-        has_where, filt = args.match, args.filt
-        match = lambda w: ((has_where is None or has_where(w))
+    if goal == "filter" or (goal != "every" and (args.match or args.filt or args.prefix)):
+        has_where, filt, prefix = args.match, args.filt, args.prefix
+        match = lambda w: ((not prefix or w.startswith(prefix))
+                           and (has_where is None or has_where(w))
                            and (filt is None or filt(w, [w], "")))
     if match and goal in ("longest", "budget"):
         # The best length or budget among the words that match.
@@ -1629,7 +1637,9 @@ def main():
                         "see README, Advanced filter. Multi: a combo needs one matching "
                         "word; ALL(...) needs every word, COMBO(...) tests the combo")
     p.add_argument("--prefix", default="", metavar="TEXT",
-                   help="single and --lookup: keep words that start with TEXT")
+                   help="single, --lookup and --reroll: keep words that start with TEXT; "
+                        'separate several with commas ("pre, un") to keep words that '
+                        "start with any of them")
     p.add_argument("--contains", default="", metavar="LETTERS",
                    help="multi: keep combos with these letters, per --contains-mode")
     p.add_argument("--contains-mode", default="word", metavar="MODE",
@@ -1675,7 +1685,7 @@ def main():
     p.add_argument("--goal", default="longest", choices=list(GOALS),
                    help="reroll: longest (default), every (uses every letter, "
                         "with --max-words and --min), budget (best word's budget) "
-                        "or filter (a word matching --has/--where/--type/--filter); "
+                        "or filter (a word matching --has/--where/--type/--filter/--prefix); "
                         "longest and budget count only words matching those too; "
                         "budget and filter need game data")
     p.add_argument("--rerolls", type=int, default=1,
@@ -1705,11 +1715,9 @@ def main():
             sys.exit("--lookup can't be used with --multi.")
     elif args.letters is None:
         p.error("give LETTERS, --lookup PATTERN or --reroll POOL")
-    args.prefix = letters_only(args.prefix)
+    args.prefix = prefix_list(args.prefix)
     if args.prefix and args.multi:
         sys.exit("--prefix can't be used with --multi; use --starts.")
-    if args.prefix and args.reroll is not None:
-        sys.exit("--prefix can't be used with --reroll.")
     if letters_only(args.contains) and not args.multi:
         sys.exit("--contains only works with --multi.")
     if args.contains_mode not in ("word", "run", "combo"):
