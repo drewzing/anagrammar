@@ -176,7 +176,7 @@ python anagrammar.py --lookup --game "<game folder>" --filter "'damage aura' > 3
 `--filter` also works with `--lookup` and as the `--goal filter` target in Reroll.
 
 ## How the search works
-Each letter maps to a prime, and a word's signature is the product of its letters' primes. Anagrams share a signature, and a word fits in a pool when the pool's product divides by the word's with no remainder. The search groups the word list by signature, orders groups longest first, and builds combos depth-first, so each combo is found once and results come out already ranked. Near misses try every way of leaving out N letters before matching the last word.
+Each letter maps to a prime, and a word's signature is the product of its letters' primes. Anagrams share a signature, and a word fits in a pool when the pool's product divides by the word's with no remainder. The search groups the word list by signature, orders groups longest first, and builds combos depth-first, so each combo is found once and results come out already ranked. Near misses use a combinatorics approach by excluding individual letters or combinations of letters until the desired result set is obtained.
 
 `web/engine.js` is a port of the same search (BigInt signatures, since a long pool overflows a JavaScript number).
 
