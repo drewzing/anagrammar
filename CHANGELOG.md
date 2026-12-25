@@ -2,7 +2,7 @@
 
 Newest first. "Game data" means a copy on your own computer linked to your *Towers of Babble* files.
 
-## Unreleased
+## [1.6.2] - 2026-12-24
 
 **Added**
 - Reroll: Starts with, on the page and as `--prefix` with `--reroll`.
@@ -119,6 +119,7 @@ Newest first. "Game data" means a copy on your own computer linked to your *Towe
 
 - First release: single words, combos that use every letter, and near misses, on the command line and a web page, with the ENABLE word list.
 
+[1.6.2]: https://github.com/drewzing/anagrammar/releases/tag/v1.6.2
 [1.6.1]: https://github.com/drewzing/anagrammar/releases/tag/v1.6.1
 [1.6]: https://github.com/drewzing/anagrammar/releases/tag/v1.6
 [1.5]: https://github.com/drewzing/anagrammar/releases/tag/v1.5
