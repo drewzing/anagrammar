@@ -2,6 +2,11 @@
 
 Newest first. "Game data" means a copy on your own computer linked to your *Towers of Babble* files.
 
+## Unreleased
+
+**Fixed**
+- Combos: a combo with two words from the same letters, such as `act cat`, is listed once. It also showed as `cat act`.
+
 ## [1.6.2] - 2026-12-24
 
 **Added**

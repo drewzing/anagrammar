@@ -52,6 +52,12 @@ CASES = [
                               "--top", "100000"]),
     ("multi near uncapped", ["listenpot", "--multi", "--near", "2", "--top", "100000",
                              "--min", "2"]),
+    # A combo that uses an anagram group twice is listed once: act cat, not cat act too.
+    ("multi same group twice", ["catact", "--multi"]),
+    ("multi same group three times", ["catactact", "--multi"]),
+    ("multi same group twice near", ["catacts", "--multi", "--near", "1", "--top", "100"]),
+    ("multi same group twice include", ["catactdog", "--multi", "--include", "cat", "--top", "100"]),
+    ("multi same group twice out", ["catact", "--multi", "--out", "OUT"]),
     ("multi out", ["listenpot", "--multi", "--out", "OUT"]),
     ("multi out near", ["listenpot", "--multi", "--near", "--out", "OUT"]),
     # Nothing found: suggest the first higher --near (up to 3) that finds combos.

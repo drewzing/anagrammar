@@ -1088,7 +1088,10 @@ export function multiSearch(words, opts) {
   function* expand(combo, out) {
     const lists = combo.map((i) => groups.get(sigs[i]));
     const pick = new Array(lists.length);
-    function* prod(depth) {
+    // from: where to start in this depth's group. When a combo uses a group twice
+    // (groups next to each other), its words are taken in list order, so
+    // "act cat" isn't listed again as "cat act".
+    function* prod(depth, from) {
       if (depth === lists.length) {
         const ws = [...prefix, ...pick];
         // --starts: each listed letter must begin at least one word.
@@ -1099,9 +1102,12 @@ export function multiSearch(words, opts) {
         yield { words: ws, left: out };
         return;
       }
-      for (const w of lists[depth]) { pick[depth] = w; yield* prod(depth + 1); }
+      for (let q = from; q < lists[depth].length; q++) {
+        pick[depth] = lists[depth][q];
+        yield* prod(depth + 1, combo[depth + 1] === combo[depth] ? q : 0);
+      }
     }
-    yield* prod(0);
+    yield* prod(0, 0);
   }
 
   function* combos(k, d) {

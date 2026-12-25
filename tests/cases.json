@@ -333,6 +333,71 @@
   "out_file": null
  },
  {
+  "name": "multi same group twice",
+  "args": [
+   "catact",
+   "--multi"
+  ],
+  "stdout": "\nact act\nact cat\ncat cat\n\n3 combinations found.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "multi same group three times",
+  "args": [
+   "catactact",
+   "--multi"
+  ],
+  "stdout": "\nact act act\nact act cat\nact cat cat\ncat cat cat\n\n4 combinations found.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "multi same group twice near",
+  "args": [
+   "catacts",
+   "--multi",
+   "--near",
+   "1",
+   "--top",
+   "100"
+  ],
+  "stdout": "\n=== All 7 letters used ===\nacts act\nacts cat\ncast act\ncast cat\ncats act\ncats cat\nscat act\nscat cat\ntact sac\n\n=== 6 of 7 letters used (1 left over) ===\n--- left: c ---\nsac att   [left: c]\nsac tat   [left: c]\nact sat   [left: c]\nact tas   [left: c]\ncat sat   [left: c]\ncat tas   [left: c]\n--- left: s ---\nact act   [left: s]\nact cat   [left: s]\ncat cat   [left: s]\n--- left: t ---\nsac act   [left: t]\nsac cat   [left: t]\n\n20 combinations found.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "multi same group twice include",
+  "args": [
+   "catactdog",
+   "--multi",
+   "--include",
+   "cat",
+   "--top",
+   "100"
+  ],
+  "stdout": "\ncat cad got\ncat cad tog\ncat dag cot\ncat gad cot\ncat act dog\ncat act god\ncat cat dog\ncat cat god\ncat tad cog\ncat cod gat\ncat cod tag\ncat doc gat\ncat doc tag\n\n13 combinations found.\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": null
+ },
+ {
+  "name": "multi same group twice out",
+  "args": [
+   "catact",
+   "--multi",
+   "--out",
+   "OUT"
+  ],
+  "stdout": "Wrote 3 combinations to OUT\n",
+  "stderr": "",
+  "code": 0,
+  "out_file": "act act\nact cat\ncat cat\n"
+ },
+ {
   "name": "multi out",
   "args": [
    "listenpot",

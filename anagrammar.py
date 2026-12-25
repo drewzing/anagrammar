@@ -69,7 +69,7 @@ import os
 import re
 import sys
 from collections import Counter, defaultdict
-from itertools import product
+from itertools import combinations_with_replacement, product
 from pathlib import Path
 
 import babble
@@ -895,10 +895,19 @@ def multi_mode(args, letters, pool, words, game):
     cands = prefix + [w for ws in groups.values() for w in ws]
     impossible = any(not any(t(w) for w in cands) for t in tests)
 
+    def picks(combo):
+        """Every choice of one word per group. When a combo uses a group twice
+        (groups next to each other), its words are taken in list order, so
+        "act cat" isn't listed again as "cat act"."""
+        runs = [combinations_with_replacement(groups[sigs[i]], combo.count(i))
+                for i in dict.fromkeys(combo)]
+        for parts in product(*runs):
+            yield [w for part in parts for w in part]
+
     def expand(combo, out):
         tail = f"   [left: {out}]" if out else ""
-        for pick in product(*(groups[sigs[i]] for i in combo)):
-            ws = prefix + list(pick)
+        for pick in picks(combo):
+            ws = prefix + pick
             # --starts: each listed letter must begin at least one word.
             if starts and not all(any(w[0] == c for w in ws) for c in starts):
                 continue
