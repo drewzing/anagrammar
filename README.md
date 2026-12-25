@@ -1,5 +1,5 @@
 # anagrammar
-**Use it in the browser:** https://drewzing.github.io/anagrammar/
+**Use game-agnostic version in the browser:** https://drewzing.github.io/anagrammar/
 
 Find words in a pool of letters, or split the whole pool into multi-word combos that use every letter once. Scrabble engine alternative; more powerful than most sites. 
 - splits the whole pool into combos of two or more words that use each letter once
