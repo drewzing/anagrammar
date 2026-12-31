@@ -2,6 +2,11 @@
 
 Newest first. "Game data" means a copy on your own computer linked to your *Towers of Babble* files.
 
+## Unreleased
+
+**Changed**
+- Game Mechanics: the Multishot and Semantic Bonuses explanations are reworded.
+
 ## [1.6.4] - 2026-12-31
 
 **Changed**
