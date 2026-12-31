@@ -1025,13 +1025,16 @@ function renderSentence(k, d) {
   }
 }
 
+// Combos grouped by letters left use the same letters, so they all score the same.
+const comboScores = () => arrangement.multi.group !== "left";
+
 // Columns for each kind of list; the same classes lay out the header row and every row.
 function columns(k) {
   const game = source === "game";
   if (k === "multi") {
     return game
       ? { cls: "g-combos", cols: [["w", "Combo", "word"], ["type", "Type", "types"], ["budget", "Budget", "budget"], ["fx", "Effect"]] }
-      : { cls: "e-combos", cols: [["w", "Combo", "word"], ["len", "Longest", "longest"], ["sc", "Scrabble", "sc"]] };
+      : { cls: "e-combos", cols: [["w", "Combo", "word"], ["len", "Longest", "longest"], ...(comboScores() ? [["sc", "Scrabble", "sc"]] : [])] };
   }
   return game
     ? { cls: "g-words", cols: [["w", "Word", "word"], ["type", "Type", "types"], ["budget", "Budget", "budget"], ["sc", "Scrabble", "sc"], ["fx", "Effect"]] }
@@ -1260,7 +1263,7 @@ function comboItem(c, info) {
   const words = c.words.join(" ");
   if (source !== "game") {
     const longest = Math.max(...c.words.map((w) => w.length));
-    li.innerHTML = `<div class="row e-combos">${part("w", `<span class="cw">${words}</span>${leftTiles(c.left)}`)}${part("len", longest, "Longest", true)}${part("sc", c.words.reduce((s, w) => s + scOf(w), 0), "Scrabble score", true)}</div>`;
+    li.innerHTML = `<div class="row e-combos">${part("w", `<span class="cw">${words}</span>${leftTiles(c.left)}`)}${part("len", longest, "Longest", true)}${comboScores() ? part("sc", c.words.reduce((s, w) => s + scOf(w), 0), "Scrabble score", true) : ""}</div>`;
     return li;
   }
   if (!details()) {
@@ -1905,6 +1908,8 @@ function syncGoal() {
   $("rr-req-field").hidden = g === "every";
   $("rr-prefix-field").hidden = g === "every";
   $("every-note").hidden = g !== "every" || !filterCount();
+  if (g === "filter") $("rr-more").open = true; // it needs a filter
+  countChanged();
   syncMargins(g);
 }
 
@@ -2186,7 +2191,7 @@ function compareTable(d) {
   const heads = Array.from({ length: n }, (_, r) => `<th role="columnheader" scope="col" class="num"><button type="button" class="sort">${n > 1 ? colName(r) : label} <span class="down">${ARROW}</span></button></th>`).join("");
   // A word unit (" letters") is its own span, which the stacked layout leaves to screen readers only.
   const cellVal = (y) => (d.unit === "%" ? esc(val(y)) : `${esc(y.text)}<span class="unit">${esc(d.unit)}</span>`);
-  const cells = (x) => (n > 1 ? x.byReroll : [x]).map((y, r) => `<td role="cell" class="num"${n > 1 ? ` data-label="${colName(r)}"` : ""}>${cellVal(y)}</td>`).join("");
+  const cells = (x) => (n > 1 ? x.byReroll : [x]).map((y) => `<td role="cell" class="num">${cellVal(y)}</td>`).join("");
   const t = el("table", n > 4 ? "compare stack many" : n > 1 ? "compare stack" : "compare");
   t.setAttribute("role", "table");
   t.style.setProperty("--n", String(Math.min(n, 4)));
@@ -2251,17 +2256,18 @@ function compareTable(d) {
 
 // ---------------------------------------------------------------- tabs, mode, options fold
 
-// Options fold away on narrow screens and are always open on wide ones.
-// The summary counts the options that differ from their defaults, so a
+// Options (Solve's and Reroll's) fold away on narrow screens and are always open
+// on wide ones, as in style.css. The summary counts the options that differ from their defaults, so a
 // folded setting is never a hidden surprise.
-const wide = window.matchMedia("(min-width: 600px)");
+const wide = window.matchMedia("(min-width: 860px)");
 function syncFold() {
-  if (wide.matches) $("more").open = true;
+  if (wide.matches) $("more").open = $("rr-more").open = true;
 }
 
 function countChanged() {
+  const reroll = tab === "reroll";
   let n = 0;
-  for (const f of $("more").querySelectorAll(".options > .field")) {
+  for (const f of $(reroll ? "rr-more" : "more").querySelectorAll(":scope > div > .field")) {
     if (getComputedStyle(f).display === "none") continue;
     const c = f.querySelector("input, select");
     const def = c.tagName === "SELECT"
@@ -2269,8 +2275,8 @@ function countChanged() {
       : c.defaultValue;
     if (c.value !== def) n++;
   }
-  if (tab === "solve") n += filterCount();
-  $("changed").textContent = n ? `${n} changed` : "";
+  if (tab === "solve" || (reroll && goal() !== "every")) n += filterCount();
+  $(reroll ? "rr-changed" : "changed").textContent = n ? `${n} changed` : "";
 }
 
 function syncMode() {
@@ -2453,8 +2459,7 @@ $("form-reroll").addEventListener("change", (e) => { if (e.target.name === "goal
 $("letters").addEventListener("input", renderTiles);
 for (const type of ["input", "change", "click"]) document.querySelector("main").addEventListener(type, () => { if (!pending) syncHeadTools(); });
 $("rack").addEventListener("input", renderRack);
-$("more").addEventListener("input", countChanged);
-$("more").addEventListener("change", countChanged);
+for (const id of ["more", "rr-more"]) for (const type of ["input", "change"]) $(id).addEventListener(type, countChanged);
 $("filters").addEventListener("input", (e) => { if (e.target.closest(".filter-row")) filtersChanged(); });
 $("filters").addEventListener("change", (e) => { if (e.target.closest(".filter-row")) filtersChanged(); });
 $("add-filter").addEventListener("click", () => {

@@ -2,6 +2,20 @@
 
 Newest first. "Game data" means a copy on your own computer linked to your *Towers of Babble* files.
 
+## [1.6.4] - 2026-12-31
+
+**Changed**
+- Reroll: on phones and tablets, Must contain, Starts with, filters and Trials fold into Options. Rerolls now comes right after Goal.
+- Solve: Options also starts folded on tablets.
+- Phones: the note about linking your game files is one line.
+- Phones: with several rerolls, the results no longer repeat "1 reroll, 2 rerolls" in every row.
+- Multi word: the public page hides the Scrabble column while combos are grouped by letters left, where every row in a section has the same score.
+- The smallest text is larger, and the setup link and the letters on Reroll tiles are easier to read.
+
+**Fixed**
+- On screens narrower than 354 pixels, the Mechanics tab was cut off and the page scrolled sideways.
+- Combos line up with their type and budget when an effect takes two lines.
+
 ## [1.6.3] - 2026-12-25
 
 **Fixed**
@@ -124,6 +138,7 @@ Newest first. "Game data" means a copy on your own computer linked to your *Towe
 
 - First release: single words, combos that use every letter, and near misses, on the command line and a web page, with the ENABLE word list.
 
+[1.6.4]: https://github.com/drewzing/anagrammar/releases/tag/v1.6.4
 [1.6.3]: https://github.com/drewzing/anagrammar/releases/tag/v1.6.3
 [1.6.2]: https://github.com/drewzing/anagrammar/releases/tag/v1.6.2
 [1.6.1]: https://github.com/drewzing/anagrammar/releases/tag/v1.6.1

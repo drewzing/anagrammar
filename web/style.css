@@ -24,7 +24,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: "Atkinson Hyperlegible", Verdana, sans-serif;
+  font-family: Verdana, sans-serif;
   font-size: 17px;
   line-height: 1.6;
 }
@@ -62,6 +62,7 @@ a:hover { color: var(--pop-hover); }
 .field { display: flex; flex-direction: column; gap: .3rem; min-width: 0; }
 .field input, .field select { width: 100%; min-width: 0; }
 label, legend { font-size: 15px; font-weight: 600; }
+legend { padding: 0; }
 .help { font-size: 14px; color: var(--text-2); margin: 0; }
 .label-row { display: flex; align-items: center; gap: .45rem; }
 .q {
@@ -107,7 +108,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { border-color
   font-size: 18px;
   box-shadow: 0 2px 0 var(--disabled);
 }
-.tile sub { position: absolute; right: 3px; bottom: 0; font-size: 11px; font-weight: 400; }
+.tile sub { position: absolute; right: 3px; bottom: 0; font-size: 13px; font-weight: 400; }
 .tile-count { align-self: center; color: var(--text-2); font-size: 14px; margin-left: .25rem; }
 
 .mode { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; }
@@ -117,7 +118,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { border-color
 .choice input { width: 1.1rem; height: 1.1rem; accent-color: var(--pop); }
 
 .options .field { justify-content: space-between; }
-.more-options { margin-top: 1rem; }
 .more-options summary {
   cursor: pointer; font-weight: 600; font-size: 15px;
   min-height: 44px; display: flex; align-items: center; gap: .5rem;
@@ -126,12 +126,12 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { border-color
 .more-options summary { list-style: none; }
 .more-options .chev { color: var(--pop); flex: none; }
 .more-options[open] .chev { transform: rotate(90deg); }
-.more-options summary small { font-weight: 400; color: var(--text-2); }
-.more-options .options { margin-top: .25rem; }
-@media (min-width: 600px) {
+.more-options summary small { font-size: 13px; font-weight: 400; color: var(--text-2); }
+.more-options .options, .rr-options > :first-child { margin-top: .25rem; }
+@media (min-width: 860px) {
   .more-options summary { display: none; }
   .more-options .options { margin-top: 0; }
-  .more-options { margin-top: 0; }
+  .rr-options > :first-child { margin-top: .75rem; }
 }
 .options {
   display: grid;
@@ -183,7 +183,7 @@ body[data-source="game"] .enable-only, body[data-source="loading"] .enable-only 
 .unlock {
   display: flex; align-items: center; justify-content: space-between; gap: .75rem 1.5rem;
   margin: 0 0 1.5rem; padding: .9rem 1.25rem;
-  background: var(--surface); border-left: 4px solid var(--pop); border-radius: 6px;
+  background: var(--surface); border-radius: 6px;
   font-size: 15px;
 }
 .unlock p { margin: 0; }
@@ -191,19 +191,24 @@ body[data-source="game"] .enable-only, body[data-source="loading"] .enable-only 
 .unlock ul { margin: .25rem 0 0; padding-left: 1.2rem; display: grid; grid-template-columns: repeat(2, auto); justify-content: start; gap: 0 2.25rem; }
 .unlock-link {
   flex: none; min-height: 44px; display: inline-flex; align-items: center; padding: .4rem 1rem;
-  border: 1px solid var(--pop); border-radius: 6px; font-weight: 600;
+  border: 1px solid var(--pop-hover); border-radius: 6px; font-weight: 600; color: var(--pop-hover);
 }
+.unlock-link:hover { color: var(--text); }
 .unlock-narrow { display: none; }
 @media (max-width: 600px) {
-  .unlock { flex-direction: column; align-items: flex-start; }
-  .unlock .unlock-wide { display: none; }
-  .unlock-narrow { display: block; }
+  .unlock { margin-bottom: 1rem; padding: 0 1rem; }
+  .unlock > div, .unlock .unlock-wide { display: none; }
+  .unlock-narrow { display: inline; }
+  .unlock-link { padding: 0; border: 0; }
 }
 
 /* ---------- Filter rows (game data only) ---------- */
 .filter-home { grid-column: 1 / -1; min-width: 0; }
 .filters { grid-column: 1 / -1; border: 0; padding: 0; margin: 0; min-width: 0; }
-.filters legend { padding: 0; margin-bottom: .2rem; }
+.filters legend { margin-bottom: .2rem; }
+/* The public page has one box here, with its own label: the heading is for screen readers. */
+body[data-source="enable"] .filters legend { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+body[data-source="enable"] .filter-help[hidden] ~ .expr-field { margin-top: 0; }
 .filters .help { margin-bottom: .5rem; }
 .filter-row {
   display: grid;
@@ -295,7 +300,7 @@ textarea.expr-input { resize: none; line-height: 1.5; max-height: 40vh; overflow
 }
 .menu-btn:hover, .menu-btn[aria-expanded="true"] { border-color: var(--pop-hover); }
 .menu-btn svg { color: var(--pop); }
-.menu-btn .n { background: var(--pop); color: var(--chip-text); border-radius: 9px; font-size: 12px; padding: 0 .4rem; line-height: 1.5; }
+.menu-btn .n { background: var(--pop); color: var(--chip-text); border-radius: 9px; font-size: 13px; padding: 0 .4rem; line-height: 1.5; }
 .menu-btn .n[hidden] { display: none; }
 .menu-btn[hidden] { display: none; }
 .menu-btn.import { min-height: 32px; margin-left: auto; font-weight: 400; }
@@ -325,6 +330,7 @@ textarea.expr-input { resize: none; line-height: 1.5; max-height: 40vh; overflow
 .e-words { display: grid; grid-template-columns: minmax(8rem, 16rem) 5rem 5rem; column-gap: var(--col-gap); }
 .g-combos { display: grid; grid-template-columns: minmax(12rem, 18rem) 8.5rem 4.75rem minmax(0, 1fr); column-gap: var(--col-gap); }
 .e-combos { display: grid; grid-template-columns: minmax(12rem, 24rem) 5.5rem 5rem; column-gap: var(--col-gap); }
+.e-combos:not(:has(> .c-sc)) { grid-template-columns: minmax(12rem, 24rem) 5.5rem; } /* grouped by letters left */
 /* A thin line in the middle of each gap, the full height of the row. */
 .g-words, .g-combos, .e-words, .e-combos { --col-gap: 1.75rem; }
 .g-words > * + *, .g-combos > * + *, .e-words > * + *, .e-combos > * + * { position: relative; }
@@ -349,7 +355,7 @@ textarea.expr-input { resize: none; line-height: 1.5; max-height: 40vh; overflow
 .sort.sorted { color: var(--text); }
 .sort.sorted .arrow { opacity: 1; color: var(--pop); }
 .sort.then .arrow { opacity: .6; }
-.rank2 { font-size: 11px; color: var(--text-2); }
+.rank2 { font-size: 13px; color: var(--text-2); }
 
 /* Groups: each heading sticks under the header block while its rows scroll. */
 .sec-h {
@@ -371,9 +377,9 @@ textarea.expr-input { resize: none; line-height: 1.5; max-height: 40vh; overflow
 .cw { font-family: var(--mono); font-size: 16px; word-spacing: .3em; }
 details.crow > summary { list-style: none; cursor: pointer; }
 details.crow > summary::-webkit-details-marker { display: none; }
-details.crow > summary .c-w { display: flex; align-items: center; gap: .35rem; }
+details.crow > summary .c-w { display: flex; align-items: flex-start; gap: .35rem; }
 details.crow > summary .cw { min-width: 0; }
-details.crow > summary .chev { color: var(--pop); flex: none; }
+details.crow > summary .chev { color: var(--pop); flex: none; margin-top: .3rem; }
 details.crow[open] > summary .chev { transform: rotate(90deg); }
 details.crow > summary:hover .cw { color: var(--pop-hover); }
 /* Open: the combo is a shaded bar and its words hang from a line below it. Each
@@ -447,12 +453,12 @@ span[data-tip]:hover { text-decoration: underline dotted; text-underline-offset:
   box-shadow: 0 2px 0 var(--disabled);
 }
 .verdict { display: flex; flex-wrap: wrap; gap: .9rem .75rem; margin: .75rem 0 1rem; }
-/* --sc-ch: characters in the longest score, set per result; 1ch here is one 12px digit. */
-.vtile { display: grid; justify-items: center; gap: .2rem; font-size: 12px; width: max(4rem, calc(var(--sc-ch, 5) * 1ch + .3rem)); }
+/* --sc-ch: characters in the longest score, set per result; 1ch here is one 13px digit. */
+.vtile { display: grid; justify-items: center; gap: .2rem; font-size: 13px; width: max(4rem, calc(var(--sc-ch, 5) * 1ch + .3rem)); }
 .vtile .lab { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: .2rem; }
-.vtile.reroll .rtile { background: var(--disabled); color: var(--text-3); box-shadow: none; }
+.vtile.reroll .rtile { background: var(--disabled); color: var(--text); box-shadow: none; }
 .vtile.reroll .lab { color: var(--text-2); }
-.vtile .sc { font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.vtile .sc { color: var(--text-2); font-variant-numeric: tabular-nums; }
 .compare { border-collapse: collapse; font-size: 15px; margin: .25rem 0 1rem; }
 .compare th, .compare td { padding: .3rem .55rem; text-align: left; vertical-align: top; }
 .compare tr > :first-child { padding-left: 0; }
@@ -466,7 +472,7 @@ span[data-tip]:hover { text-decoration: underline dotted; text-underline-offset:
 .compare.stack .sort { white-space: nowrap; }
 .compare thead .num .sort .arrow { position: absolute; right: 100%; top: 50%; margin-top: -6px; margin-right: -5px; }
 .compare tr.best th { color: var(--text); }
-.compare .tag { font-size: 12px; font-weight: 600; background: var(--pop); color: var(--chip-text); border-radius: 9px; padding: 0 .45rem; margin-left: .3rem; }
+.compare .tag { font-size: 13px; font-weight: 600; background: var(--pop); color: var(--chip-text); border-radius: 9px; padding: 0 .45rem; margin-left: .3rem; }
 .rr-verdict { margin: 1.25rem 0 .5rem; font-weight: 600; font-size: 18px; overflow-wrap: anywhere; }
 .rr-have { margin: 0 0 .8rem; overflow-wrap: anywhere; }
 .rr-have b { font-family: var(--mono); }
@@ -514,6 +520,7 @@ span[data-tip]:hover { text-decoration: underline dotted; text-underline-offset:
   .colhead.g-words, .colhead.g-combos { display: flex; flex-wrap: wrap; gap: 0 1rem; }
   /* ENABLE lists have three short columns: they stay on one line. */
   .e-words, .e-combos { grid-template-columns: minmax(0, 1fr) 4.2rem 2.4rem; --col-gap: .9rem; }
+  .e-combos:not(:has(> .c-sc)) { grid-template-columns: minmax(0, 1fr) 4.2rem; }
   /* Narrow: "Sc" (tooltip and name: Scrabble score), and headings lead with what tells sections apart. */
   .lab-long { display: none; }
   .lab-short { display: inline; }
@@ -526,7 +533,7 @@ span[data-tip]:hover { text-decoration: underline dotted; text-underline-offset:
   .stale { flex: 1 0 100%; }
   .rtitle .rtools { flex-basis: 100%; margin-left: 0; }
   .rhead.live .rtitle .status { font-size: 16px; }
-  .menu-btn { font-size: 14px; min-height: 36px; padding: .1rem .45rem; }
+  .menu-btn { font-size: 14px; padding: .1rem .45rem; }
   .sentence { font-size: 14px; line-height: 1.45; }
   details.crow .sub { margin-left: 1.5rem; }
   details.crow .sub::before { left: -.62rem; }
@@ -537,7 +544,6 @@ span[data-tip]:hover { text-decoration: underline dotted; text-underline-offset:
   .verdict { column-gap: .4rem; }
   .vtile { width: max(2.2rem, calc(var(--sc-ch, 5) * 1ch + .3rem)); }
   .vtile .rtile { width: 2.1rem; height: 2.5rem; font-size: 18px; }
-  .vtile .lab { font-size: 11px; }
   .vtile .lab svg { display: none; }
   .compare th, .compare td { padding-right: .5rem; font-size: 14px; }
 }
@@ -564,30 +570,34 @@ span[data-tip]:hover { text-decoration: underline dotted; text-underline-offset:
   .compare.many tr > td { border-left: 0; }
   .compare.many td { padding: 0; text-align: left; }
   .compare.many .unit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .compare.many td::before { content: attr(data-label) / ""; display: block; font-size: 12px; color: var(--text-3); }
 }
 
 /* Four menus on one pinned line: drop the chevrons on the narrowest screens. */
 @media (max-width: 400px) {
   .rtools .menu-btn svg { display: none; }
-  /* Keep sets with several rerolls: the set on its own line, then one labelled figure per reroll count. */
+  /* Keep sets with several rerolls: the set on its own line, then one figure per reroll count. */
   .compare.stack, .compare.stack caption, .compare.stack tbody { display: block; }
   .compare.stack thead { display: block; } /* the sort buttons, over their figures */
   .compare.stack tr { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); column-gap: .5rem; padding: .45rem 0; border-bottom: 1px solid var(--disabled); }
   .compare.stack tbody th { grid-column: 1 / -1; padding: 0 0 .2rem; }
   .compare.stack thead th { padding: 0; border: 0; text-align: left; }
   .compare.stack thead th:first-child { display: none; }
-  .compare.stack thead .sort { flex-direction: row; gap: 1px; margin: 0; padding: 0; font-size: 12px; }
+  .compare.stack thead .sort { flex-direction: row; gap: 1px; margin: 0; padding: 0; font-size: 13px; }
   .compare.stack thead .num .sort .arrow { position: static; margin: 0; width: 8px; }
   .compare.stack tr > td { border-left: 0; }
   .compare.stack td { padding: 0; text-align: left; }
   .compare.stack .unit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .compare.stack td::before { content: attr(data-label) / ""; display: block; font-size: 12px; color: var(--text-3); }
 }
 
 @media (max-width: 360px) {
   .compare.stack tr { column-gap: .3rem; }
   .wordmark-tiles span { font-size: 19px; }
+  .tabs { gap: 0; }
+  .tab { padding: .5rem .25rem; }
+}
+@media (max-width: 340px) {
+  /* No room beside "4 rerolls": the arrow goes under it. */
+  .compare.stack thead .num .sort .arrow { position: absolute; left: 0; right: auto; top: calc(50% + 14px); }
 }
 
 /* Short screens (a phone on its side): only the tools and the sentence stay pinned. */

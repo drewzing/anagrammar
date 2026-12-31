@@ -17,7 +17,6 @@
     <div>
       <p id="unlock-h" class="unlock-h">Playing <cite>Towers of Babble</cite>? Unlock more with your game files</p>
       <p class="unlock-wide">This page uses a general word list. Download anagrammar and link it to your copy of the game for:</p>
-      <p class="unlock-narrow">Download anagrammar to a computer and link it to your copy of the game.</p>
       <ul class="unlock-wide">
         <li>the game's own word list</li>
         <li>each word's type, budget and effects</li>
@@ -25,7 +24,7 @@
         <li>rerolls for the highest budget</li>
       </ul>
     </div>
-    <a class="unlock-link" href="https://github.com/drewzing/anagrammar#use-the-games-word-list-local-only">Download and set up</a>
+    <a class="unlock-link" href="https://github.com/drewzing/anagrammar#use-the-games-word-list-local-only"><span class="unlock-wide">Download and set up</span><span class="unlock-narrow">Use Towers of Babble files</span></a>
   </aside>
 </header>
 
@@ -189,15 +188,6 @@
           <label class="choice game-only"><input type="radio" name="goal" value="filter"> Matches filter</label>
         </fieldset>
         <p id="every-note" class="help" hidden>This goal ignores the filter.</p>
-        <div id="rr-req-field" class="field trials">
-          <label for="rr-req">Must contain</label>
-          <input id="rr-req" type="text" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="e.g. z">
-        </div>
-        <div id="rr-prefix-field" class="field trials">
-          <label for="rr-prefix">Starts with</label>
-          <input id="rr-prefix" type="text" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="e.g. pre, un">
-        </div>
-        <div class="filter-home" data-home="reroll" hidden></div>
         <div class="field trials">
           <label for="rerolls">Rerolls</label>
           <select id="rerolls">
@@ -211,16 +201,30 @@
             <option>8</option>
           </select>
         </div>
-        <div class="field trials">
-          <div class="label-row"><label for="trials">Trials</label><button type="button" class="q" aria-expanded="false" aria-controls="trials-help" aria-label="Help: Trials">?</button></div>
-          <select id="trials" aria-describedby="trials-help">
-            <option value="100">100</option>
-            <option value="200" selected>200</option>
-            <option value="500">500</option>
-            <option value="1000">1000</option>
-          </select>
-          <p id="trials-help" class="help" hidden>Practice draws for each set of tiles it tries keeping. More trials give steadier results but take longer. <span id="margin-help"></span></p>
-        </div>
+        <details id="rr-more" class="more-options">
+          <summary><svg class="chev" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Options <small id="rr-changed"></small></summary>
+          <div class="rr-options">
+            <div id="rr-req-field" class="field trials">
+              <label for="rr-req">Must contain</label>
+              <input id="rr-req" type="text" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="e.g. z">
+            </div>
+            <div id="rr-prefix-field" class="field trials">
+              <label for="rr-prefix">Starts with</label>
+              <input id="rr-prefix" type="text" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="e.g. pre, un">
+            </div>
+            <div class="filter-home" data-home="reroll" hidden></div>
+            <div class="field trials">
+              <div class="label-row"><label for="trials">Trials</label><button type="button" class="q" aria-expanded="false" aria-controls="trials-help" aria-label="Help: Trials">?</button></div>
+              <select id="trials" aria-describedby="trials-help">
+                <option value="100">100</option>
+                <option value="200" selected>200</option>
+                <option value="500">500</option>
+                <option value="1000">1000</option>
+              </select>
+              <p id="trials-help" class="help" hidden>Practice draws for each set of tiles it tries keeping. More trials give steadier results but take longer. <span id="margin-help"></span></p>
+            </div>
+          </div>
+        </details>
       </div>
     </div>
     <div class="find">
