@@ -2,7 +2,7 @@
 
 Newest first. "Game data" means a copy on your own computer linked to your *Towers of Babble* files.
 
-## Unreleased
+## [1.6.5] - 2026-12-31
 
 **Changed**
 - Game Mechanics: the Multishot and Semantic Bonuses explanations are reworded.
@@ -143,6 +143,7 @@ Newest first. "Game data" means a copy on your own computer linked to your *Towe
 
 - First release: single words, combos that use every letter, and near misses, on the command line and a web page, with the ENABLE word list.
 
+[1.6.5]: https://github.com/drewzing/anagrammar/releases/tag/v1.6.5
 [1.6.4]: https://github.com/drewzing/anagrammar/releases/tag/v1.6.4
 [1.6.3]: https://github.com/drewzing/anagrammar/releases/tag/v1.6.3
 [1.6.2]: https://github.com/drewzing/anagrammar/releases/tag/v1.6.2
